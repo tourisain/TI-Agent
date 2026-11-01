@@ -1,0 +1,118 @@
+import type { KeybindingOverrides } from './keybindings';
+import type { AuditEvent, KernelSandboxView, KernelTier, SandboxTier } from './permissions';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+/** 应用图标底色：white 对应 TI_Agent_white_bg.png，black 对应 TI_Agent_black_bg.png。 */
+export type IconPreference = 'white' | 'black';
+
+/** 页面缩放档位（webContents zoom factor）：百分比阶梯与系统显示缩放一致。 */
+export const zoomLevels = [0.9, 1, 1.1, 1.25, 1.5] as const;
+export type ZoomPreference = (typeof zoomLevels)[number];
+
+/** 全局字号（px）：直接作为根元素 font-size，rem 派生的文字、间距与图标一起缩放。 */
+export const fontSizeMin = 12;
+export const fontSizeMax = 20;
+export const fontSizeDefault = 16;
+
+/** Agent 任务（Run 终态）的系统提醒偏好；failed 默认开、completed 默认关（低干扰）。 */
+export interface TaskNotificationPrefs {
+  completed: boolean;
+  failed: boolean;
+}
+
+/**
+ * 试验功能：总开关 + 子项。子项只在总开关开启时生效，键缺失一律视为关闭。
+ *
+ * usage-cost = 用量与成本（价格表、花费、检索与缺页统计）；
+ * context-strategy = 上下文策略（压缩按钮、压缩前刷新索引、自动压缩阈值）；
+ * checkpoint = 自动 git 检查点；
+ * git-sidebar = 侧边栏显示 Git 分支与改动数（默认关闭）；
+ * verifier = 执行-验证-迭代回路（改完代码自动跑一遍验证，失败就交回模型改）。
+ */
+export const EXPERIMENT_KEYS = [
+  'master',
+  'usage-cost',
+  'context-strategy',
+  'checkpoint',
+  'git-sidebar',
+  'verifier',
+] as const;
+export type ExperimentKey = (typeof EXPERIMENT_KEYS)[number];
+export type ExperimentState = Record<ExperimentKey, boolean>;
+
+/** 上下文策略（试验功能）：自动压缩的余量与保留量，单位 token。 */
+export interface ContextCompactionPrefs {
+  /** 给模型留多少余量才触发压缩：余量越大越早压缩。 */
+  reserveTokens: number;
+  /** 压缩时保留最近多少 token 原样：近期的对话不进摘要。 */
+  keepRecentTokens: number;
+}
+
+export interface SettingsApi {
+  getExperiments(): Promise<ExperimentState>;
+  /** 执行审计是否保留全部记录（默认只留最新的 10 条）。 */
+  getAuditKeepAll(): Promise<boolean>;
+  setAuditKeepAll(enabled: boolean): Promise<boolean>;
+  setExperiment(key: ExperimentKey, enabled: boolean): Promise<ExperimentState>;
+  /** 上下文策略：自动压缩的余量与保留量。 */
+  getContextCompaction(): Promise<ContextCompactionPrefs>;
+  setContextCompaction(prefs: ContextCompactionPrefs): Promise<ContextCompactionPrefs>;
+  /** 模型价格表文本（每行「模型id 输入 输出 缓存读」，单位元/百万 token）。 */
+  getPricing(): Promise<string>;
+  setPricing(text: string): Promise<string>;
+  getTheme(): Promise<ThemePreference>;
+  setTheme(theme: ThemePreference): Promise<ThemePreference>;
+  getIcon(): Promise<IconPreference>;
+  setIcon(icon: IconPreference): Promise<IconPreference>;
+  getZoom(): Promise<ZoomPreference>;
+  setZoom(zoom: ZoomPreference): Promise<ZoomPreference>;
+  getFontSize(): Promise<number>;
+  setFontSize(size: number): Promise<number>;
+  /** 开机自启状态；打包版以系统启动项为准，开发运行读本地偏好。 */
+  getOpenAtLogin(): Promise<boolean>;
+  setOpenAtLogin(enabled: boolean): Promise<boolean>;
+  /** 桌面通知提醒开关；关闭只停桌面弹窗，应用内通知列表不受影响。 */
+  getDesktopNotifications(): Promise<boolean>;
+  setDesktopNotifications(enabled: boolean): Promise<boolean>;
+  getTaskNotifications(): Promise<TaskNotificationPrefs>;
+  setTaskNotifications(prefs: TaskNotificationPrefs): Promise<TaskNotificationPrefs>;
+  /** 快捷键覆盖项（只存与默认不同的动作）；null 表示显式解绑。 */
+  getKeybindings(): Promise<KeybindingOverrides>;
+  setKeybindings(patch: KeybindingOverrides): Promise<KeybindingOverrides>;
+  /** 清空全部覆盖，回到默认键位。 */
+  resetKeybindings(): Promise<KeybindingOverrides>;
+  /** Agent 的全局附加 Instruction（设置 › 自定义指令）；空串表示不注入。 */
+  getInstruction(): Promise<string>;
+  setInstruction(text: string): Promise<string>;
+  /** 执行权限档位（命令与文件读写的管控强度）。 */
+  getSandboxTier(): Promise<SandboxTier>;
+  setSandboxTier(tier: SandboxTier): Promise<SandboxTier>;
+  /** 内核沙箱档位：低完整性（写隔离）或 AppContainer（再加读隔离）。 */
+  getKernelTier(): Promise<KernelTier>;
+  setKernelTier(tier: KernelTier): Promise<KernelTier>;
+  /** 最近的执行审计记录（新的在前）。 */
+  listAudit(limit?: number): Promise<AuditEvent[]>;
+  /** 回滚一次文件改动（把审计里记的改前原文写回去）。 */
+  rollbackAudit(id: string): Promise<{ ok: boolean; message: string }>;
+  /** 当前平台的内核沙箱能力（能否启用内核级隔离）。 */
+  getKernelSandbox(): Promise<KernelSandboxView>;
+}
+
+export type SettingsSectionId =
+  | 'general'
+  | 'appearance'
+  | 'shortcuts'
+  | 'workspace'
+  | 'archived'
+  | 'connections'
+  | 'providers'
+  | 'capabilities'
+  | 'commands'
+  | 'skills'
+  | 'mcp'
+  | 'packages'
+  | 'remotes'
+  | 'about'
+  | 'privacy'
+  | 'terms';

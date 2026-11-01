@@ -1,0 +1,56 @@
+import type {
+  ContextCompactionPrefs,
+  ExperimentKey,
+  IconPreference,
+  KeybindingOverrides,
+  KernelTier,
+  SettingsApi,
+  SandboxTier,
+  TaskNotificationPrefs,
+  ThemePreference,
+  ZoomPreference,
+} from '../shared/api';
+import { invoke } from './lib';
+
+export const settings = {
+  getExperiments: () => invoke('settings:get-experiments'),
+  getAuditKeepAll: () => invoke('settings:get-audit-keep-all') as Promise<boolean>,
+  setAuditKeepAll: (enabled: boolean) =>
+    invoke('settings:set-audit-keep-all', enabled) as Promise<boolean>,
+  setExperiment: (key: ExperimentKey, enabled: boolean) =>
+    invoke('settings:set-experiment', key, enabled),
+  getPricing: () => invoke('settings:get-pricing'),
+  setPricing: (text: string) => invoke('settings:set-pricing', text),
+  getContextCompaction: () =>
+    invoke('settings:get-context-compaction') as Promise<ContextCompactionPrefs>,
+  setContextCompaction: (prefs: ContextCompactionPrefs) =>
+    invoke('settings:set-context-compaction', prefs) as Promise<ContextCompactionPrefs>,
+  getTheme: () => invoke('settings:get-theme'),
+  setTheme: (theme: ThemePreference) => invoke('settings:set-theme', theme),
+  getIcon: () => invoke('settings:get-icon'),
+  setIcon: (icon: IconPreference) => invoke('settings:set-icon', icon),
+  getZoom: () => invoke('settings:get-zoom'),
+  setZoom: (zoom: ZoomPreference) => invoke('settings:set-zoom', zoom),
+  getFontSize: () => invoke('settings:get-font-size'),
+  setFontSize: (size: number) => invoke('settings:set-font-size', size),
+  getOpenAtLogin: () => invoke('settings:get-open-at-login'),
+  setOpenAtLogin: (enabled: boolean) => invoke('settings:set-open-at-login', enabled),
+  getDesktopNotifications: () => invoke('settings:get-desktop-notifications'),
+  setDesktopNotifications: (enabled: boolean) =>
+    invoke('settings:set-desktop-notifications', enabled),
+  getTaskNotifications: () => invoke('settings:get-task-notifications'),
+  setTaskNotifications: (prefs: TaskNotificationPrefs) =>
+    invoke('settings:set-task-notifications', prefs),
+  getKeybindings: () => invoke('settings:get-keybindings'),
+  setKeybindings: (patch: KeybindingOverrides) => invoke('settings:set-keybindings', patch),
+  resetKeybindings: () => invoke('settings:reset-keybindings'),
+  getInstruction: () => invoke('settings:get-instruction'),
+  setInstruction: (text: string) => invoke('settings:set-instruction', text),
+  getSandboxTier: () => invoke('settings:get-sandbox-tier'),
+  setSandboxTier: (tier: SandboxTier) => invoke('settings:set-sandbox-tier', tier),
+  getKernelTier: () => invoke('settings:get-kernel-tier'),
+  setKernelTier: (tier: KernelTier) => invoke('settings:set-kernel-tier', tier),
+  listAudit: (limit?: number) => invoke('settings:list-audit', limit),
+  rollbackAudit: (id: string) => invoke('settings:rollback-audit', id),
+  getKernelSandbox: () => invoke('settings:get-kernel-sandbox'),
+} satisfies SettingsApi;

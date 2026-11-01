@@ -1,0 +1,120 @@
+/**
+ * Shell 词法分析：把一条命令切成「词」，并从中挑出像绝对路径的片段。
+ *
+ * 为什么不能按空格硬切：带空格的路径（`C:\Program Files\…`）按空格切会把
+ * `C:\Program` 当成一个路径，判成越界 —— 本该放行的命令被拦下来。
+ *
+ * 零依赖：自己按 shell 的词法处理引号与转义，不引第三方包。
+ */
+
+/** 一个词：还原后的文本，以及它是否被引号包过。 */
+export interface ShellWord {
+  text: string;
+  /** 词里出现过引号（引号内的空格属于路径，不能按空格切）。 */
+  quoted: boolean;
+}
+
+/**
+ * 把命令按 shell 词法切成词。
+ *
+ * 处理：单引号（里面一切字面量）、双引号（`\` 只转义 `"` `\` `$` 反引号与换行）、
+ * 引号外的反斜杠转义、空白分词。不做变量展开与命令替换 —— 判路径不需要，
+ * 而且展开后的路径我们无从得知。
+ */
+export function shellWords(command: string): ShellWord[] {
+  const words: ShellWord[] = [];
+  let current = '';
+  let started = false;
+  let quoted = false;
+  const push = () => {
+    if (!started) return;
+    words.push({ text: current, quoted });
+    current = '';
+    started = false;
+    quoted = false;
+  };
+
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index]!;
+    if (char === '\\') {
+      const next = command[index + 1];
+      if (next === undefined) {
+        current += '\\';
+        started = true;
+        continue;
+      }
+      current += next;
+      started = true;
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      started = true;
+      quoted = true;
+      index += 1;
+      while (index < command.length && command[index] !== "'") {
+        current += command[index];
+        index += 1;
+      }
+      continue;
+    }
+    if (char === '"') {
+      started = true;
+      quoted = true;
+      index += 1;
+      while (index < command.length && command[index] !== '"') {
+        const inner = command[index]!;
+        if (inner === '\\') {
+          const next = command[index + 1];
+          // 双引号里只有这几个字符能被反斜杠转义。
+          if (next !== undefined && '"\\$`\n'.includes(next)) {
+            if (next !== '\n') current += next;
+            index += 2; // 跳过反斜杠与被转义的那个字符
+            continue;
+          }
+        }
+        current += inner;
+        index += 1;
+      }
+      continue;
+    }
+    if (/\s/.test(char)) {
+      push();
+      continue;
+    }
+    current += char;
+    started = true;
+  }
+  push();
+  return words;
+}
+
+/** 像绝对路径的写法：盘符、UNC、POSIX 根。 */
+function looksAbsolute(value: string): boolean {
+  return /^[A-Za-z]:[\\/]/.test(value) || /^\\\\/.test(value) || value.startsWith('/');
+}
+
+/** 重定向前缀（`>` `>>` `<` `2>` `&>` `|`）：前缀之后才是路径。 */
+const REDIRECT = /^(?:\d*>&?|\d*<|&|>|\|)+/;
+
+/**
+ * 从一个词里挑出可能的路径。
+ *
+ * - `--output=/abs/path` → 取等号后的值：那是参数值，要判归属。
+ * - `PATH=/usr/bin` → 是环境变量赋值，不是文件访问，不算路径（否则 `export PATH=…` 会被误拦）。
+ * - `>/abs/path` → 去掉重定向前缀再判。
+ */
+export function pathCandidates(word: ShellWord): string[] {
+  const text = word.text;
+  const equals = text.indexOf('=');
+  if (equals > 0) {
+    const left = text.slice(0, equals);
+    const right = text.slice(equals + 1);
+    if (/^-{1,2}[A-Za-z0-9][A-Za-z0-9-]*$/.test(left) && looksAbsolute(right)) return [right];
+    return [];
+  }
+  const withoutRedirect = text.replace(REDIRECT, '');
+  if (withoutRedirect !== text && looksAbsolute(withoutRedirect)) return [withoutRedirect];
+  if (looksAbsolute(text)) return [text];
+  return [];
+}

@@ -1,0 +1,690 @@
+// 轮次审阅记录工作目录的前后状态，不依赖工具名称，也不把历史 diff 重新对当前文件计算。
+import { app } from 'electron';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip, gunzip } from 'node:zlib';
+import { diffStatOf } from '../../shared/diff';
+import { buildUnifiedPatch } from './patch';
+import type {
+  FileChangeDetail,
+  FileChangeSummary,
+  TurnChanges,
+  UncommittedChanges,
+} from '../../shared/chat';
+
+const execute = promisify(execFile);
+const compress = promisify(gzip);
+const decompress = promisify(gunzip);
+// 覆盖普通项目，限制单轮内存与主进程工作量；超限必须在接口中标记，不截断后假装完整。
+const FILE_LIMIT = 10_000;
+const HASH_BYTE_LIMIT = 16 * 1024 * 1024;
+const TEXT_BYTE_LIMIT = 1024 * 1024;
+const TEXT_BUDGET = 16 * 1024 * 1024;
+/** 目录快照的并发批大小：串行读盘在大仓库上是分钟级。 */
+const SNAPSHOT_BATCH = 16;
+/** 不纳入项目文件清单的目录名（构建产物、依赖与缓存）。索引也套这一份。 */
+export const excluded = new Set([
+  '.git',
+  'node_modules',
+  '.venv',
+  'venv',
+  '__pycache__',
+  '.cache',
+  '.next',
+  '.nuxt',
+  '.tools',
+  '.build',
+  'dist',
+  'out',
+  'target',
+  'coverage',
+]);
+
+interface FileState {
+  bytes: number;
+  fingerprint: string;
+  mode: number;
+  text: string | null;
+  note: string | null;
+  /** 修改时间（毫秒取整）与大小：下一轮用它判断文件有没有变，省掉重读重算哈希。 */
+  mtime?: number;
+  size?: number;
+}
+
+export interface DirectorySnapshot {
+  files: Record<string, FileState>;
+  /** 无法读取的路径不能被误判为删除。 */
+  unreadable: string[];
+  warnings: string[];
+}
+
+interface SavedChange {
+  path: string;
+  before: FileState | null;
+  after: FileState | null;
+}
+
+interface SavedTurn extends Omit<TurnChanges, 'files'> {
+  files: SavedChange[];
+}
+
+const slash = (path: string) => path.replaceAll('\\', '/');
+const included = (path: string) => !path.split('/').some((part) => excluded.has(part));
+const inside = (root: string, path: string) => {
+  const part = relative(root, path);
+  return (
+    part !== '..' &&
+    !part.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) &&
+    !isAbsolute(part)
+  );
+};
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+async function command(cwd: string, executable: string, args: string[]) {
+  return (
+    await execute(executable, args, {
+      cwd,
+      encoding: 'buffer',
+      timeout: 15_000,
+      // 超大仓库的文件清单动辄几十 MB：上限放宽到 64 MB，别让大仓库直接失败成空清单。
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' },
+    })
+  ).stdout;
+}
+
+async function repository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
+  await realpath(cwd);
+  try {
+    return {
+      root: (await command(cwd, 'git', ['rev-parse', '--show-toplevel'])).toString('utf8').trim(),
+      missing: false,
+    };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { root: null, missing: true };
+    // 只将 Git 明确报告的非仓库视为隐藏入口，权限等错误继续上报。
+    if (String((error as { stderr?: Buffer }).stderr).includes('not a git repository'))
+      return { root: null, missing: false };
+    throw error;
+  }
+}
+
+/** 仓库文件清单（相对路径）：git ls-files 优先（天然遵守 .gitignore），否则用 rg 兜底。 */
+export async function projectFilePaths(cwd: string): Promise<string[]> {
+  return (await projectFileList(cwd)).paths;
+}
+
+/** 清单文件数上限：超出只取一部分，并把「不完整」如实报出去，不假装是全量。 */
+export const PROJECT_FILE_LIMIT = 20_000;
+
+export interface ProjectFileList {
+  paths: string[];
+  /** 清单是否完整：false 表示命令失败或超限，只有部分结果。 */
+  complete: boolean;
+  /** 不完整的原因，直接给人看。 */
+  reason?: string;
+}
+
+/**
+ * 仓库文件清单（相对路径）与其完整性。
+ *
+ * git ls-files 优先（天然遵守 .gitignore），失败时退回 rg 兜底 —— 两条路都失败才叫失败，
+ * 不能让大仓库因为一条命令超时就变成「空仓库」。
+ */
+export async function projectFileList(
+  cwd: string,
+  limit = PROJECT_FILE_LIMIT,
+): Promise<ProjectFileList> {
+  const repo = await repository(cwd);
+  const failures: string[] = [];
+  if (repo.root) {
+    try {
+      const paths = (
+        await command(cwd, 'git', [
+          'ls-files',
+          '-z',
+          '--cached',
+          '--others',
+          '--exclude-standard',
+          '--',
+          '.',
+        ])
+      )
+        .toString('utf8')
+        .split('\0')
+        .filter(Boolean);
+      return limited(paths, 'git ls-files', limit);
+    } catch (error) {
+      failures.push(`git ls-files：${errorText(error)}`);
+    }
+  }
+  try {
+    const args = ['--files', '--hidden', '--no-require-git', '-0'];
+    for (const name of excluded) args.push('-g', `!${name}`);
+    const paths = (await command(cwd, 'rg', [...args, '--', '.']))
+      .toString('utf8')
+      .split('\0')
+      .filter(Boolean);
+    return limited(paths, 'rg --files', limit);
+  } catch (error) {
+    if ((error as { code?: number }).code === 1 && !(error as { stderr?: Buffer }).stderr?.length)
+      return { paths: [], complete: true };
+    failures.push(`rg --files：${errorText(error)}`);
+    throw new Error(failures.join('；'));
+  }
+}
+
+/** 文件数超限时截断，并如实说明少了什么。 */
+function limited(paths: string[], source: string, limit: number): ProjectFileList {
+  if (paths.length <= limit) return { paths, complete: true };
+  return {
+    paths: paths.slice(0, limit),
+    complete: false,
+    reason: `仓库文件超过 ${limit.toLocaleString('en-US')} 个（${source}），只列出了前一部分`,
+  };
+}
+
+function stateOf(bytes: Buffer, budget: { remaining: number }): FileState {
+  const state: FileState = {
+    bytes: bytes.length,
+    fingerprint: createHash('sha256').update(bytes).digest('hex'),
+    mode: 0,
+    text: null,
+    note: null,
+  };
+  if (bytes.length > TEXT_BYTE_LIMIT) state.note = '文件超过 1 MiB，只提供变更标记';
+  else {
+    try {
+      if (bytes.includes(0)) throw new Error('binary');
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      if (budget.remaining < bytes.length) state.note = '本次文本快照超过 16 MiB 预算';
+      else {
+        state.text = text;
+        budget.remaining -= bytes.length;
+      }
+    } catch {
+      state.note = '二进制或非 UTF-8 文件，不提供文本 diff';
+    }
+  }
+  return state;
+}
+
+async function diskState(
+  cwd: string,
+  path: string,
+  budget: { remaining: number },
+): Promise<FileState | null> {
+  const target = resolve(cwd, path);
+  if (!inside(cwd, target)) throw new Error('路径超出工作目录');
+  try {
+    const info = await lstat(target);
+    // lstat 能认出符号链接与 junction（Windows 的 junction 也是 reparse point），
+    // 所以不必再 realpath 一次：一万文件的仓库里，那是多出来的一万次系统调用。
+    if (info.isSymbolicLink()) throw new Error('非普通文件或符号链接，不记录内容');
+    if (!info.isFile()) return null;
+    if (info.size > HASH_BYTE_LIMIT)
+      return {
+        bytes: info.size,
+        mode: info.mode & 0o777,
+        fingerprint: `metadata:${info.size}:${info.mtimeMs}`,
+        text: null,
+        note: '文件超过 16 MiB，仅按大小与修改时间判断变化',
+        mtime: Math.round(info.mtimeMs),
+        size: info.size,
+      };
+    const state = stateOf(await readFile(target), budget);
+    state.mode = info.mode & 0o777;
+    state.mtime = Math.round(info.mtimeMs);
+    state.size = info.size;
+    return state;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/**
+ * 每个工作目录最近一次快照。
+ *
+ * 每轮对话前后各做一次全目录快照，仓库大时这就是每轮几十秒的读盘与哈希。
+ * 记住上一次的结果，这轮只重算真正变了的文件。
+ */
+const snapshotCache = new Map<string, DirectorySnapshot>();
+
+/** 文件与上次快照相比有没有变（看修改时间与大小，不重读内容）。 */
+async function unchangedSince(cwd: string, path: string, state: FileState): Promise<boolean> {
+  if (state.mtime === undefined || state.size === undefined) return false;
+  try {
+    const info = await lstat(resolve(cwd, path));
+    return info.isFile() && Math.round(info.mtimeMs) === state.mtime && info.size === state.size;
+  } catch {
+    return false;
+  }
+}
+
+export async function captureDirectory(
+  cwd: string,
+  previousPaths: string[] = [],
+): Promise<DirectorySnapshot> {
+  cwd = await realpath(cwd);
+  const files: Record<string, FileState> = Object.create(null);
+  const unreadable: string[] = [];
+  const warnings = new Set<string>();
+  const budget = { remaining: TEXT_BUDGET };
+  // 上一轮的快照：文件没变的直接复用，这一轮只重算变了的。
+  const previous = snapshotCache.get(cwd) ?? null;
+  const paths = [
+    ...new Set(
+      [...(await projectFilePaths(cwd)), ...previousPaths].map((path) =>
+        slash(relative(cwd, resolve(cwd, path))),
+      ),
+    ),
+  ]
+    .filter(included)
+    .sort();
+  if (paths.length > FILE_LIMIT) warnings.add('工作目录超过 10,000 个文件，本轮记录不完整');
+  for (let start = 0; start < Math.min(paths.length, FILE_LIMIT); start += SNAPSHOT_BATCH) {
+    const batch = paths.slice(start, start + SNAPSHOT_BATCH);
+    const results = await Promise.all(
+      batch.map(async (path) => {
+        // 快照本身不应进入被跟踪目录，即使用户将 cwd 指向了应用数据目录。
+        if (inside(changesRoot(), resolve(cwd, path))) return null;
+        try {
+          // 上一轮的文件没动就直接复用：不重读、不重算哈希。
+          const cached = previous?.files[path];
+          if (cached && (await unchangedSince(cwd, path, cached))) return { path, state: cached };
+          const state = await diskState(cwd, path, budget);
+          return state ? { path, state } : null;
+        } catch (error) {
+          return { path, error: errorText(error) };
+        }
+      }),
+    );
+    for (const result of results) {
+      if (!result) continue;
+      if ('error' in result) {
+        unreadable.push(result.path);
+        warnings.add(`${result.path}: ${result.error}`);
+        continue;
+      }
+      files[result.path] = result.state;
+      if (result.state.note) warnings.add(result.state.note);
+    }
+  }
+  unreadable.push(...paths.slice(FILE_LIMIT));
+  const snapshot: DirectorySnapshot = { files, unreadable, warnings: [...warnings] };
+  snapshotCache.set(cwd, snapshot);
+  return snapshot;
+}
+
+function changesBetween(before: DirectorySnapshot, after: DirectorySnapshot): SavedChange[] {
+  const unreadable = new Set([...before.unreadable, ...after.unreadable]);
+  return [...new Set([...Object.keys(before.files), ...Object.keys(after.files)])]
+    .sort()
+    .flatMap((path) => {
+      if (unreadable.has(path)) return [];
+      const old = before.files[path] ?? null,
+        current = after.files[path] ?? null;
+      return old?.fingerprint === current?.fingerprint && old?.mode === current?.mode
+        ? []
+        : [{ path, before: old, after: current }];
+    });
+}
+
+function fileSummary(file: SavedChange): FileChangeSummary {
+  return {
+    path: file.path,
+    status: !file.before ? 'added' : !file.after ? 'deleted' : 'modified',
+    beforeBytes: file.before?.bytes ?? null,
+    afterBytes: file.after?.bytes ?? null,
+    textDiff:
+      (!file.before || file.before.text !== null) && (!file.after || file.after.text !== null),
+  };
+}
+
+/**
+ * patch 缓存：同一对前后指纹的差异算一次就够。
+ *
+ * 用户反复点开同一个文件、或同一轮里多次查看同一改动时，不必每次重算差异。
+ */
+const patchCache = new Map<string, string | null>();
+const PATCH_CACHE_LIMIT = 50;
+
+function detail(file: SavedChange, gitPatch?: string): FileChangeDetail {
+  const summary = fileSummary(file);
+  const key = `${file.before?.fingerprint ?? ''}:${file.after?.fingerprint ?? ''}`;
+  let patch = gitPatch ?? null;
+  let timedOut = false;
+  if (!gitPatch && summary.textDiff) {
+    if (patchCache.has(key)) patch = patchCache.get(key) ?? null;
+    else {
+      const result = buildUnifiedPatch(file.before?.text ?? '', file.after?.text ?? '', {
+        oldName: file.before ? `a/${file.path}` : '/dev/null',
+        newName: file.after ? `b/${file.path}` : '/dev/null',
+        context: 3,
+        timeout: 100,
+      });
+      timedOut = result.timedOut;
+      patch = result.patch;
+      if (patchCache.size >= PATCH_CACHE_LIMIT) patchCache.clear();
+      patchCache.set(key, patch);
+    }
+  }
+  return {
+    ...summary,
+    before: file.before?.text ?? null,
+    after: file.after?.text ?? null,
+    patch,
+    note:
+      file.before?.note ??
+      file.after?.note ??
+      (summary.textDiff && (timedOut || patch === null) ? '差异计算超时，仍可读取前后文本' : null),
+  };
+}
+
+function changesRoot() {
+  return join(app.getPath('userData'), 'chat-changes');
+}
+function sessionDirectory(sessionId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error('无效会话标识');
+  return join(changesRoot(), sessionId);
+}
+function turnPath(sessionId: string, turnId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(turnId)) throw new Error('无效轮次标识');
+  return join(sessionDirectory(sessionId), `${turnId}.json.gz`);
+}
+
+/** 冻结本轮变更并落盘；返回本轮变更的文件路径（相对 cwd），供资料页登记用。 */
+export async function freezeTurnChanges(
+  sessionId: string,
+  turnId: string,
+  cwd: string,
+  startedAt: string,
+  runStatus: TurnChanges['runStatus'],
+  before: DirectorySnapshot | null,
+  unavailableReason?: string,
+): Promise<string[]> {
+  let files: SavedChange[] = [],
+    warnings = before?.warnings ?? [],
+    state: TurnChanges['state'] = 'unavailable';
+  if (before) {
+    try {
+      const after = await captureDirectory(cwd, Object.keys(before.files));
+      files = changesBetween(before, after);
+      warnings = [...new Set([...warnings, ...after.warnings])];
+      state = warnings.length ? 'partial' : 'complete';
+    } catch (error) {
+      warnings = [...warnings, errorText(error)];
+    }
+  } else warnings = [unavailableReason ?? '未能记录轮前状态'];
+  const saved: SavedTurn = {
+    turnId,
+    cwd,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    runStatus,
+    state,
+    warnings,
+    files,
+  };
+  const path = turnPath(sessionId, turnId);
+  await mkdir(sessionDirectory(sessionId), { recursive: true });
+  const temporary = `${path}.tmp`;
+  await writeFile(temporary, await compress(JSON.stringify(saved)));
+  await rename(temporary, path);
+  return files.map((file) => file.path);
+}
+
+async function loadTurn(sessionId: string, turnId: string): Promise<SavedTurn | null> {
+  try {
+    return JSON.parse(
+      (
+        await decompress(await readFile(turnPath(sessionId, turnId)), {
+          maxOutputLength: 256 * 1024 * 1024,
+        })
+      ).toString('utf8'),
+    ) as SavedTurn;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function readTurnChanges(
+  sessionId: string,
+  turnId: string,
+  includeStats = false,
+): Promise<TurnChanges | null> {
+  const saved = await loadTurn(sessionId, turnId);
+  if (!saved) return null;
+  const files: FileChangeSummary[] = [];
+  for (const file of saved.files) {
+    files.push({
+      ...fileSummary(file),
+      ...(includeStats ? { stat: diffStatOf(detail(file).patch) } : {}),
+    });
+    // 一次解压后顺序统计，文件间让出主进程，不并发保留整轮文本副本。
+    if (includeStats) await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  return { ...saved, files };
+}
+
+export async function listTurnChanges(sessionId: string): Promise<TurnChanges[]> {
+  let names: string[];
+  try {
+    names = await readdir(sessionDirectory(sessionId));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const turns: TurnChanges[] = [];
+  for (const name of names.filter((name) => /^[0-9a-f-]{36}\.json\.gz$/i.test(name))) {
+    const turn = await readTurnChanges(sessionId, name.slice(0, 36));
+    if (turn) turns.push(turn);
+  }
+  return turns.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+export async function readTurnFileChange(
+  sessionId: string,
+  turnId: string,
+  path: string,
+): Promise<FileChangeDetail> {
+  const file = (await loadTurn(sessionId, turnId))?.files.find((file) => file.path === path);
+  if (!file) throw new Error('本轮没有此文件的变更记录');
+  return detail(file);
+}
+
+export async function deleteTurnChanges(sessionId: string): Promise<void> {
+  await rm(sessionDirectory(sessionId), { recursive: true, force: true });
+}
+
+async function uncommitted(
+  cwd: string,
+  requestedPath?: string,
+): Promise<{ summary: UncommittedChanges; files: SavedChange[] }> {
+  cwd = await realpath(cwd);
+  if (requestedPath !== undefined) {
+    const target = resolve(cwd, requestedPath);
+    if (!inside(cwd, target) || target === cwd) throw new Error('文件路径超出工作目录或指向目录');
+    requestedPath = slash(relative(cwd, target));
+    if (!included(requestedPath)) throw new Error('此文件不在审阅范围内');
+  }
+  const pathspec = requestedPath === undefined ? '.' : `:(literal)${requestedPath}`;
+  const repo = await repository(cwd);
+  const summary: UncommittedChanges = {
+    available: !!repo.root,
+    reason: repo.root ? null : repo.missing ? 'git-unavailable' : 'not-git',
+    cwd,
+    repositoryRoot: repo.root,
+    head: null,
+    warnings: [],
+    files: [],
+  };
+  if (!repo.root) return { summary, files: [] };
+  try {
+    summary.head = (await command(cwd, 'git', ['rev-parse', '--verify', 'HEAD']))
+      .toString('utf8')
+      .trim();
+  } catch {
+    // 只有尚无首个提交可用空树；损坏的 HEAD 等错误不伪装为新仓库。
+    await command(cwd, 'git', ['symbolic-ref', 'HEAD']);
+  }
+  const paths = summary.head
+    ? [
+        ...(
+          await command(cwd, 'git', [
+            'diff',
+            '--relative',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--no-renames',
+            '--name-only',
+            '-z',
+            summary.head,
+            '--',
+            pathspec,
+          ])
+        )
+          .toString('utf8')
+          .split('\0'),
+        ...(
+          await command(cwd, 'git', [
+            'ls-files',
+            '--others',
+            '--exclude-standard',
+            '-z',
+            '--',
+            pathspec,
+          ])
+        )
+          .toString('utf8')
+          .split('\0'),
+      ]
+    : requestedPath === undefined
+      ? await projectFilePaths(cwd)
+      : (
+          await command(cwd, 'git', [
+            'ls-files',
+            '--cached',
+            '--others',
+            '--exclude-standard',
+            '-z',
+            '--',
+            pathspec,
+          ])
+        )
+          .toString('utf8')
+          .split('\0');
+  const before: DirectorySnapshot = { files: Object.create(null), unreadable: [], warnings: [] };
+  const after: DirectorySnapshot = { files: Object.create(null), unreadable: [], warnings: [] };
+  const oldBudget = { remaining: TEXT_BUDGET },
+    newBudget = { remaining: TEXT_BUDGET };
+  const selected = [...new Set(paths.filter(Boolean).map(slash))]
+    .filter((path) => included(path) && (requestedPath === undefined || path === requestedPath))
+    .sort();
+  if (selected.length > FILE_LIMIT) summary.warnings.push('变更超过 10,000 个文件，列表不完整');
+  for (const path of selected.slice(0, FILE_LIMIT)) {
+    try {
+      if (!inside(cwd, resolve(cwd, path))) throw new Error('Git 路径超出工作目录');
+      const current = await diskState(cwd, path, newBudget);
+      if (current) current.mode = current.mode & 0o111 ? 0o755 : 0o644;
+      if (current) after.files[path] = current;
+      if (!summary.head) continue;
+      const gitPath = slash(relative(repo.root!, resolve(cwd, path)));
+      const entry = (
+        await command(repo.root!, 'git', [
+          'ls-tree',
+          '-z',
+          summary.head,
+          '--',
+          `:(literal)${gitPath}`,
+        ])
+      ).toString('utf8');
+      if (!entry) continue;
+      const [mode, type, objectId] = entry.slice(0, entry.indexOf('\t')).split(' ');
+      if (type !== 'blob' || mode === '120000') {
+        before.unreadable.push(path);
+        summary.warnings.push(`${path}: 符号链接或子模块暂不提供 diff`);
+        continue;
+      }
+      const size = Number(
+        (await command(cwd, 'git', ['cat-file', '-s', objectId!])).toString('utf8'),
+      );
+      const old =
+        size > HASH_BYTE_LIMIT
+          ? {
+              bytes: size,
+              mode: 0,
+              fingerprint: `git:${objectId}`,
+              text: null,
+              note: '文件超过 16 MiB，不提供文本 diff',
+            }
+          : stateOf(await command(cwd, 'git', ['cat-file', 'blob', objectId!]), oldBudget);
+      old.mode = mode === '100755' ? 0o755 : 0o644;
+      // Git 在 Windows 不追踪 POSIX 权限，避免每个文件都因 mode 显示为改动。
+      if (process.platform === 'win32' && current) current.mode = old.mode;
+      before.files[path] = old;
+    } catch (error) {
+      before.unreadable.push(path);
+      summary.warnings.push(`${path}: ${errorText(error)}`);
+    }
+  }
+  const files = changesBetween(before, after);
+  summary.warnings = [
+    ...new Set([
+      ...summary.warnings,
+      ...files.flatMap((file) =>
+        [file.before?.note, file.after?.note].filter((note): note is string => !!note),
+      ),
+    ]),
+  ];
+  summary.files = files.map(fileSummary);
+  return { summary, files };
+}
+
+export async function readUncommittedChanges(cwd: string): Promise<UncommittedChanges> {
+  return (await uncommitted(cwd)).summary;
+}
+export async function readUncommittedFileChange(
+  cwd: string,
+  path: string,
+): Promise<FileChangeDetail> {
+  const { summary, files } = await uncommitted(cwd, path);
+  const file = files[0];
+  if (!file) throw new Error('此文件当前没有未提交改动');
+  if (summary.head && file.before && fileSummary(file).textDiff) {
+    // Git 对已跟踪文件按仓库属性比较，避免把工作树 CRLF 与 blob LF 当作整文件替换。
+    const patch = (
+      await command(summary.cwd, 'git', [
+        'diff',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-renames',
+        '--no-color',
+        '--unified=3',
+        summary.head,
+        '--',
+        `:(literal)${file.path}`,
+      ])
+    ).toString('utf8');
+    return detail(file, patch);
+  }
+  return detail(file);
+}
+
+/** 顶层探测：只判断会话目录能否做未提交改动审阅，不做文件扫描。
+ *  供打开审阅入口的可见性判定使用——全量扫描的代价不该花在「要不要显示按钮」上。 */
+export async function probeUncommitted(
+  cwd: string,
+): Promise<{ available: boolean; reason: 'not-git' | 'git-unavailable' | null }> {
+  const repo = await repository(cwd);
+  return {
+    available: !!repo.root,
+    reason: repo.root ? null : repo.missing ? 'git-unavailable' : 'not-git',
+  };
+}

@@ -1,0 +1,135 @@
+appId: net.tiagent.desktop
+productName: TI Agent
+artifactName: 'TI-Agent-${version}-${os}-${arch}.${ext}'
+icon: assets/TI_Agent_white_bg.png
+asar: true
+directories:
+  output: dist
+files:
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
+  # sourcemap 是全量源码，随包发出去等于发源码。打包混淆那步会删，这行是硬兜底。
+  - '!out/renderer/**/*.map'
+  - package.json
+  - assets/TI_Agent_white_bg.png
+  - assets/TI_Agent_black_bg.png
+  # 渲染层依赖已移入 devDependencies，由 Vite 打进 out/；
+  # 下面只兜底排除依赖收集中漏进产物或带全平台 prebuild 的部分。
+  # esbuild 是 Vite 的构建期工具，electron-builder 的 pnpm 依赖收集会漏收它。
+  - '!node_modules/@esbuild/**'
+  # native prebuild 按当前发布矩阵（win x64 / mac arm64）只保留目标平台
+  - '!node_modules/better-sqlite3/prebuilds/darwin-x64.node'
+  - '!node_modules/better-sqlite3/prebuilds/linux*'
+  - '!node_modules/better-sqlite3/prebuilds/win32-arm64.node'
+  - '!node_modules/node-pty/prebuilds/darwin-x64'
+  - '!node_modules/node-pty/prebuilds/linux*'
+  - '!node_modules/node-pty/prebuilds/win32-arm64'
+# Chromium 自带 55 种语言包（约 49MB），产品只面向中英文
+electronLanguages:
+  - en-US
+  - zh-CN
+  - zh-TW
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+  - node_modules/node-pty/**/*
+  # 引导开场的可选视频；文件不存在时该行无副作用
+  - out/renderer/assets/*.mp4
+extraResources:
+  # 内核沙箱启动器：Windows 上用它把命令放进 Job Object 并以低完整性运行。
+  - from: vendor/ti-sandbox
+    to: ti-sandbox
+    filter:
+      - 'TiSandbox.exe'
+  # 远端 helper 的静态二进制：TI Agent 上传到远端后经 ssh -L 隧道访问（主进程按 resources/ti-helper 探测）
+  - from: vendor/ti-agent-helper
+    to: ti-agent-helper
+    filter:
+      - 'ti-agent-helper-*'
+  # 两端共用搜索工具的来源与许可证；可执行文件按平台选择。
+  - from: vendor/bin
+    to: bin
+    filter:
+      - 'LICENSE-*.txt'
+      - 'README.md'
+npmRebuild: false
+# Electron fuses：打包时翻掉 Electron 二进制里的开关（官方机制，见
+# https://www.electronjs.org/docs/latest/tutorial/fuses）。这些开关只改二进制不改 JS，
+# 攻击者要绕过就得改二进制本身。
+# 已知上限：asar 完整性校验在 Windows 侧只校验文件表头，改 asar 里的内容拦不住，
+# 内容级的防篡改只能靠混淆抬高读代码的成本。
+electronFuses:
+  # 只从 app.asar 加载代码：往 app 目录里塞松散文件替换入口的路被堵死。
+  onlyLoadAppFromAsar: true
+  # 校验 asar 内容：app.asar 被改过就直接终止运行（配合上一条，跑不了未校验的代码）。
+  enableEmbeddedAsarIntegrityValidation: true
+  # 关掉 ELECTRON_RUN_AS_NODE：不让人拿 TI Agent.exe 当通用 Node 跑脚本。
+  runAsNode: false
+  # 关掉 NODE_OPTIONS：不能靠环境变量往主进程塞 --require 之类的钩子。
+  enableNodeOptionsEnvironmentVariable: false
+  # 关掉 --inspect：不给调试器留后门（也挡住 SIGUSR1 拉起 inspector）。
+  enableNodeCliInspectArguments: false
+  # Chromium 的 cookie 库用系统密钥加密后再落盘。
+  enableCookieEncryption: true
+  # 渲染层就是从 file:// 加载的，那条 file:// 额外权限保持默认（关掉会白屏）。
+win:
+  # 不做代码签名。没有受信任的 CA 证书时，自签证书比不签更糟：自动更新的验签要求
+  # 签名状态是 Valid（证书链被系统信任），自签链永远过不了，所有更新会被一律拒收。
+  # 关掉这个开关只是让 electron-builder 跳过签名步骤：省掉每个 exe 排一次队走一遍
+  # 签名流程的耗时，也少打约 100 行「signing with signtool.exe」的误导日志。
+  signExecutable: false
+  publish:
+    provider: generic
+    url: https://tiagent.net/update/
+    channel: latest
+    useMultipleRangeRequest: false
+  extraResources:
+    - from: vendor/openssh
+      to: openssh
+      filter:
+        - 'ssh.exe'
+        - 'libcrypto.dll'
+        - 'LICENSE.txt'
+        - 'NOTICE.txt'
+        - 'README.md'
+    - from: .build/mingit
+      to: mingit
+    - from: vendor/bin
+      to: bin
+      filter:
+        - '*.exe'
+  target:
+    - target: nsis
+      arch:
+        - x64
+mac:
+  icon: out/main/icons/TI_Agent_white_bg.png
+  category: public.app-category.productivity
+  # 与 Windows 同一个 CDN 目录：electron-updater 据此生成 latest-mac.yml 并把
+  # app-update.yml 打进 .app；mac 更新走 zip，dmg 仅供首次安装。
+  publish:
+    provider: generic
+    url: https://tiagent.net/update/
+    channel: latest
+    useMultipleRangeRequest: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  extraResources:
+    - from: 'vendor/bin/darwin-${arch}'
+      to: 'bin/darwin-${arch}'
+      filter:
+        - 'rg'
+        - 'fd'
+nsis:
+  include: build/installer.nsh
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: true
+  # 桌面快捷方式与任务栏固定都由安装选项页决定（build/installer.nsh），并交给应用自己写：
+  # NSIS 的 CreateShortCut 带不了 AppUserModelID，任务栏上会分成「固定的一个 + 运行的一个」。
+  createDesktopShortcut: false

@@ -1,0 +1,12 @@
+{
+  "name": "tiAgent-fixture-package",
+  "version": "1.2.3",
+  "description": "Pi package fixture for TI Agent tests",
+  "keywords": [
+    "pi-package"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

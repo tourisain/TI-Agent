@@ -1,0 +1,119 @@
+<div align="center">
+
+<picture>
+  <img src="assets/TI_Agent_white_bg.png" alt="TI Agent" width="160">
+</picture>
+
+</div>
+
+---
+
+<div align="center">
+
+**A local-first desktop agent workspace for students**
+</div>
+
+<div align="center">
+
+_The world keeps changing. TI Agent stays with you._
+
+</div>
+
+---
+
+> [!IMPORTANT]
+> 下载、安装或使用 TI Agent，即视为你已阅读并同意本项目的[使用条款](docs/terms.md)与[隐私条款](docs/privacy.md)。
+> 如果你不同意其中部分内容，可以跳过对应服务的配置、不提供该项凭据，从而仅使用其余功能；如果你不同意全部条款，请停止使用并卸载本软件。
+>
+> Demo 演示与下载见 [TI Agent 官网](https://tiagent.net)。
+
+TI Agent 是一款本地优先的桌面 Agent 工作台。
+
+TI Agent 的内核基于 Pi 构建，所有能力都在本机运行。凭据经系统钥匙串加密后保存在本机，其余数据保存在本地，不上传服务器。
+
+## 功能概览
+
+**所有侧栏功能入口可在 “设置 > 通用 > 导航入口” 中隐藏。**
+
+### 本机信息管理
+
+- **课表日历**：粘贴课表文本或选择一张课表截图即可自动生成课表（接了模型走模型识别，否则本机规则解析）；月视图支持“滑拽式”创建事件，支持和 TODO 双向互通
+- **全局搜索**：搜索内容跨项目、会话、笔记和设置
+- **TODO**：支持待办完成状态提醒，支持写入课表日历；可以在月历图和列表两种视图中切换
+
+### Agent 功能
+
+TI Agent 基于 Pi 构建，可以作为一款通用 agent 产品使用，并且 TI Agent 在 Coding 领域进行了特别加强。
+
+TI Agent 支持导入第三方 skills 和接入 MCPs，通过**内置的课程相关 skills** 可以快速获取到你的课程信息数据，比如查询课表、读取课程资料等，详情可以直接阅读应用内的内置 skills。
+
+TI Agent 提供自定义的 `web_search` 工具接入（如 DeepSeek、Brave、Google，默认关闭，需自备 API KEY），还提供免费的 `web_fetch` 工具（默认开启，只允许访问公网的 80/443 端口，内网与环回地址会被拒绝）。
+
+此外 TI Agent 还兼容大部分 Pi Packages 生态。可以安装 Pi 社区的 package（扩展、skills、提示模板），来源支持 npm、git 与本地目录；扩展与 TI Agent 同权限运行，安装前请确认来源可信。
+
+TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：通过 SSH 建立连接后，TI Agent 上传 helper runtime 维持本机与服务器之间的稳定通道，Agent 的读写与命令直接在服务器上执行，远端目录变化实时同步到文件树。远端文件可在应用内预览与下载。
+
+### 工作台功能
+
+- **Markdown 笔记编辑**：支持对 `.md` 文件即时渲染编辑，支持数学公式与 mermaid 流程图
+- **文件编辑**：任意文本文件都能打开编辑（包括 `.env`、`Makefile`、无后缀日志），按内容而不是扩展名识别；1 MB 以上只读预览
+- **内置终端**：用户可以直接在应用打开内置终端（Git Bash），如果是 remote project 则默认为 ssh，默认继承项目目录作为启动路径
+
+## 技术栈
+
+![Electron](https://img.shields.io/badge/Electron-v44-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=1F2328)
+![React](https://img.shields.io/badge/React-v19-087EA4?style=for-the-badge&logo=react&logoColor=white&labelColor=1F2328)
+![TypeScript](https://img.shields.io/badge/TypeScript-v7-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=1F2328)
+![Vite](https://img.shields.io/badge/Vite-v8-646CFF?style=for-the-badge&logo=vite&logoColor=white&labelColor=1F2328)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white&labelColor=1F2328)
+![Pi](https://img.shields.io/badge/Pi-v1.1-1E293B?style=for-the-badge&logoColor=white&labelColor=1F2328)
+![Go](https://img.shields.io/badge/Go-v1.22-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=1F2328)
+
+## 下载安装
+
+从 [TI Agent 官网](https://tiagent.net) 或 [GitHub Releases](https://github.com/tourisain/TI-Agent/releases/latest) 下载对应平台的安装包。TI Agent 支持应用内更新。
+
+## 本地开发
+
+推荐使用 [`.node-version`](.node-version) 指定的 Node.js 与 [`package.json`](package.json) 的 `packageManager` 指定的 pnpm，兼容范围见 `engines`（本机可用 `. ./scripts/use-local-tools.ps1` 启用仓库内固定版本）：
+
+```sh
+pnpm install
+pnpm dev
+```
+
+| 命令                | 用途                                                  |
+| ------------------- | ----------------------------------------------------- |
+| `pnpm dev`          | 启动开发服务器和窗口，监听主进程/preload 变更         |
+| `pnpm build`        | 类型检查与 main/preload/renderer 三入口生产构建       |
+| `pnpm test`         | Vitest 单元测试                                       |
+| `pnpm smoke`        | Electron 内 SQLite、React 渲染与 preload 隔离冒烟检查 |
+| `pnpm package:dist` | 生成 Windows 安装包                                   |
+
+环境搭建细节、冒烟测试与代码组织约定见 [开发文档](docs/DEVELOPMENT.md)；版本与发布流程同样在其中。
+
+## 文档
+
+| 文档                                         | 内容                               | 读者           |
+| -------------------------------------------- | ---------------------------------- | -------------- |
+| [开发文档](docs/DEVELOPMENT.md)              | 架构、各子系统约定、构建与发布流程 | 贡献者（先读） |
+| [使用条款](docs/terms.md)                    | 软件性质、责任划分与免责范围       | 使用者         |
+| [隐私条款](docs/privacy.md)                  | 数据存放位置与联网去向             | 使用者         |
+| [更新日志](CHANGELOG.md)                     | 按版本分节的变更记录               | 贡献者         |
+| [贡献指南](CONTRIBUTING.md)                  | 环境准备、提交规范与协作方式       | 贡献者         |
+| [功能边界](docs/what-we-not-do.md)           | 明确不做与需先讨论的功能           | 贡献者         |
+| [更新发布](docs/update-publish.md)           | 更新产物、上传顺序与自测步骤       | 贡献者         |
+| [AI 助手提示词](docs/ai-assistant-prompt.md) | 官网 AI 助手的系统提示词           | 贡献者         |
+| [安全策略](SECURITY.md)                      | 漏洞报告渠道、支持范围与安全边界   | 使用者、贡献者 |
+
+## 开发者
+
+| 角色   | 联系方式          |
+| ------ | ----------------- |
+| 开发者 | tourisain@163.com |
+
+## 许可
+
+本软件为专有软件，版权归 tourisain（tourisain@163.com）所有，未经书面许可不得复制、修改或分发。完整条款见 [LICENSE](LICENSE)。
+
+随包分发的第三方组件（OpenSSH、ripgrep、fd、KaTeX、Apache ECharts、Monaco Editor、PDF.js 等）各自遵循其原有开源协议，许可文本随分发一并提供。

@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// 会话镜像的两条行为契约：
+// 1. 全量快照里没变的消息复用旧对象 —— 否则 memo 失效，长会话每轮都重渲整条线程。
+// 2. 关掉流式输出时不渲染中间帧，等终态的全量推送。
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkspaceChat } from '../../shared/api';
+
+const { refreshMock } = vi.hoisted(() => ({ refreshMock: vi.fn(async () => {}) }));
+
+vi.mock('../workbench/layout-store', () => ({
+  useWorkbenchLayout: { getState: () => ({ root: {} }) },
+}));
+vi.mock('../workbench/layout-schema', () => ({ walkGroups: () => [] }));
+vi.mock('../workspace/store', () => ({
+  useWorkspaceStore: { getState: () => ({ refresh: refreshMock }) },
+}));
+
+import { initSessionsMirror, sameMessage, useSessions } from './store';
+import { useChatPreferences } from '../app/chat-preferences';
+
+type ChatMessage = WorkspaceChat['messages'][number];
+
+function assistant(content: string, extra: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    role: 'assistant',
+    content,
+    parts: [],
+    toolResults: [],
+    startedAt: 1,
+    finishedAt: 2,
+    ...extra,
+  } as ChatMessage;
+}
+
+describe('消息身份复用', () => {
+  it('内容没变就是同一份', () => {
+    expect(sameMessage(assistant('答'), assistant('答'))).toBe(true);
+  });
+
+  it('正文变了就不是', () => {
+    expect(sameMessage(assistant('答'), assistant('答了'))).toBe(false);
+  });
+
+  it('结束时间变了就不是', () => {
+    expect(sameMessage(assistant('答'), assistant('答', { finishedAt: 3 }))).toBe(false);
+  });
+
+  it('工具输出变长了就不是', () => {
+    const withTool = (length: number) =>
+      assistant('答', {
+        toolResults: [
+          {
+            id: 't1',
+            name: 'bash',
+            input: {},
+            output: { text: 'x'.repeat(length) },
+            startedAt: 1,
+          },
+        ],
+      } as Partial<ChatMessage>);
+    expect(sameMessage(withTool(3), withTool(3))).toBe(true);
+    expect(sameMessage(withTool(3), withTool(30))).toBe(false);
+  });
+
+  it('快照里没变的历史消息复用旧对象，变了的那条换新的', () => {
+    const before = assistant('第一条');
+    useSessions.getState().putChat('s1', {
+      messages: [before],
+      projectId: null,
+      running: false,
+    } as unknown as WorkspaceChat);
+    useSessions.getState().putChat('s1', {
+      messages: [assistant('第一条'), assistant('第二条')],
+      projectId: null,
+      running: false,
+    } as unknown as WorkspaceChat);
+    const messages = useSessions.getState().chats['s1']!.messages;
+    expect(messages[0]).toBe(before);
+    expect(messages[1]!.content).toBe('第二条');
+  });
+});
+
+describe('流式输出开关', () => {
+  beforeEach(() => {
+    useChatPreferences.getState().setStreamOutput(true);
+  });
+
+  it('默认开着', () => {
+    expect(useChatPreferences.getState().streamOutput).toBe(true);
+  });
+
+  it('关掉后记在本地，重开还在', () => {
+    useChatPreferences.getState().setStreamOutput(false);
+    expect(localStorage.getItem('ti-agent.chat.stream-output')).toBe('false');
+  });
+});
+
+describe('回合结束刷新资料树', () => {
+  it('一轮从运行到结束就刷一次资料', () => {
+    const updates: ((sessionId: string, chat: WorkspaceChat) => void)[] = [];
+    (window as unknown as { tiAgent: unknown }).tiAgent = {
+      session: {
+        onSessionUpdate: (cb: (sessionId: string, chat: WorkspaceChat) => void) => {
+          updates.push(cb);
+          return () => {};
+        },
+        onStream: () => () => {},
+      },
+    };
+    initSessionsMirror();
+    const running = {
+      messages: [assistant('答')],
+      projectId: null,
+      running: true,
+    } as unknown as WorkspaceChat;
+    useSessions.getState().putChat('s1', running);
+    updates[0]!('s1', { ...running, running: false } as unknown as WorkspaceChat);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    delete (window as unknown as { tiAgent?: unknown }).tiAgent;
+  });
+});

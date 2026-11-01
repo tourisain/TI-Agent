@@ -1,0 +1,132 @@
+// 仓库索引与检索：跨文件关联、增量更新、检索不到时的近似候选。
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const root = mkdtempSync(join(tmpdir(), 'tiAgent-index-'));
+vi.mock('electron', () => ({
+  app: { getPath: () => root, getVersion: () => '0.0.0' },
+}));
+
+import { repoIndex, searchIndex } from '../repo-index';
+import { renderOverview } from '../project-overview';
+
+let cwd: string;
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(root, 'repo-'));
+});
+
+afterEach(() => {
+  rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
+
+function write(relative: string, content: string): void {
+  const file = join(cwd, relative);
+  mkdirSync(join(file, '..'), { recursive: true });
+  writeFileSync(file, content);
+}
+
+describe('仓库索引', () => {
+  it('抽出文件里的符号', async () => {
+    write('src/a.ts', 'export class Widget {}\nexport function build() {}\n');
+    const index = await repoIndex(cwd, ['src/a.ts']);
+    expect(index.files['src/a.ts']?.symbols).toContain('Widget');
+    expect(index.files['src/a.ts']?.symbols).toContain('build');
+  });
+
+  it('非源码文件不进索引', async () => {
+    write('README.md', '# hi\n');
+    const index = await repoIndex(cwd, ['README.md']);
+    expect(Object.keys(index.files)).toHaveLength(0);
+  });
+
+  it('文件改动后索引跟着更新', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    await repoIndex(cwd, ['src/a.ts']);
+    write('src/a.ts', 'export class Gadget {}\nexport class Other {}\n');
+    const index = await repoIndex(cwd, ['src/a.ts']);
+    expect(index.files['src/a.ts']?.symbols).toContain('Gadget');
+    expect(index.files['src/a.ts']?.symbols).not.toContain('Widget');
+  });
+
+  it('渲染出仓库地图', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    const index = await repoIndex(cwd, ['src/a.ts']);
+    const overview = renderOverview(index);
+    expect(overview).toContain('src/a.ts');
+    expect(overview).toContain('Widget');
+  });
+
+  it('构建产物与依赖不进索引', async () => {
+    write('dist/bundle.ts', 'export function bundled() {}\n');
+    write('node_modules/pkg/index.ts', 'export function fromDependency() {}\n');
+    write('src/a.ts', 'export class Widget {}\n');
+    const index = await repoIndex(cwd, ['dist/bundle.ts', 'node_modules/pkg/index.ts', 'src/a.ts']);
+    expect(Object.keys(index.files)).toEqual(['src/a.ts']);
+  });
+
+  it('时间预算用尽时给出已索引的部分并说明不完整', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    // 截止时间给到过去：这一轮不扫任何文件。
+    const index = await repoIndex(cwd, ['src/a.ts'], { deadline: Date.now() - 1 });
+    expect(Object.keys(index.files)).toHaveLength(0);
+    expect(index.warning).toContain('后台补全');
+    // 仓库地图要如实说明只覆盖了一部分。
+    const partial = await repoIndex(cwd, ['src/a.ts']);
+    expect(renderOverview(partial, [], '仓库较大')).toContain('只是部分内容');
+  });
+
+  it('预算用尽后后台把剩下的文件补进缓存', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    write('src/b.ts', 'export class Gadget {}\n');
+    const index = await repoIndex(cwd, ['src/a.ts', 'src/b.ts'], { deadline: Date.now() - 1 });
+    expect(Object.keys(index.files)).toHaveLength(0);
+    // 等后台补全：缓存里最终要有这两个文件。
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const cached = JSON.parse(
+        readFileSync(
+          join(
+            root,
+            'cache',
+            'repo-index',
+            `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
+          ),
+          'utf8',
+        ),
+      ) as { files: Record<string, unknown> };
+      if (Object.keys(cached.files).length === 2) {
+        expect(Object.keys(cached.files).sort()).toEqual(['src/a.ts', 'src/b.ts']);
+        return;
+      }
+    }
+    throw new Error('后台补全没有在预期时间内完成');
+  });
+});
+
+describe('跨文件检索', () => {
+  it('找到定义处与引用处', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    write('src/b.ts', 'import { Widget } from "./a";\nconst w = new Widget();\n');
+    const index = await repoIndex(cwd, ['src/a.ts', 'src/b.ts']);
+    const hits = searchIndex(index, 'Widget');
+    expect(hits.some((hit) => hit.kind === '定义' && hit.file === 'src/a.ts')).toBe(true);
+    expect(hits.some((hit) => hit.kind === '引用' && hit.file === 'src/b.ts')).toBe(true);
+  });
+
+  it('搜不到时给出最接近的候选（缺页纠错）', async () => {
+    write('src/a.ts', 'export class WidgetRenderer {}\n');
+    const index = await repoIndex(cwd, ['src/a.ts']);
+    const hits = searchIndex(index, 'Widget');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]?.symbol).toBe('WidgetRenderer');
+  });
+
+  it('空查询不返回任何东西', async () => {
+    const index = await repoIndex(cwd, []);
+    expect(searchIndex(index, '   ')).toHaveLength(0);
+  });
+});

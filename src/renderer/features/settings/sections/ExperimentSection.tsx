@@ -1,0 +1,257 @@
+// 试验功能：总开关 + 五个子项（用量与成本 / 上下文策略 / 自动检查点 / 侧边栏 Git / 执行-验证-迭代）。
+// 子项只在总开关开启时生效；每个子项都能单独关掉，不影响别的。
+import { useEffect, useState } from 'react';
+import { Switch } from '@/components/ui/beautifului/atoms/Switch';
+import type { ContextCompactionPrefs, ExperimentKey } from '../../../../shared/api';
+import { useExperimental } from '../experimental';
+import { SettingRow } from '../SettingRow';
+import { SettingsGroup } from '../SettingsGroup';
+import { errorText } from '../../../workspace/store';
+import { showToast } from '../../../app/toasts';
+
+/** 子项说明：写清它到底做什么，别让用户靠猜。 */
+const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description: string }[] = [
+  {
+    key: 'usage-cost',
+    title: '用量与成本',
+    description:
+      '按所选模型的官方费率自动把 token 换算成花费，并统计这一路的检索与缺页次数；需要精确价格时可手填价格表覆盖。',
+  },
+  {
+    key: 'context-strategy',
+    title: '上下文策略',
+    description: '会话内可直接压缩上下文，压缩前自动刷新仓库索引。',
+  },
+  {
+    key: 'checkpoint',
+    title: '自动检查点',
+    description: '每轮结束在独立 ref 上留一份代码快照，出错能回到某一轮；不碰你的分支与提交历史。',
+  },
+  {
+    key: 'git-sidebar',
+    title: '侧边栏 Git',
+    description: '项目名旁显示当前分支与工作区改动数，点开看改动。默认关闭。',
+  },
+  {
+    key: 'verifier',
+    title: '执行-验证-迭代',
+    description:
+      '一轮改完代码后自动跑一遍项目自带的验证（测试 / 类型检查）；没过就把结果交回模型改，最多两轮。默认关闭。',
+  },
+];
+
+export function ExperimentSection() {
+  const experiments = useExperimental((state) => state.state);
+  const loadExperiments = useExperimental((state) => state.load);
+  const [busy, setBusy] = useState(false);
+  const master = experiments?.master ?? false;
+
+  useEffect(() => {
+    void loadExperiments();
+  }, [loadExperiments]);
+
+  const toggle = async (key: ExperimentKey, next: boolean) => {
+    setBusy(true);
+    try {
+      await useExperimental.getState().set(key, next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      {/* 有主语开关的组：从属子项靠缩进表达层级。 */}
+      <SettingsGroup settingId="experimental-features">
+        <SettingRow
+          description="允许使用试验阶段的功能；关闭时全部子项停用。"
+          settingId="experimental-master"
+          title="试验功能"
+        >
+          <Switch
+            checked={master}
+            disabled={experiments === null || busy}
+            label="试验功能"
+            onChange={(next) => void toggle('master', next)}
+          />
+        </SettingRow>
+        {master &&
+          items.map((item) => (
+            <SettingRow
+              description={item.description}
+              key={item.key}
+              nested
+              settingId={`experimental-${item.key}`}
+              title={item.title}
+            >
+              <Switch
+                checked={experiments?.[item.key] ?? false}
+                disabled={experiments === null || busy}
+                label={item.title}
+                onChange={(next) => void toggle(item.key, next)}
+              />
+            </SettingRow>
+          ))}
+      </SettingsGroup>
+      {master && (experiments?.['usage-cost'] ?? false) && <PricingEditor />}
+      {master && (experiments?.['context-strategy'] ?? false) && <ContextStrategyEditor />}
+    </div>
+  );
+}
+
+/**
+ * 上下文策略：自动压缩的余量（留多少 token 给模型）与保留量（最近多少 token 原样留着）。
+ *
+ * 余量越大越早压缩，省 token 但丢历史；保留量越大近期的对话越完整，摘要越短。
+ */
+function ContextStrategyEditor() {
+  const [prefs, setPrefs] = useState<ContextCompactionPrefs | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void window.tiAgent?.settings
+      .getContextCompaction()
+      .then(setPrefs)
+      .catch(() => setPrefs(null));
+  }, []);
+
+  const update = async (next: Partial<ContextCompactionPrefs>) => {
+    if (!prefs) return;
+    const merged = { ...prefs, ...next };
+    setBusy(true);
+    try {
+      setPrefs(await window.tiAgent!.settings.setContextCompaction(merged));
+    } catch (cause) {
+      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!prefs) return null;
+  return (
+    <div className="grid gap-2" data-setting-id="context-strategy">
+      <div className="grid gap-1">
+        <h3 className="text-13 font-medium text-ink">上下文策略</h3>
+        <p className="text-xs leading-relaxed text-ink-3">
+          上下文快满时自动压缩成摘要。留的余量越大越早压缩；保留的近期内容越多，进摘要的历史越少。对新开的会话生效。
+        </p>
+      </div>
+      <div className="grid gap-3">
+        <label className="grid gap-1 text-13">
+          自动压缩余量（token）
+          <input
+            aria-label="自动压缩余量"
+            className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            disabled={busy}
+            min={0}
+            onChange={(event) => void update({ reserveTokens: Number(event.target.value) || 0 })}
+            step={1024}
+            type="number"
+            value={prefs.reserveTokens}
+          />
+        </label>
+        <label className="grid gap-1 text-13">
+          保留最近内容（token）
+          <input
+            aria-label="保留最近内容"
+            className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            disabled={busy}
+            min={0}
+            onChange={(event) => void update({ keepRecentTokens: Number(event.target.value) || 0 })}
+            step={1024}
+            type="number"
+            value={prefs.keepRecentTokens}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 模型价格表：每行「模型id 输入 输出 缓存读」，单位元 / 百万 token。
+ *
+ * 不用表格组件：这是给愿意手填价格的人用的，一块文本框最省事。
+ */
+function PricingEditor() {
+  const [text, setText] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [models, setModels] = useState<string[]>([]);
+
+  useEffect(() => {
+    const api = window.tiAgent;
+    if (!api) return;
+    void api.settings
+      .getPricing()
+      .then((value) => {
+        setText(value);
+        setDraft(value);
+      })
+      .catch(() => setText(''));
+    // 已配置的模型 id 当提示：用户照着填，不用猜模型名。
+    void api.llm
+      .list()
+      .then((providers) =>
+        setModels([...new Set(providers.flatMap((provider) => provider.models))]),
+      )
+      .catch(() => setModels([]));
+  }, []);
+
+  const save = async () => {
+    const api = window.tiAgent;
+    if (!api) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api.settings.setPricing(draft);
+      setText(saved);
+      setDraft(saved);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-2" data-setting-id="model-pricing">
+      <div className="grid gap-1">
+        <h3 className="text-13 font-medium text-ink">模型价格</h3>
+        <p className="text-xs leading-relaxed text-ink-3">
+          花费默认按模型目录里的官方费率自动算（美元费率按 1 美元 ≈ 7.2 元折算，显示为估算值）。
+          这里每行一个模型填人民币单价，填了以你填的为准（目录里没有的模型只能这样算）。
+          {models.length > 0 && ` 本机已配置：${models.join('、')}。`}
+        </p>
+      </div>
+      <textarea
+        aria-label="模型价格"
+        className="min-h-24 rounded-control bg-field px-2.5 py-1.5 text-13 leading-relaxed text-ink shadow-hairline outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus-visible:bg-surface focus-visible:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]"
+        disabled={text === null || busy}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={'例如：\ngpt-5 7 42 0.7\ndeepseek-chat 2 8 0.4'}
+        rows={4}
+        value={draft}
+      />
+      {error && (
+        <p className="text-xs text-red" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <button
+          className="rounded-control bg-accent px-3 py-1.5 text-13 font-medium text-white transition-opacity duration-150 disabled:opacity-50"
+          disabled={text === null || busy || draft === text}
+          onClick={() => void save()}
+          type="button"
+        >
+          保存
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,329 @@
+/**
+ * 仓库级索引：跨文件、跨模块的代码关联检索。
+ *
+ * 做法：读一遍源文件 → 抽出符号定义与文件里出现的标识符 → 建倒排表
+ * （符号 → 定义它的文件，标识符 → 提到它的文件）。索引落盘并按 mtime+size 增量更新，
+ * 第二次开同一个项目直接读缓存，冷启动几乎为零。
+ *
+ * 索引是给模型做「渐进式揭露」用的：先知道仓库里有什么、在哪里、谁引用了谁，
+ * 再决定读哪几个文件 —— 而不是让它一轮轮 grep 试探、每次只拿一个文件。
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { app } from 'electron';
+import { join } from 'node:path';
+import { excluded, projectFileList, projectFilePaths } from './changes';
+import { LANGUAGE_BY_EXTENSION, IDENTIFIER_LIKE, STOP_WORDS } from './analysis-rules';
+import { analyzeFiles } from './analysis';
+
+interface IndexFile {
+  /** mtime+size：变了才重新抽符号与标识符。 */
+  stamp: string;
+  /** 文件里定义的符号。 */
+  symbols: string[];
+  /** 文件里出现的标识符（去重、限长）。 */
+  tokens: string[];
+}
+
+export interface RepoIndex {
+  /** 项目根目录。 */
+  root: string;
+  /** 抽取引擎版本：规则变了就整份重建，别拿旧缓存凑合。 */
+  version: number;
+  files: Record<string, IndexFile>;
+  /** 索引不完整时的说明（仓库过大被截断等），要如实告诉用户。 */
+  warning?: string;
+}
+
+/** 抽取引擎版本。改动符号规则或标识符规则时 +1，旧缓存整份作废。 */
+const INDEX_VERSION = 4;
+
+/** 攒多少个变过的文件才给 worker 跑一趟：一次往返几十毫秒，批次太小大仓库要多花好几秒。 */
+const WORKER_BATCH = 128;
+
+/** 索引缓存目录：按项目路径散列分文件，换项目不互相覆盖。 */
+function cachePath(root: string): string {
+  const key = createHash('sha256').update(root).digest('hex').slice(0, 16);
+  return join(app.getPath('userData'), 'cache', 'repo-index', `${key}.json`);
+}
+
+function stampOf(path: string, mtimeMs: number, size: number): string {
+  return `${Math.round(mtimeMs)}:${size}`;
+}
+
+/**
+ * 取（并在需要时更新）项目索引。
+ *
+ * 命中缓存时只重新解析变动过的文件；没有缓存就全量扫一遍。
+ * files 可以显式给出（测试与内部复用），不给就按 git ls-files / rg 列。
+ */
+export async function repoIndex(
+  cwd: string,
+  files?: string[],
+  options: { deadline?: number; background?: boolean } = {},
+): Promise<RepoIndex> {
+  const root = cwd;
+  const listed = files ?? (await projectFilePaths(root).catch(() => [] as string[]));
+  const source = listed.filter(
+    (file) =>
+      LANGUAGE_BY_EXTENSION[file.split('.').pop()?.toLowerCase() ?? ''] &&
+      // 构建产物与依赖不进索引：它们体积大、符号多，对定位代码没帮助。
+      !file.split('/').some((part) => excluded.has(part)),
+  );
+  let cached: RepoIndex = { root, version: INDEX_VERSION, files: {} };
+  const path = cachePath(root);
+  try {
+    if (existsSync(path)) {
+      const parsed = JSON.parse(readFileSync(path, 'utf8')) as RepoIndex;
+      if (parsed.root === root && parsed.version === INDEX_VERSION) cached = parsed;
+    }
+  } catch {
+    // 缓存坏了就重建。
+  }
+  const next: RepoIndex = { root, version: INDEX_VERSION, files: {} };
+  // 分批并发：串行 stat + 全文读在大仓库上是分钟级；一批 64 个并发后同一份工作几十毫秒。
+  const BATCH = 64;
+  let scanned = 0;
+  let skipped = 0;
+  // 预算用尽时还没扫到的文件：交给后台补。全量扫完时这里保持空 —— 否则后台会把
+  // 刚扫完的整份文件再扫一遍，冷建的时间直接翻倍。
+  let pending: string[] = [];
+  // 重算的文件攒够一批再交给 worker：一次往返几十毫秒，批次太小大仓库光等往返就要好几秒。
+  const stale: { file: string; stamp: string }[] = [];
+  const flushing: Promise<void>[] = [];
+  // 不 await：主进程接着 stat 下一批，worker 在别的线程同时把符号抽完。
+  // 任务队列限着同时在跑的批次数，机器不会被这几千个文件压垮。
+  const flush = () => {
+    if (stale.length === 0) return Promise.resolve();
+    const batch = stale.splice(0, stale.length);
+    return scanFiles(root, batch).then((entries) => {
+      for (const { file, entry } of entries) {
+        next.files[file] = entry;
+        scanned += 1;
+      }
+    });
+  };
+  for (let start = 0; start < source.length; start += BATCH) {
+    // 时间预算用尽就收手：已扫到的部分照常可用，剩下的交给后台补。
+    if (options.deadline !== undefined && Date.now() > options.deadline) {
+      skipped += source.length - start;
+      pending = source.slice(start);
+      break;
+    }
+    const batch = source.slice(start, start + BATCH);
+    // 先 stat（异步 I/O，主线程不阻塞），再把要重算的文件一批交给 worker 抽取符号。
+    const stamped = await Promise.all(
+      batch.map(async (file) => {
+        try {
+          const info = await stat(join(root, file));
+          return { file, stamp: stampOf(file, info.mtimeMs, info.size) };
+        } catch {
+          // 文件没了或读不到：这次先不收它。
+          return null;
+        }
+      }),
+    );
+    for (const item of stamped) {
+      if (!item) continue;
+      const previous = cached.files[item.file];
+      if (previous && previous.stamp === item.stamp) {
+        next.files[item.file] = previous;
+        scanned += 1;
+        continue;
+      }
+      stale.push(item);
+    }
+    if (stale.length >= WORKER_BATCH) flushing.push(flush());
+  }
+  flushing.push(flush());
+  await Promise.all(flushing);
+  if (skipped > 0)
+    next.warning = `仓库较大，只索引了 ${scanned} 个文件，其余 ${skipped} 个正在后台补全`;
+  // 写缓存时**合并**已有的条目：这次的索引可能只是部分（比如开了时间预算），
+  // 直接覆盖会把上一次的全量索引弄丢，检索就会大面积漏命中。
+  writeCache(path, mergeIndex(cached, next));
+  // 预算用尽不意味着放弃：剩下的文件在后台扫完并回写缓存，下次开会话就是全量。
+  if (pending.length > 0 && options.background !== false)
+    scheduleBackgroundScan(root, pending, cached);
+  return next;
+}
+
+/** 合并两个索引：新的优先，旧的条目保留（部分索引不能覆盖全量索引）。 */
+function mergeIndex(base: RepoIndex, update: RepoIndex): RepoIndex {
+  return {
+    ...update,
+    files: { ...base.files, ...update.files },
+  };
+}
+
+/** 批量抽符号：把路径丢给 worker，读取与扫描都在别的线程，主进程不占 CPU。 */
+async function scanFiles(
+  root: string,
+  items: { file: string; stamp: string }[],
+): Promise<{ file: string; entry: IndexFile }[]> {
+  const analyzed = await analyzeFiles(
+    items.map((item) => ({ file: item.file, path: join(root, item.file) })),
+  );
+  const byFile = new Map(analyzed.map((result) => [result.file, result]));
+  return items.map((item) => ({
+    file: item.file,
+    entry: {
+      stamp: item.stamp,
+      symbols: byFile.get(item.file)?.symbols ?? [],
+      tokens: byFile.get(item.file)?.tokens ?? [],
+    },
+  }));
+}
+
+/** 写索引缓存。 */
+function writeCache(path: string, index: RepoIndex): void {
+  try {
+    mkdirSync(join(app.getPath('userData'), 'cache', 'repo-index'), { recursive: true });
+    writeFileSync(path, JSON.stringify(index));
+  } catch {
+    // 缓存写不进去不影响本次使用。
+  }
+}
+
+/** 后台补全：同一个项目同时只跑一个（不同项目可以各自补）。 */
+const backgroundScans = new Map<string, Promise<void>>();
+
+/**
+ * 后台把剩下的文件扫完并合并进缓存。
+ *
+ * 前台只用 1.5 秒等索引，其余交给后台；补完的缓存下次直接命中，
+ * 大仓库因此只慢一次，而不是每轮都慢。
+ */
+function scheduleBackgroundScan(root: string, files: string[], cached: RepoIndex): void {
+  if (backgroundScans.has(root)) return;
+  const path = cachePath(root);
+  backgroundScans.set(
+    root,
+    (async () => {
+      // 从最新的缓存起步：前台这一轮扫到的部分已经写进去了，不能被覆盖掉。
+      let merged: RepoIndex = { ...cached, files: { ...cached.files } };
+      try {
+        if (existsSync(path)) {
+          const parsed = JSON.parse(readFileSync(path, 'utf8')) as RepoIndex;
+          if (parsed.root === root && parsed.version === INDEX_VERSION)
+            merged = { ...parsed, files: { ...parsed.files } };
+        }
+      } catch {
+        // 缓存坏了就按手里的那份来。
+      }
+      const BATCH = WORKER_BATCH;
+      for (let start = 0; start < files.length; start += BATCH) {
+        const batch = files.slice(start, start + BATCH);
+        const stamped = await Promise.all(
+          batch.map(async (file) => {
+            try {
+              const info = await stat(join(root, file));
+              return { file, stamp: stampOf(file, info.mtimeMs, info.size) };
+            } catch {
+              return null;
+            }
+          }),
+        );
+        const stale = stamped.filter(
+          (item): item is { file: string; stamp: string } =>
+            item !== null && merged.files[item.file]?.stamp !== item.stamp,
+        );
+        // 重算的一批交给 worker：CPU 不占主进程。
+        for (const { file, entry } of await scanFiles(root, stale)) {
+          merged.files[file] = entry;
+        }
+        // 边扫边存：中途退出也不丢已完成的部分。
+        writeCache(path, merged);
+      }
+    })()
+      .catch(() => {
+        // 后台失败不影响前台使用。
+      })
+      .finally(() => {
+        backgroundScans.delete(root);
+      }),
+  );
+}
+
+/** 索引时间预算：开会话时最多多等这么久，超时用已扫到的部分。 */
+export const INDEX_BUDGET_MS = 1500;
+
+/**
+ * 刷新一次仓库索引（有时间预算）：压缩前用，让压缩后的检索拿得到最新符号。
+ *
+ * 刷不动就算了 —— 压缩照常做，别让索引拖住用户的操作。
+ */
+export async function refreshRepoIndex(cwd: string): Promise<void> {
+  try {
+    const list = await projectFileList(cwd);
+    await repoIndex(cwd, list.paths, { deadline: Date.now() + INDEX_BUDGET_MS });
+  } catch {
+    // 刷新失败不影响压缩。
+  }
+}
+
+export interface CodeHit {
+  file: string;
+  /** 命中的符号（定义处是符号本身，引用处是文件里提到的标识符）。 */
+  symbol: string;
+  kind: '定义' | '引用';
+}
+
+/** 从查询串里取出可能的标识符（点号路径按段拆开：`Foo.bar` → Foo、bar）。 */
+function queryTokens(query: string): string[] {
+  return [
+    ...new Set(
+      (query.match(/[A-Za-z_$][\w$]{2,}/g) ?? []).filter(
+        (token) => !STOP_WORDS.has(token) && IDENTIFIER_LIKE.test(token),
+      ),
+    ),
+  ];
+}
+
+/**
+ * 按符号或关键字检索：先精确匹配定义与引用，一个都没命中时退回子串近似匹配。
+ *
+ * 近似匹配是「缺页纠错」：模型找的东西索引里没有时，也要给出最接近的候选，
+ * 让它知道该往哪个方向找，而不是只回一句「没找到」。
+ */
+export function searchIndex(index: RepoIndex, query: string, limit = 20): CodeHit[] {
+  const tokens = queryTokens(query);
+  if (tokens.length === 0) return [];
+  const exact: CodeHit[] = [];
+  const seen = new Set<string>();
+  const push = (hit: CodeHit) => {
+    const key = `${hit.kind}:${hit.file}:${hit.symbol}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    exact.push(hit);
+  };
+  for (const token of tokens) {
+    for (const [file, entry] of Object.entries(index.files)) {
+      if (entry.symbols.includes(token)) push({ file, symbol: token, kind: '定义' });
+    }
+  }
+  for (const token of tokens) {
+    for (const [file, entry] of Object.entries(index.files)) {
+      if (entry.symbols.includes(token)) continue;
+      if (entry.tokens.includes(token)) push({ file, symbol: token, kind: '引用' });
+    }
+  }
+  if (exact.length > 0) return exact.slice(0, limit);
+  // 一个都没命中：子串近似，给模型一个方向。
+  const lower = tokens.map((token) => token.toLowerCase());
+  const near: CodeHit[] = [];
+  for (const [file, entry] of Object.entries(index.files)) {
+    for (const symbol of entry.symbols) {
+      const name = symbol.toLowerCase();
+      if (lower.some((token) => name.includes(token) || token.includes(name)))
+        near.push({ file, symbol, kind: '定义' });
+    }
+  }
+  return near.slice(0, limit);
+}
+
+/** 索引覆盖的文件数（诊断用）。 */
+export function indexSize(index: RepoIndex): number {
+  return Object.keys(index.files).length;
+}

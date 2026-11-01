@@ -1,0 +1,354 @@
+// workspace_settings 中的设置读写：读取时缺失或损坏的值回退默认，不向调用方抛错。
+import { z } from 'zod';
+import type { ThemePreference, IconPreference } from '../../shared/api';
+import { fontSizeDefault, fontSizeMax, fontSizeMin, zoomLevels } from '../../shared/api';
+import {
+  isAccelerator,
+  isShortcutActionId,
+  type KeybindingOverrides,
+} from '../../shared/keybindings';
+import {
+  type ContextCompactionPrefs,
+  type ExperimentKey,
+  type ExperimentState,
+  type TaskNotificationPrefs,
+} from '../../shared/settings';
+import { getDatabase } from '../database';
+import type { SandboxTier } from '../../shared/permissions';
+
+export const themeSchema = z.enum(['system', 'light', 'dark']);
+export const iconSchema = z.enum(['white', 'black']);
+export const zoomSchema = z
+  .number()
+  .refine((value) => (zoomLevels as readonly number[]).includes(value));
+export const openAtLoginSchema = z
+  .string()
+  .transform((value) => value === '1')
+  .catch(false);
+
+export function readSetting(key: string): string | undefined {
+  const row = getDatabase().prepare('SELECT value FROM workspace_settings WHERE key=?').get(key) as
+    { value: string } | undefined;
+  return row?.value;
+}
+
+export function writeSetting(key: string, value: string): void {
+  getDatabase().prepare('INSERT OR REPLACE INTO workspace_settings VALUES (?, ?)').run(key, value);
+}
+
+export function removeSetting(key: string): void {
+  getDatabase().prepare('DELETE FROM workspace_settings WHERE key=?').run(key);
+}
+
+// 试验功能：总开关 + 子项，一律默认关闭；键缺失或值损坏都算关闭，只有显式写入 '1' 才开启。
+// 子项只在总开关开启时生效，调用方用 experimentEnabled 取「实际是否可用」。
+const experimentKeys: Record<ExperimentKey, string> = {
+  master: 'experimental-features',
+  'usage-cost': 'experimental-usage-cost',
+  'context-strategy': 'experimental-context-strategy',
+  checkpoint: 'experimental-checkpoint',
+  'git-sidebar': 'experimental-git-sidebar',
+  verifier: 'experimental-verifier',
+};
+
+// 试验功能一律默认关闭：键缺失即关闭，要显式写 '1' 才开。
+const defaultOff = new Set<ExperimentKey>([
+  'master',
+  'usage-cost',
+  'context-strategy',
+  'checkpoint',
+  'git-sidebar',
+  'verifier',
+]);
+
+/**
+ * 读一个试验功能的开关：只认显式写入的 '1'（缺键与写坏的值都算关闭）。
+ *
+ * 没登记进 defaultOff 的键一律算关闭：新加子项时忘了登记，也是先关着而不是白送。
+ */
+function experimentOn(key: ExperimentKey): boolean {
+  if (!defaultOff.has(key)) return false;
+  return readSetting(experimentKeys[key]) === '1';
+}
+
+export function savedExperiments(): ExperimentState {
+  return {
+    master: experimentOn('master'),
+    'usage-cost': experimentOn('usage-cost'),
+    'context-strategy': experimentOn('context-strategy'),
+    checkpoint: experimentOn('checkpoint'),
+    'git-sidebar': experimentOn('git-sidebar'),
+    verifier: experimentOn('verifier'),
+  };
+}
+
+export function setExperiment(key: ExperimentKey, enabled: boolean): ExperimentState {
+  writeSetting(experimentKeys[key], enabled ? '1' : '0');
+  return savedExperiments();
+}
+
+/**
+ * 试验功能是否可用：总开关关着时子项一律不可用（子项自己开着也不算数）。
+ *
+ * 主进程只认这一个入口：子项别再各自判断总开关，否则总开关就成了摆设。
+ */
+export function experimentEnabled(key: ExperimentKey): boolean {
+  if (key === 'master') return experimentOn('master');
+  return experimentOn('master') && experimentOn(key);
+}
+
+export function savedTheme(): ThemePreference {
+  return themeSchema.catch('system').parse(readSetting('theme'));
+}
+
+export function savedIcon(): IconPreference {
+  return iconSchema.catch('white').parse(readSetting('icon'));
+}
+
+export function savedZoom(): number {
+  return zoomSchema.catch(1).parse(Number(readSetting('zoom')));
+}
+
+/** 字号（px）：取整并夹到 12–20；非数字（含 NaN、字符串垃圾）回落默认。 */
+export function normalizeFontSize(value: unknown): number {
+  const size = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(size)) return fontSizeDefault;
+  return Math.min(fontSizeMax, Math.max(fontSizeMin, Math.round(size)));
+}
+
+export function savedFontSize(): number {
+  return normalizeFontSize(readSetting('font-size') ?? fontSizeDefault);
+}
+
+export function savedOpenAtLogin(): boolean {
+  return openAtLoginSchema.parse(readSetting('open-at-login'));
+}
+
+// ---------------------------------------------------------------------------
+// 桌面通知提醒（键由 notifications/system.ts 的弹出守卫读取；默认开启维持既有行为）。
+// ---------------------------------------------------------------------------
+
+export const desktopNotificationsSchema = z
+  .string()
+  .transform((value) => value === '1')
+  .catch(true);
+
+/** 设置键；与 notifications/system.ts 的弹出守卫共用同一份。 */
+export const DESKTOP_NOTIFICATIONS_KEY = 'desktop-notifications';
+// 改名前的键：读一次就迁走，用户已有的取舍不丢，旧键也不留在库里。
+const LEGACY_DESKTOP_NOTIFICATIONS_KEY = 'campus-notifications';
+
+export function savedDesktopNotifications(): boolean {
+  const current = readSetting(DESKTOP_NOTIFICATIONS_KEY);
+  if (current !== undefined) return desktopNotificationsSchema.parse(current);
+  const legacy = readSetting(LEGACY_DESKTOP_NOTIFICATIONS_KEY);
+  if (legacy === undefined) return desktopNotificationsSchema.parse(current);
+  writeSetting(DESKTOP_NOTIFICATIONS_KEY, legacy);
+  removeSetting(LEGACY_DESKTOP_NOTIFICATIONS_KEY);
+  return desktopNotificationsSchema.parse(legacy);
+}
+
+export function setDesktopNotifications(enabled: boolean): boolean {
+  writeSetting(DESKTOP_NOTIFICATIONS_KEY, enabled ? '1' : '0');
+  return enabled;
+}
+
+// ---------------------------------------------------------------------------
+// Agent 任务通知偏好（Run completed/failed 的系统提醒）。
+// ---------------------------------------------------------------------------
+
+const taskNotificationsDefaults: TaskNotificationPrefs = { completed: false, failed: true };
+
+export const taskNotificationsSchema = z.object({
+  completed: z.boolean(),
+  failed: z.boolean(),
+});
+
+/** 键缺失或 JSON 损坏回退默认（failed 开、completed 关）。 */
+export function getTaskNotificationPrefs(): TaskNotificationPrefs {
+  const raw = readSetting('task-notifications');
+  if (raw === undefined) return { ...taskNotificationsDefaults };
+  try {
+    return taskNotificationsSchema.catch({ ...taskNotificationsDefaults }).parse(JSON.parse(raw));
+  } catch {
+    return { ...taskNotificationsDefaults };
+  }
+}
+
+export function setTaskNotificationPrefs(input: unknown): TaskNotificationPrefs {
+  const prefs = taskNotificationsSchema.parse(input);
+  writeSetting('task-notifications', JSON.stringify(prefs));
+  return prefs;
+}
+
+// ---------------------------------------------------------------------------
+// 上下文策略（试验功能）：自动压缩的余量与保留量。
+// ---------------------------------------------------------------------------
+
+/** 与内核的默认值一致（DEFAULT_COMPACTION_SETTINGS）：用户没改过就按内核的来。 */
+const contextCompactionDefaults: ContextCompactionPrefs = {
+  reserveTokens: 16384,
+  keepRecentTokens: 20000,
+};
+
+export const contextCompactionSchema = z.object({
+  reserveTokens: z.number().int().min(0).max(1_000_000),
+  keepRecentTokens: z.number().int().min(0).max(1_000_000),
+});
+
+export function getContextCompaction(): ContextCompactionPrefs {
+  const raw = readSetting('context-compaction');
+  if (raw === undefined) return { ...contextCompactionDefaults };
+  try {
+    return contextCompactionSchema.catch({ ...contextCompactionDefaults }).parse(JSON.parse(raw));
+  } catch {
+    return { ...contextCompactionDefaults };
+  }
+}
+
+export function setContextCompaction(input: unknown): ContextCompactionPrefs {
+  const prefs = contextCompactionSchema.parse(input);
+  writeSetting('context-compaction', JSON.stringify(prefs));
+  return prefs;
+}
+
+/**
+ * 建会话时用的上下文策略：试验功能没开就没有；读不到（数据库还没打开）也当没有 ——
+ * 那会儿不能因为读设置失败把整轮对话带崩。
+ */
+export function contextCompactionSettings(): ContextCompactionPrefs | undefined {
+  try {
+    return experimentEnabled('context-strategy') ? getContextCompaction() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 工作现场偏好（启动恢复上次项目与标签）。
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// 快捷键覆盖项（只存用户改过的动作；默认键位留在 shared/keybindings.ts，
+// 后续调整默认值仍能到达既有用户）。
+// ---------------------------------------------------------------------------
+
+const keybindingOverridesDefaults: KeybindingOverrides = {};
+
+// 键须是目录内的动作 id（未知 id 报错而不是静默丢弃）；值要么是 null（显式解绑），
+// 要么是合法键位串。与默认值相同的覆盖项照原样保存，不裁剪（见下）。
+export const keybindingOverridesSchema = z.record(
+  z.string().refine(isShortcutActionId),
+  z.union([z.null(), z.string().refine(isAccelerator)]),
+);
+
+/** 键缺失或 JSON 损坏回退空覆盖；未知动作 id / 非法键位串逐条丢弃，合法兄弟项保留。 */
+export function getKeybindingOverrides(): KeybindingOverrides {
+  const raw = readSetting('keybindings');
+  if (raw === undefined) return { ...keybindingOverridesDefaults };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ...keybindingOverridesDefaults };
+  }
+  // 'null'、数组、标量都能通过 JSON.parse，但不是覆盖项对象；逐条过滤前先挡住。
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { ...keybindingOverridesDefaults };
+  }
+  const overrides: KeybindingOverrides = {};
+  for (const [id, value] of Object.entries(parsed)) {
+    if (!isShortcutActionId(id)) continue;
+    if (value === null || isAccelerator(value)) overrides[id] = value;
+  }
+  return overrides;
+}
+
+/**
+ * 部分合并：只写传入的动作，未传动作保持现值。
+ * 不做“与默认值相同就不存”的裁剪——那会让写入结果依赖当前默认表，
+ * 默认值一改旧覆盖项的语义就变了；多存一条冗余项换来可预测的读写。
+ */
+export function setKeybindingOverrides(input: unknown): KeybindingOverrides {
+  const patch = keybindingOverridesSchema.parse(input);
+  const next = { ...getKeybindingOverrides(), ...patch };
+  writeSetting('keybindings', JSON.stringify(next));
+  return next;
+}
+
+/** 清空全部覆盖：写空对象而不是删键，读取路径只有一种形态。 */
+export function resetKeybindingOverrides(): KeybindingOverrides {
+  writeSetting('keybindings', JSON.stringify(keybindingOverridesDefaults));
+  return { ...keybindingOverridesDefaults };
+}
+
+// ---------------------------------------------------------------------------
+// 用户附加 Instruction（设置 › 自定义指令）：随系统提示注入每次 Run，缺省为空
+// （空串 = 不注入）。上限与自定义指令正文一致，避免一条偏好挤占过多上下文预算。
+// ---------------------------------------------------------------------------
+
+export const instructionSchema = z.string().trim().max(2000);
+
+/** 键缺失、超长或数据损坏一律回退空串：注入端只关心“有没有内容”。 */
+export function getAgentInstruction(): string {
+  return instructionSchema.catch('').parse(readSetting('agent-instruction') ?? '');
+}
+
+export function setAgentInstruction(input: unknown): string {
+  const text = instructionSchema.parse(input);
+  writeSetting('agent-instruction', text);
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// 更新已下载、但用户选了「下次启动时提醒」的标记。主进程在启动后尽早准备更新，
+// 读到就清掉：只尝试一次，失败不无限重试（否则每次启动都会静默试一遍）。
+// ---------------------------------------------------------------------------
+
+/** 键缺失或值损坏都视为没有待装：只认显式写入的 '1'。 */
+export function savedPendingInstall(): boolean {
+  return readSetting('pending-install') === '1';
+}
+
+export function setPendingInstall(pending: boolean): boolean {
+  writeSetting('pending-install', pending ? '1' : '0');
+  return pending;
+}
+
+// ---------------------------------------------------------------------------
+// 执行权限分级（设置 › 通用 › 执行权限）：命令与文件读写的管控档位。
+// ---------------------------------------------------------------------------
+
+export const sandboxTierSchema = z.enum([
+  'read-only',
+  'workspace',
+  'full',
+] satisfies readonly SandboxTier[]);
+
+/** 键缺失或数据损坏都回退默认档（工作区）。 */
+export function savedSandboxTier(): SandboxTier {
+  return sandboxTierSchema.catch('workspace').parse(readSetting('sandbox-tier'));
+}
+
+export function setSandboxTier(tier: unknown): SandboxTier {
+  const value = sandboxTierSchema.parse(tier);
+  writeSetting('sandbox-tier', value);
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// 内核沙箱档位：低完整性（写隔离）或 AppContainer（再加读隔离）。
+// ---------------------------------------------------------------------------
+
+export const kernelTierSchema = z.enum(['job-limits', 'appcontainer']);
+
+/** 键缺失或数据损坏都回退默认档（低完整性）。 */
+export function savedKernelTier(): 'job-limits' | 'appcontainer' {
+  return kernelTierSchema.catch('job-limits').parse(readSetting('sandbox-kernel'));
+}
+
+export function setKernelTier(tier: unknown): 'job-limits' | 'appcontainer' {
+  const value = kernelTierSchema.parse(tier);
+  writeSetting('sandbox-kernel', value);
+  return value;
+}

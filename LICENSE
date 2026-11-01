@@ -1,0 +1,15 @@
+TI Agent
+
+版权所有 © 2026 tourisain（tourisain@163.com）。保留所有权利。
+
+本软件是专有软件。未经著作权人事先书面许可，不得复制、修改、分发、再许可、出售，
+或以任何其他方式使用本软件，包括但不限于其源代码、二进制文件与衍生作品。
+
+本软件按「现状」提供，不附带任何明示或默示的担保，包括但不限于适销性、特定用途
+适用性与不侵权的担保。在法律允许的最大范围内，著作权人不对使用本软件造成的任何
+直接、间接、附带或后果性损害承担责任。
+
+本软件包含的第三方组件（OpenSSH、ripgrep、fd、KaTeX、Apache ECharts、Monaco Editor、
+PDF.js、better-sqlite3、node-pty、material-icon-theme 等）各自遵循其原有的开源协议，
+其许可文本随分发一并提供，见 vendor/ 各组件目录下的 LICENSE / NOTICE 文件，
+以及 docs/DEVELOPMENT.md 的组件来源清单。

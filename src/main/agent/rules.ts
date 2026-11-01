@@ -1,0 +1,59 @@
+/**
+ * TI Agent 的行为规则：独立于各领域 Skill 的通用工作纪律。
+ *
+ * 走 Pi 的 rules 节（before_agent_start 注入 promptGuidelines），不塞进 addendum：
+ * rules 是 Pi 留给「怎么做事」的规范位，addendum 是「这是什么产品」的说明位。
+ * 分开的好处是规则能单独改、单独测，不必牵动领域知识。
+ */
+
+/** 全局规则：每个会话都生效。 */
+export const GLOBAL_RULES: readonly string[] = [
+  'Read a file before editing it; never guess its current contents',
+  'After changing code, run the project checks (typecheck, lint, tests) and fix what they report',
+  'If a command fails, read the error output and fix the cause instead of retrying it unchanged',
+  'Prefer searching the project for existing patterns over inventing a new way to do something',
+  'When the request is ambiguous in a way that changes the outcome, ask instead of guessing',
+  'Report what was actually done; if something was skipped or failed, say so plainly',
+  'When reporting what you changed, name the files and the functions you touched',
+  // 重构建议、单测生成、bug 定位：给具体的东西，不给泛泛而谈。
+  'When proposing a refactor, name the files and the concrete change, and say what it buys; no vague advice',
+  'When writing tests, follow the existing test files of that project: same framework, same layout, same naming',
+  'When locating a bug, reproduce it first and read the error output; do not guess the cause from the symptom',
+];
+
+/**
+ * 压缩摘要必须保住的东西。
+ *
+ * 摘要就是「冷恢复」的唯一凭据：摘要里丢了什么，恢复后就要重新找一遍
+ * （重新 grep、重新读文件），延迟全花在这上面。所以摘要要像一份交接单：
+ * 改过哪些文件、叫什么函数、还差什么、已经跑过什么检查。
+ */
+export const COMPACTION_INSTRUCTIONS = [
+  '保留当前任务的目标与已经做完的步骤。',
+  '逐条列出新建或改过的文件路径，并写清每个文件改了什么。',
+  '函数名、类型名、字段名照抄，不要改写或概括 —— 恢复时要靠它们定位。',
+  '写清还没做完的事与下一步该做什么。',
+  '写清已经跑过的检查（类型检查、lint、测试）及其结果；有失败就写失败信息。',
+  '不要保留大段代码原文，需要时按文件路径重新读。',
+].join('\n');
+
+/**
+ * 按工具给的规则：只在模型看得见该工具时才有意义（Pi 的 buildRules 按 selectedTools 过滤）。
+ * 与 GLOBAL_RULES 分开，是因为「用 bash 时该怎么做」和「整体该怎么做」不是一回事。
+ */
+export const TOOL_RULES: Readonly<Record<string, readonly string[]>> = {
+  bash: [
+    'Quote paths that contain spaces; prefer single quotes for shell arguments',
+    'Run long or interactive commands in the background and poll their output',
+    // 文件的读与写走文件工具：走 shell 既绕过了文件工具自己的路径判定，也让改动不可审阅。
+    'Read and write files with the read/write/edit tools, not with shell commands (no cat, echo >, sed -i, tee)',
+    // 同一个错不犯第二次：预算只有一次重试，失败就换一条路（换工具、换路径、换写法）。
+    'A rejected or failed command gets one retry at most; if it fails again, switch approach (a file tool, another path, another form) instead of repeating it',
+    // 内置 Python 3.12：用绝对路径最稳（PATH 可能被别的工具改过），没装就照实说没有。
+    'Run Python through $TI_AGENT_PYTHON (bundled Python 3.12); if that variable is empty, Python is not installed — say so instead of guessing',
+  ],
+  edit: ['Make the smallest change that satisfies the request; do not reformat unrelated lines'],
+  read: [
+    'Read the whole file when it is small enough; do not guess what is past the part you read',
+  ],
+};

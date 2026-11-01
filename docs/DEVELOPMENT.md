@@ -1,0 +1,601 @@
+# TI Agent 开发文档
+
+面向想构建、修改和发布 TI Agent 的贡献者。本文是**唯一的**开发与架构文档。
+
+本文档不是详细的技术细节，而是为不同的开发场景提供一份尽可能准确的导航。
+
+如果你要更新此文档，请记住以下几个原则：
+
+- 代码能读出来的不写入文档，默认开发者可以通过阅读代码理解其实现思路
+- 涉及到常量，编码，清单的内容不写，它们已经出现在代码中
+- 那些可以写入此：读代码得不到的外部事实（第三方接口的实际行为、平台约束）、设计取舍的理由、以及尚未验收的状态。
+
+或者简单一句话，**此文档在常规情况下不需要更新，如果你想传递你的开发信息，请直接放进 commit log 中。**
+
+其他文档导航：
+
+- 使用者视角：[README.md](../README.md)
+- 协作方式：[CONTRIBUTING.md](../CONTRIBUTING.md)
+- 按版本分节的变更记录：[CHANGELOG.md](../CHANGELOG.md)
+- 日常编码约束：[AGENTS.md](../AGENTS.md)
+- 远端 helper 的协议与端点表：[helper/README.md](../helper/README.md)
+
+## 1. 产品与边界
+
+本地个人 Agent：内核是通用 agent，领域知识外置为 skills 与 `ti` 命令，工作台 GUI 是壳。
+
+- 单用户、单应用、单 package。正式分发仅 Windows x64；macOS（Apple Silicon）在适配中，详见 §16。
+- 无服务端，无账号系统。模型服务与检索 API 都由用户自己配置。
+- **固定约束**：学校统一身份认证（SSO）的开放平台 `client_id` 不对外发放，凡是需要官方 SSO 授权的方案都不可行；现有能力走用户在本机导入的数据。
+- 不做的功能见 [what-we-not-do.md](what-we-not-do.md)。
+
+## 2. 分层架构
+
+建设顺序即依赖方向，自下而上。GUI 只消费同一套领域实现，不复制业务逻辑。
+
+### 2.1 内核＝Pi Coding Agent（冻结）
+
+`@earendil-works/pi-coding-agent` 的 `createAgentSession` 就是 agent 内核。会话树（JSONL）、多轮工具上下文、自动压缩、重试、`AGENTS.md` 上下文文件、skills 发现与渐进加载都由 Pi 承担，TI Agent 不另写执行循环、上下文组装或压缩。
+
+工具来源分四类：Pi 内置（read / write / edit / bash / grep / find / ls）、TI Agent 自写（web_search / web_fetch）、MCP（stdio 服务器）、Pi package 扩展（见 §2.3.1）。read/write/edit/bash 常驻不可关。
+
+两个容易踩的目录事实：
+
+- **rg/fd 落在 `~/.pi/agent/bin`，不是 `userData/pi/bin`**。bin 只认 `PI_CODING_AGENT_DIR`，TI Agent 不设置它。`userData/pi` 里隔离的是 auth、models、sessions 与 skills，bin 是唯一例外。
+- 搜索工具**随包分发**。Pi 自身的兜底是从 GitHub 直连下载，大陆大概率失败，所以 rg/fd 经 `extraResources` 进 `resources/bin`，启动时前插 PATH 直接命中（来源与升级见 [vendor/bin/README](../vendor/bin/README.md)）。
+
+`web_fetch` 用纯 JS `@mdream/js` 转 Markdown，不执行 JavaScript。PDF 按 MIME 或文件头识别，完整下载后交给 document-reading skill 解析——**不能把网页截断的字节当成完整 PDF**。`web_search` 由用户提供搜索服务，默认关闭；`web_fetch` 默认开启。`web_fetch` 的出站边界在 `src/main/agent/url-guard.ts`：只允许 http/https 与 80/443 端口，主机名解析后必须全是公网地址，每一跳重定向重新解析。
+
+**内核是冻结的，但内核写死的身份要换掉**：Pi 的开场白第一句是「You are an expert coding assistant operating inside pi」，文档索引节又把「用户问到 pi 本身」列为去读 Pi 文档的触发条件——用户问「你是什么」正好命中，模型去读 Pi 的 README 然后自称 Pi。Pi 不允许用自定义节覆盖 `preamble`（只有 tools/rules/docs 等别的节可以），所以改法是在 `before_agent_start` 里把整段提示词渲染出来、换掉身份句再交回去（`src/main/agent/identity.ts`）。
+
+这么改不影响缓存：交回去的文本与 Pi 原本发给模型的**同构**（同样的分节与顺序），会话记录里的分节仍然照旧可比对。真机实测换身份句后缓存命中率不变（96%+），静态前缀只多了身份句本身的 128 token。
+
+**口径也焊死**：产品一律叫「TI Agent」，品类词一律「本地优先的桌面 Agent 工作台 / a local-first desktop agent workspace」。模型被问「你是什么」时只回答自己是 TI Agent，不主动提底层框架（被明确追问实现时才说）。界面与错误文案里也不把产品说成 Pi；「Pi Packages」「Pi 扩展」是指代底层内核的功能名，保留。改产品描述时 `README.md`、`package.json` 的 description、`docs/ai-assistant-prompt.md` 与界面文案要一起改，别只改一处。
+
+**模型参数按模型配**：温度等采样参数挂在模型设置里（`LlmModelSettings.temperature`），注册 Pi 模型时进 `samplingParams`，OpenAI 兼容适配器会把它原样并进请求体。留空＝服务端默认；代码续写想要更稳就把温度调低。上下文窗口与最大输出同理，在同一个对话框里配。
+
+**思考强度档位读模型目录，不靠用户手勾**：每个模型真实支持的档位从内核自带的模型目录（models.dev 生成物）读，见 `src/main/agent/model-capabilities.ts`。目录里既记着官方档位，也记着「档位 → 服务商实际收到的值」的映射，注册 Pi 模型时一并给 `thinkingLevelMap`，内核据此把档位换成各家认的值、该模型不支持的档位直接不发（DeepSeek 走 `thinking.type` + `reasoning_effort`，智谱走 `thinking.type`，各家形状不同也由目录带出来）。目录里没有的模型才退回手动勾选，手动勾选也只是在真实档位里做减法。MiniMax 是目录的例外：官方只有「思考 / 不思考」两档且深度不可调，按公开口径单独写死（映射写全为 null，越界档位由内核降级成「不思考」，不会把参数发给服务端）。
+
+### 2.1.1 轮次文件变化与 Git 审阅
+
+变更记录的做法是「轮前存基准、轮后比较并冻结」，不依赖 write/edit，所以 Bash 与脚本产物同样被记录。代价是并发修改（人工操作、其他会话）也会进结果，不保证归因为 Agent 独占。
+
+两条划分：
+
+- **项目会话**给差异审阅与增删行数；**随聊**只列文件与打开方式。两者共用后端快照，只是收窄展示与详情请求。
+- **冻结的轮次 diff 不依赖 Git**；「未提交改动」审阅才需要 Git，非仓库、缺 Git 与远程项目都不显示入口。
+
+不变量：缺失记录必须展示为警告，不能伪装成「没有改动」；落盘失败通过完成事件上报，不覆盖模型原先的结果。
+
+### 2.2 ti 命令
+
+领域能力的 CLI 门面。应用生命周期内一个本机 HTTP 桥（`127.0.0.1` 随机端口 + Bearer token），经 Pi 的 `shellCommandPrefix` 注入 bash，终端同样可用；`ti help` 列命令与 JSON Schema。
+
+### 2.3 skills
+
+领域知识与工具使用指引，Pi 按 Agent Skills 规范发现。内置 skill（todo / curriculum / document-reading / humanizer-zh / visual-page / pptx / docx / deep-research / computer-use / web-search）由应用写进 `~/.ti-agent/skills` 并作为附加 skill 目录交给 Pi。
+
+技能资产是**整目录**：构建期 `import.meta.glob` 把 `src/main/agent/skills/<名字>/**` 全部内联，运行时按「应用内版本为准」写进 `~/.ti-agent/skills/<名字>/`，用户改了下次启动会被还原。多文件技能里的脚本经 `ti skill_script` 取解释器与绝对路径再执行，只认技能自带的那些文件。
+
+设置 › Skills 按来源分四组：内置、本机、每个 Pi package、每个本地项目。**开关的粒度不一样**——全局 skill 按名称记禁用，项目与包里的按 `SKILL.md` 绝对路径记，因为同名的可以共存且互不牵连。
+
+带依赖的是 `document-reading`、`pptx`、`docx` 三个 skill（后两个用它自带的 python-pptx 与标准库）：它们需要一套独立的 Python 环境（Windows 用 Python.org embeddable，Mac 用 python-build-standalone，均为 3.12.10；uv 固定，压缩包固定 SHA256），装进 `userData/components`，不要求系统 Python、Homebrew 或管理员权限。依赖只接受 PyPI 官方 wheels 与锁定 hashes，**禁止源码构建，也禁止 Agent 自行安装**。没装组件时设置页仍列出它们，但显示关闭且不注入 Pi。**组件只有一个，下载入口也只有一处**：`document-reading` 是组件宿主，只有它挂下载入口；`pptx`、`docx` 组件没就绪时标「需先安装文档组件」，不各摆一份一模一样的下载按钮。三个技能共用同一套 Python：读正文归 `document-reading`，结构与编辑归 `pptx` / `docx`。
+
+**下载源按「大陆直连快 → 官方源兜底」排序，每个源都过同一个 SHA256 校验**：镜像只加速，不作信任源（同 MinGit 的规矩）。实测（2026-10，大陆网络）11 MB 的 Python 官方源要十几秒，npmmirror 与华为云各 1~2 秒。**每个源连接 15 秒无响应就换下一个**，连上之后不再限时（慢速下载不该被当成「源不可用」）。pip 走国内镜像（清华 / 阿里云 / 官方依次试），锁文件里的 hashes 与源无关，换源不换结果。
+
+**uv 走 PyPI 官方 wheel 而不是 GitHub 发布物**：GitHub 代理实测只有 60 KB/s（23.7 MB 要 6 分钟，还会中途断），而 Astral 官方发布的 wheel 在国内 PyPI 镜像上 **1 秒**下完。GitHub 压缩包留作兜底（境外网络里它才是最快的那个）。两者都是 0.11.1，完整性各自用**压缩包自身**的 SHA256 兜底 —— wheel 的哈希由 PyPI 公布并写进 simple index。wheel 里的可执行文件在 `uv-0.11.1.data/scripts/` 下，压缩包在根目录，解压后统一复制成 `installer/uv.exe`（macOS 是 `installer/uv`）。
+
+macOS 的 Python 仍只有 python-build-standalone 的 GitHub 发布物（没有官方镜像），走第三方代理兜底。
+
+实测：用生产代码在隔离 profile 里真装一遍，**56.7 秒**装完（Python 11 MB + uv 23.7 MB + 约 80 MB 的 wheel 依赖）。
+
+**解释器本体可以单独装**：设置 › Skills 的「Python 运行时」只下解释器（11 MB），装好后 `python` 命令在终端与 Agent 的 bash 里都能用（主进程把解释器目录插进 PATH，并把绝对路径写进 `TI_AGENT_PYTHON`，工具规则让模型用这个变量）。文档组件随后装时看到解释器已在位就跳过下载，**不装第二套 Python**；反过来组件装失败时也不清掉已就位的解释器，用户的 `python` 照常用。
+
+文档正文的读取交给外部 Python 脚本，主进程只负责取文件与工具路径，不解析 Office/PDF。输入副本与输出都在系统临时目录，用完显式释放，不写进用户项目。GUI 的 DOCX/XLSX/PPTX 预览是**另一条独立路径**，不复用这套。
+
+### 2.3.1 Pi packages
+
+Pi 社区的 package（扩展、skills、提示模板、主题）原样交给 Pi 加载；TI Agent 不重写解析、安装或扩展运行时。原则是**兼容优先、用户知情选择**：TI Agent 负责告知、来源展示、启停与卸载，不设沙箱、不做权限隔离，也不以安全为由缩减兼容范围。
+
+要记住的几点取舍：
+
+- 包的状态存在 `workspace_settings`，建会话时以内存设置交给 Pi，**不读写 Pi 自己的 settings.json**。首版只做全局范围，不加载项目 `.pi/settings.json` 声明的包。
+- 会话用 Pi 默认的「信任项目」策略，Pi 会按 cwd 自动加载项目里的 `.pi/extensions`、`.pi/skills`、`.pi/prompts` 与 `.agents/skills`——这是接入 packages 之前就有的行为，**不经过 Packages 的启用开关**。
+- 交给 Pi 的 `npmCommand` 必须是 npm 本身（`npm.cmd` / `bin/npm`）。Pi 按命令名识别包管理器，写成 `node npm-cli.js` 会识别失败。
+- `AgentSession.dispose` 不发 `session_shutdown`（Pi 由 `AgentSessionRuntime` 发），TI Agent 直接持有 `AgentSession`，所以自己补发再 dispose，扩展靠它关掉子进程。应用退出在 `before-quit` 拦一次等收尾——**不能拦在 `will-quit`**，被拦下后 Electron 不再响应后续 `app.quit()`。
+- 扩展代码与主进程同权限（见 §7）。
+
+### 2.3.2 两个 Pi 生态项目的评估与取舍
+
+2026-11 评估了两个 GitHub 上的 Pi 生态项目，结论与取舍记在这里，免得以后重复调研。
+
+**`n-r-w/pi-agent-suite`**（MIT，16 star，npm 上 `pi-agent-suite`，85 个版本）：形态正是 Pi package（`pi.extensions` 列了 28 个扩展），TI Agent 的「设置 › Pi Packages」装得上。**但整包不建议装**：28 个扩展里有 12 个与 TI Agent 自带的功能正面重叠 —— `system-prompt`、`project-rules`、`enable-tools`、`footer`、`mcp-wrapper`、`main-agent-selection`、`custom-compaction`、`compaction-trigger`、`context-projection`、`skill-restoration`、`model-response-timeout` 与 TI Agent 的规则注入、工具开关、模型选择、上下文压缩、技能管理一一对上；`codex-fast` / `codex-verbosity` / `codex-quota` 是给 Codex 配额用的，TI Agent 接的是各家模型。装上去等于两套系统抢方向盘，而扩展代码与主进程同权限（§7）。
+
+按上游扩展表逐个核对（默认开/关取自它的 README）：
+
+| 上游扩展                                                                                | 上游默认    | 在 TI Agent 里         | 理由                                                                                                                                                             |
+| --------------------------------------------------------------------------------------- | ----------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run-subagent`                                                                          | 开          | **取其思路，自行实现** | 唯一 TI Agent 完全没有的能力；上游工具是 `subagent_start`/`subagent_steer`/`subagent_wait`/`subagent_query` + TUI 面板，太重                                     |
+| `consult-advisor` / `convene-council`                                                   | 开 / 关     | 可取                   | 「另一个模型给独立意见」「两模型协商」，TI Agent 同样没有                                                                                                        |
+| `workflow`                                                                              | 开          | 部分可取               | 阶段图 + 每阶段一个子代理 = 子代理之上的编排，TI Agent 现在只有 slash 命令                                                                                       |
+| `knowledge`                                                                             | 开          | 不取                   | 与 TI Agent 的技能/资料体系重复                                                                                                                                  |
+| `custom-compaction` / `context-projection` / `compaction-trigger` / `skill-restoration` | 开/关/开/开 | **不可用**             | 这几个要接管 Pi 的压缩实现，而 TI Agent 的内核是冻结的（§2.1：压缩归 Pi，TI Agent 不另写）—— `context-projection` 明确要求先启用 `custom-compaction`，条件不成立 |
+| `usage`                                                                                 | 开          | 不取                   | 与 TI Agent 的「用量与成本」重复                                                                                                                                 |
+| `main-agent-selection`                                                                  | 开          | 不取                   | 与会话级模型选择（provider/model/effort）重复                                                                                                                    |
+| `enable-tools` / `system-prompt` / `project-rules` / `mcp-wrapper`                      | —           | 不取                   | 分别与 TI Agent 的内置能力开关、规则注入、MCP 管理重复                                                                                                           |
+| `footer` / `completion-sound` / `cmux`                                                  | —           | 不取                   | 终端 TUI 的东西，桌面应用没有 footer 与终端通知                                                                                                                  |
+| `codex-fast` / `codex-verbosity` / `codex-quota`                                        | —           | 不取                   | 针对 Codex 配额，TI Agent 接的是各家模型                                                                                                                         |
+
+取舍是**不整包装，按 TI Agent 的方式实现**：子智能体做成 TI Agent 自带的工具（工具天然带着当前会话的模型、目录与权限档位），子会话**只读**（禁掉 write/edit），跑完按结构化交接把结论交回主会话。这样子代理的动作照样受权限分级、AI 行为授权与执行审计约束，也不会有递归（上游用 `maxDepth` 防递归，我们用同样的办法）。
+
+**`ManotLuijiu/pi-harness-runtime`**（MIT，2 star，npm 上 `pi-harness-runtime`，473 个版本，仓库自称 BETA）：是给终端 Pi 用的自治编码 harness（Job 状态机、任务 DAG、MasterPlanner、RepairEngine、Blackboard、配额调度、worktree 隔离），并依赖 `bd`（beads CLI）、tmux 剪贴板桥、Telegram/LINE/PaperClip webhook、LangChain、Playwright、Chrome 登录抓配额等一整套外部设施。**形态与 TI Agent 不兼容，整套不可用**；数据目录也写死在 `~/.pi/harness/`。
+
+可借鉴的是它把「不确定的事」写成契约的做法：`schemas/` 下五个 JSON Schema（`AgentHandoff`、`NextAction`、`ContinuePolicy`、`NotificationEvent`、`ProjectDetectionResult`）把「交接」「下一步」「续跑策略」「通知事件」「项目探测」都定义成结构化字段，而不是靠自然语言约定。TI Agent 取的是这份**契约化思路**（子代理交接即按 `AgentHandoff` 的形状返回 status / output / 期望产物），不取它的运行时。
+
+两条判断记住：
+
+- **第三方 Pi 生态项目优先「借鉴契约与做法，不整包装」**：整包会把它的假设（终端 Pi、自己的设置目录、自己的权限模型）一起带进来，而 Pi package 又是整包启停，没法只挑几个扩展。
+- **来源与许可要逐个查**：这两个项目分别是 MIT，但同类的 `context-mode` 是 Elastic License 2.0（source-available，非开源许可）—— 与本仓库的专有许可不兼容，只能让用户自己装、我们只提供接入方式（见 §2.3.1 与「设置 › MCP Server」的预置）。
+
+### 2.3.3 dsh-superagent（deepseek-ai）：架构评估
+
+2026-11 评估了 `deepseek-ai/dsh-superagent-prototype`（MIT，1.7k star，TypeScript，开源两天，原型）。**不移植架构，只借三样具体做法。**
+
+**它是什么**：一个事件溯源的多智能体工单系统。主干是 `Source`（飞书 / GitHub 等接入源）→ `Trigger` → `Eval`（准入判定）→ `Decision` → `Ticket`（工单）→ `Assignment`（分配）→ `Executor Session`（worker 会话）。`Policy`（准入表 + accept 模式 + 规则）带版本号，工单记录被接受时的版本（`Mandate`），策略变更要重新校验；`Store` 是单个 SQLite（进程目录锁防双开）；`Effects` 是持久化副作用队列（事务内入队、提交后才执行、指数退避重试）；`Outbox` 是唯一写收据的地方。
+
+它的行为准则值得单独记住：**尽量少占人的注意力，尽量多给价值** —— 任何消息、通知、问题、设置、面板元素都要「值的注意力 > 花的注意力」，否则就删掉。由此推出：只在被要求或规则允许时动手；只在人要行动或能用结果时说话；一次只问一个具体问题；**按影响停手，不按努力停手**；失败就报失败，不为少问而绕过限制。
+
+**为什么不移植**：
+
+- **领域模型不同**。dsh 的核心是 Trigger / Thread / Decision / Ticket / Assignment / Mandate 一套工单实体；TI Agent 的主从结构是「一个会话 = 一个 Pi 会话」，没有工单层。把 dsh 的 Ticket 模型套进来等于重写会话层。
+- **内核不同**。dsh 跑在 DeepSeek Harness 上（`dsh-superagent-worker` preset、5 秒转后台、30 分钟作业上限）；TI Agent 跑在 Pi 上，两者的会话与后台作业语义对不上。
+- **形态不同**。dsh 面向「群里 @ 机器人 / GitHub issue 触发」，面板 + 飞书 + GitHub 是一等公民；TI Agent 是本地优先的桌面工作台，没有「消息源」这一层。
+- **它是原型**。开源两天，接口与数据模型都还会变。
+
+**值得借的三样**（都能在 TI Agent 现有结构里小改落地）：
+
+| dsh 的做法                                                                                     | TI Agent 现状                                                                | 怎么借                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| accept 模式 `off` / `observe` / `auto`：`observe` 下推断出来的活只记录「本来会做什么」，不真做 | 「AI 行为授权」三档（主动询问 / 智能授权 / 始终授权）                        | 智能授权里再加一个子行为：达不到自动放行标准的动作先记成待办，不打断用户                               |
+| Policy 带版本号，工单记录接受时的版本，策略变更后重新校验                                      | 授权档位是会话级、无版本；改了档位，已经跑起来的子代理还拿着旧档             | 授权档位变更时给在跑的会话发一次重新校验，已开跑的动作按新档位继续                                     |
+| Effects：事务内入队、提交后执行、指数退避重试；Outbox 是唯一写收据的地方                       | 子代理结果回传、远程交付、通知投递都是「做了就做了」，失败没有重试也没有收据 | 凡是「主进程决定要做、但可能失败」的动作走一条持久化队列：入队与决定同事务，执行在提交后，失败退避重试 |
+
+另有两样已经天然对上，不用改：**一次只问一个具体问题**（授权弹窗就是一次一个）、**诚实汇报**（规则里已有「做了什么、跳过了什么都要说」）。dsh 的「每个工单一个会话 + 独立目录」与刚加的子智能体同构，差别只在目录隔离与 git worktree。
+
+dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一个限制不能为了少问一次就绕过去**（它明确写「a limit is never bypassed to avoid asking」）。
+
+### 2.4 GUI
+
+标签工作台（聊天 / 笔记 / 预览 / 审阅 / 终端），经 IPC 消费同一套领域实现。UI 组件以 vendored beautiful-ui 为基座（见其 [README](../src/renderer/components/ui/beautifului/README.md)），被替代的自研 UI 必须清理。
+
+**标签规则**：所有「打开某样东西」的入口只决定打开什么、是否放到旁边；落在哪个组、是否预览只由 `workbench/open-target.ts` 决定，规则表写在该文件顶部并被测试逐条覆盖。要点：
+
+- 已打开的标签去它所在的组聚焦，否则落焦点组。会话、终端、审阅是单例。
+- 预览标签（VS Code 语义，组内至多一个）只用于**项目工作台**里的文件与资料，单击就地替换；编辑、双击、拖动、右键「保留」后转常驻。资料工作台与会话一律常驻。
+- 「在旁边打开」落到焦点组右侧相邻的组，没有就向右分出一个空组。
+
+**文件模型**：工作区只有 `folder / project / file / source` 四种条目，不区分「应用内笔记」与「外部文件」——笔记就是 `.md` 文件。格式判定只有一条规则且全线共用（本地工作区、远端、Agent 读取、聊天附件）：扩展名只用来挑专用查看器，其余按内容判定，**不维护文本扩展名白名单**。非 UTF-8 文本按二进制处理，防止按 UTF-8 读进来再写回把它写坏。
+
+**不改原状**是编辑器的核心承诺：不做格式化，Markdown 始终是原文（不经 AST 往返序列化），换行符跟随文件首个换行，BOM 原样保留，保存原地覆写以保住可执行位、硬链接与符号链接。保存前比对内容哈希，外部改过就拒绝并保留草稿。
+
+**通知边界**：瞬时动作的成功与失败走应用内浮窗；打开着的表单校验、持久态（连接红点、同步失败横幅、加载失败占位）与高频连续操作（终端）仍内联；后台自动动作失败只留日志，不打扰用户。
+
+### 2.5 设置页
+
+设置页只暴露具体、已实现的操作；renderer 不读取已存凭据或数据库。分区与分组的契约在 `shared/settings.ts`，通道由各域自己注册，偏好落在 SQLite `workspace_settings`。
+
+几条跨分区的约定：
+
+- 状态用颜色点表达（绿＝连接 / 使用中，灰＝未连接）；页面主操作用主色按钮。常驻能力整组说明一次，行内用锁徽标替代禁用开关。
+- 条款页（隐私、使用）与引导的条款接受页共用 `components/legal-markdown.tsx`，正文是 `docs/terms.md` 与 `docs/privacy.md`，构建时内联，**三处不各抄一份**。改这个组件三处一起变。
+- 写条款要避开 `。**你` 这类「加粗以中文标点收尾、紧跟汉字」的写法：CommonMark 不把该 `**` 当作闭合，只会渲染出字面星号（GitHub 同样如此）。把收尾标点移到加粗之外即可。
+- 这两份文档**同时是官网 `/privacy`、`/terms` 的正文来源**（`../TI_Agent_Web` 手抄一份，两仓库互不 import）。改这里就要同步改那边，包括顶部的「最后更新」日期。
+- 搜索服务配置只保留脱敏条目给选择器与列表，完整密钥仅编辑弹窗可取；密钥是导入时的静态副本，供应商换 Key 不跟随。
+
+**尺寸一律由 rem 派生**（字号设置会整体缩放文字、间距、图标与圆角）：禁止写死像素字号与宽高，换算基准固定 16。字号用 token，圆角用 beautifului 的 `rounded-*`。保留 px 的只有三类——边框/描边/阴影、媒体与容器查询断点、第三方 dist 内改不到的固定值；拖拽调宽的容器尺寸也是 px，因为它是用户用鼠标量出的画布尺寸。沙箱 iframe（HTML 网页预览）是独立文档，rem 不继承外层，由 `lib/root-font-size.ts` 把根字号注进内层。
+
+## 3. 会话与上下文
+
+- **仓库索引（跨文件检索的底座）**：`src/main/agent/repo-index.ts` 把项目源文件读一遍，抽出每个文件定义的符号与文件里出现的标识符，建两张倒排表（符号 → 定义它的文件，标识符 → 提到它的文件）。索引落盘（`userData/cache/repo-index`）并按 mtime+size 增量更新，**第二次开同一个项目直接读缓存**。不建向量索引、不引依赖：符号抽取用按语言的行正则，够模型定位「谁定义、谁引用」即可。
+  - **仓库地图**（提示词动态节里的「哪个文件里有什么」）由索引渲染，不用再读一遍文件。
+  - **`search_code` 工具**：按符号一次给出定义处与被引用的文件（跨文件、跨模块的关联）。检索不到时给**最接近的候选**与下一步建议，而不是只回一句「没找到」——那才是缺页真正会卡住的地方。
+  - 主流 agent（aider、cline、opencode 等）其实都不建代码索引，靠 grep/read。索引的价值不在「替代 grep」，而在**渐进式揭露**：先知道有什么、在哪里、谁引用了谁，再决定读哪几个文件。
+  - **大仓库要能活下来**：索引分批并发扫描（stat 64 个一批、抽符号 128 个一批交给 worker），跳过 `dist`/`out`/`node_modules` 这类构建产物与依赖，带时间预算（开会话最多等 1.5 秒），超预算或文件数超限时**给已索引的部分并明说**（`index.warning` → 仓库地图里写清「只是部分内容」），不假装是全量。
+- **文件清单不许静默变空**：`projectFileList`（`src/main/agent/changes.ts`）用 `git ls-files` 列文件，**命令失败会退回 `rg --files`**，两条路都失败才算失败。原先大仓库撞上 16 MB 输出上限会直接返回空清单，仓库地图就此消失。文件数超上限时截断并说明少了什么。
+- **目录快照是增量的**：每轮对话前后各做一次目录快照（`captureDirectory`），仓库大时这就是每轮几十秒的读盘与哈希。快照记住上一次的 mtime+size，**文件没变就直接复用**，只重算变了的文件。实测 3000 个文件：首轮 4.0 秒，次轮 0.5 秒。
+- **差异渲染按改动点来**（`src/shared/diff.ts` + `src/renderer/content/review/DiffView.tsx`）：unified patch 先按 hunk 分段，界面**默认只显示改动的行**，上下文折叠成一行（可展开，也可一键全展开），改动点之间能直接跳转。行级 memo，翻页与折叠不重建整棵树；每页 500 行的上限不变，长 diff 依旧不会一次铺开。
+  - 聊天里的工具卡（`CodeBlock` 的 diff 视图）同样折叠未改动的连续行：一次改动往往只碰几行，整份文件铺开既慢又看不出改在哪。
+- **压缩摘要就是冷恢复的唯一凭据**：摘要里丢了什么，恢复后就得重新找一遍（重新 grep、重新读文件），延迟全花在这上面。所以 `COMPACTION_INSTRUCTIONS` 要求摘要像一份交接单：改过的文件路径、函数名、还没做完的事、已跑过的检查与结果。
+  - 手动 `/compact` 由 TI Agent 把这份清单交给内核（`session.compact(交接单)`），用户自己写的重点也一并带上。
+  - **自动压缩的提示词是内核自己的，扩展改不了**（`session_before_compact` 的结果类型只允许取消或自带摘要，没有注入指令的口子）。所以那条规则要求模型**每次改动都写清文件与函数名** —— 自动摘要读到的就是这些内容，状态照样能带过去。
+  - 同一份清单里还带**项目的技术栈版本**（Node、TypeScript、React、Electron、Go、Rust edition、Python）：模型写代码要跟着项目实际用的版本走，版本认不出来就不说（猜版本比不猜更坏）。
+- **语法预检（写前）**：`src/main/agent/syntax-check.ts` 在**写入之前**解析一遍，坏当场告诉模型 —— 坏文件不再落盘。**只在可靠的检查器上拦**：JSON（进程内解析）、JavaScript（`node --check`，ESM/CJS 都准）、Python（文档组件里的 python）。TypeScript 与 JSX 没有可靠检查器 —— Node 的类型剥离遇到 `enum` 就报错（实测确认），JSX 也不认 —— 只报告不拦：**误拦一次合法写入比漏拦一次语法错误更糟**。远端会话的文件在远端机器上，不预检。
+- **模块路径解析检查**（`src/main/agent/import-resolve.ts`）：预检顺带查 import/require 的路径能不能落到具体文件 —— 相对路径按扩展名与 index 文件试解，解析不到就给同目录下**最接近的文件名**；包名依次查 `node_modules`、tsconfig 的 `paths`/`baseUrl`、pnpm workspace。**只报不改**：告诉模型「这个路径解析不到，最接近的是 X」，模型下一轮自己改 —— 比程序替它猜着改更稳。同一处问题只报一次，别把它反复顶回来。
+- **项目＝目录**：项目是 `kind='project'` 的 workspace 条目，身份是条目 UUID，目录是其 `local_path`；可在工作区内新建，也可导入电脑上已有的文件夹（留在原处，重命名 / 移动真的动磁盘）。远程项目的 `local_path` 是远端 POSIX 路径。
+- **执行审计只留最新的 10 条**：其余从磁盘上删掉（审计不是仓库，别无限涨）；设置 › 通用 › 执行审计 有「保留全部」按钮，标志文件就放在审计目录旁边（`userData/audit/keep-all`），开关跟数据放在一起。
+- **强制更新要么装要么退**：更新下载完成后弹模态对话框，选项只有「立即更新」和「退出 TI Agent」；**用户正在对话或有任务在跑时不弹**，等空闲了再弹（强制更新会关掉应用，不能把正在进行的活打断）。
+- **会话 cwd**：项目会话是该项目的目录，随聊是私有目录，资料页会话用**工作区根**（与左侧目录树、与旧版通用会话一致 —— 原先用的是 courses 目录，页面上列的是工作区、模型读的是 courses，模型写出的文件不会出现在树里）。目录缺失时报错，**不静默换目录**（已落库的 cwd 也要查存在性）。
+- **移除项目**：删除条目行并删除名下全部会话（含归档，JSONL 进回收站）；目录与文件不动，重新导入同一目录得到全新身份。项目上只有「归档会话」与「移除」两个动作，不设隐藏态。删除 SSH 连接时，名下远程项目按同一语义一并带走。
+- **闪退要当成真问题查**：主进程里的未捕获异常与未处理的 Promise 拒绝会让整个应用退出（Electron 与 Node 的默认行为）——一次偶发的 IPC 失败就把用户正在写的会话带走，这是「对话/生成产物时闪退」最可能的机制。现在主进程兜住这类错误（记日志、继续跑），窗口全关时也不再退出（托盘常驻），渲染进程崩了会重载窗口（连续崩两次以上就停下并说明，多半是同一段超大内容把渲染进程撑爆的）。托盘是最后的入口：窗口没了点托盘会重新开一个。
+- **产出物默认保存**：启动清理只回收「没有任何会话引用、且放了一整天以上」的聊天附件 —— 刚放进来的附件可能还没发出去（草稿），删掉就等于丢了用户的东西。其余产出物（笔记、导入的文档、Agent 生成的文件）本来就落在磁盘上。
+- **预览协议只放行条目内的资源**：`ti-resource://note-asset/<ref>?id=<条目 id>` 的 id 只能是条目 id —— 绝对路径会让「条目目录」变成任意磁盘目录，越界检查形同虚设（曾能读工作区外的图片）。协议失败时正文带真实原因（文件不存在 / 不是可预览文件 / 无本地目录），不再一律吞成空 404。
+- **会话文件坏了不能再悄悄丢内容**：Pi 的会话文件是追加写的 JSONL，断电或进程被杀会在尾部留下半截；内核读的时候把坏行直接跳过，我们这层再读就只看到「少了最后一条」，界面甚至显示成空会话。`src/main/agent/session-file.ts` 在打开会话前先扫一遍：尾部半截先写临时文件、备份原文件、再改名替换（中途崩溃不会留下半截文件）。读会话失败时**如实报错并给出原文件路径**，不再返回空数组 —— 原先失败就返回空数组，界面看着像内容丢了。
+- **崩溃时的紧急保存**：Pi 的助手消息在 `message_end` 才落盘，中途崩溃这一段就没了 —— 用户看到的是「模型没回话」。流式期按秒把已生成的文本写到 `userData/recovery/<会话 id>.txt`，启动时捡回并接在那一轮后面（文件先不删，用户真看到才清）。
+- **运行状态落盘，崩溃后知道哪一轮没跑完**：`src/main/agent/run-state.ts` 在一轮开始时写一个标记文件（先写临时文件再改名）、一轮结束时删掉。进程被强杀、断电或崩了时标记留在原地，下次启动据此知道哪些会话断在半路：导航行给「已中断」徽标，打开会话时在断掉的那一轮上写明「上一轮没有跑完」，上下文本身仍在（会话文件是真相来源）。**不用数据库加列** —— 数据库格式一变，老用户的数据目录就打不开了（当前版本直接拒绝打开格式不同的库）。
+- **批量代码分析挪出主进程**：`src/main/agent/analysis.ts` 用 `worker_threads` 起一个池子（核数的一半，最多 4 个），符号抽取在别的线程跑，主进程只做 I/O —— Electron 官方明确：阻塞 main 会冻结整个应用。调度交给 `src/main/agent/task-queue.ts`（并发上限、同键去重、错误隔离，一个批次失败不拖垮其它批次）。**只传路径不传内容**：文件内容的结构化克隆开销远大于扫描本身（实测慢 60 倍），所以让 worker 自己读文件。worker 起不来（打包后 asar 里取不到、开发期没构建）就退回主进程同步算 —— 慢一点，但不能没有；退回时控制台会说明，冒烟会显式验一次 worker 真的起来了，不许悄悄降级。
+  - 规则表（`analysis-rules.ts`）是唯一来源：主进程与 worker 各打包一份，纯数据，两份不会跑偏。
+- **试验功能有三项子开关**（设置 › 通用 › 试验功能）：总开关之外，`usage-cost`（用量与成本）、`context-strategy`（上下文策略）、`checkpoint`（自动检查点）各自独立。子项键缺失即视为开启（`savedExperiments` 逐键读），关掉一个不影响别的。
+  - **用量与成本**：花费**默认按模型目录的官方费率自动算**（`model-capabilities.ts` 里的 models.dev 目录条目带每百万 token 单价，注册 Pi 模型时填进 `model.cost`，内核自己算本会话花费）；目录里的费率是美元口径，按固定汇率折成人民币并标成估算值（≈）。手填价格表（`src/main/settings/pricing.ts`，每行「模型id 输入 输出 缓存读」，单位元/百万 token，存 `workspace_settings` 的 `model-pricing` 键 —— **不动数据库 schema**）降级为覆盖：填了的模型按填的算，没填的走目录费率；目录里没有的模型只能手填。行为统计照旧。
+  - **行为统计口径**（`src/main/agent/session-stats.ts`）：工具调用数取自 `tool_execution_start` 事件（覆盖全部工具，含内置的）；检索与命中在 `search_code` 里记；**缺页＝模型要的证据没拿到**，三种口径：检索没命中、模块路径解析不到、目标文件读不到。
+  - **上下文策略**：会话内多一个「压缩上下文」按钮（原先只能敲 `/compact`）；压缩前用 1.5 秒预算刷新一次仓库索引（`refreshRepoIndex`），压缩后的检索拿得到最新符号。**自动压缩的阈值可配**：内核的 `CompactionSettings`（`reserveTokens` 留多少余量、`keepRecentTokens` 保留最近多少原样）经 `SettingsManager` 传进去，设置里两个数字框可改，对新会话生效。
+  - **自动检查点**（`src/main/agent/checkpoint.ts`）：每轮结束在独立 ref（`refs/ti-agent/checkpoints/<会话 id>`）上留一份工作区快照。三条底线：**不进用户的分支历史**（`git log` 里看不到）、**不动用户的工作区与暂存区**（快照用临时 `GIT_INDEX_FILE` 造）、**不动用户的 HEAD**（检查点是自己的提交链）。恢复只改工作区文件（`git restore --worktree`，不带 `--staged`），恢复前列出会动的文件让用户确认；**检查点之后新建的文件不会被删**（删用户文件的风险高于留着）。未跟踪文件超过 3000 个就跳过打点（多半是没忽略 `node_modules`，整体打包会拖死主进程）。
+    - **验证没过的检查点会被标出来**：标签后缀「（验证未通过）」—— 用户一眼知道哪份快照是坏状态，回退到上一份即可（检查点与执行-验证-迭代因此合到一处）。
+    - 已知上限：快照里的行尾按仓库自己的 `core.autocrlf` 归一化 —— 恢复出来的文件行尾可能与打点那一刻的工作区不同（内容一致，行尾可能不一致）。
+  - **执行-验证-迭代（`verifier`）**：一轮改完代码后自动跑一遍项目自带的验证（Node 看 package.json 的 test/typecheck/check，Python 看 pytest，Go 看 cargo/go test），没通过就把失败结果作为「只给模型看」的消息交回模型改，改完再验，最多两轮。命令由 `src/main/agent/verifier.ts` 认，认不出就不做这个回路 —— 用户的项目可能压根没有测试。
+    - **多条命令并行跑**（CI 矩阵的思路）：总耗时是最慢的那条，不是几条加起来。
+    - **喂回模型的是「像错误的那几行」**：整段日志塞进上下文既贵又淹掉重点，摘要只留错误行及其上下文（上限约 2000 字符）。
+  - **试验功能一律默认关闭**：总开关与每个子项键缺失即关闭，要显式打开才有。侧边栏 Git 是唯一「一次渲染就是 N 个项目、每个项目一次 git 调用」的子项，默认关最省事。
+  - **侧边栏 Git（`git-sidebar`）**：项目名旁显示当前分支、工作区改动条目数与相对远端跟踪分支的领先/落后（只读本地记录的上游位置，不联网 fetch），点开看未提交改动；检查点列表与未提交改动在同一处（审阅页）。**这是唯一默认关闭的子项**（键缺失即关闭，要显式打开才有）：侧边栏一次渲染就是 N 个项目，状态是每个项目一次 git 调用，所以默认不查。状态按项目缓存 10 秒；改动数读不出来时给 null 而不是 0（别把「没读到」说成「干净」）。
+  - **这一轮的做法与出处**（GitHub 上找到的成熟做法，借鉴而不整装）：
+    - 用量与成本参考 `getagentseal/codeburn`（按模型/项目/任务拆 token 与花费）、`xiufengsun/TokenTracker`（本地优先的用量追踪）、`Angelyeye/dsh-cost-tracker`（人民币计价）。**关键收获**：费率不该让用户手填 —— 官方目录里本来就有，于是直接读目录（`BerriAI/litellm` 的价格表与 models.dev 同源，目录已随内核打包，不必联网取）。
+    - 上下文策略参考 `stainless-code/lossless`（近期内容原样留着、老的换成可导航的摘要）与 `penfieldlabs/PENpi`（FIFO 窗口代替一刀切压缩）—— 对应内核的 `keepRecentTokens`；工具结果裁剪与 token 预算分配器属于内核上下文组装的活，本轮不做。
+    - 检查点与侧边栏 Git 参考 OpenHands 的 MicroGit（影子仓库）与 aider 的 `/undo`：**共同点是「不污染用户历史」**，所以检查点继续挂在独立 ref 上；统一到一处的是「一个 git 面板看全貌」与「验证失败标出坏快照」。
+    - 执行-验证-迭代参考 SWE-agent / OpenHands 的验证回路：验证必须独立于模型自己说的「改好了」，失败要带机器可读的结果交回模型。
+    - 清除缓存参考各类缓存清理器的做法：**先说清清掉会失去什么，再让用户点**；于是按类目（界面缓存 / 崩溃日志 / 仓库索引）列出占用与说明，每类能单独清，也能一次全清。
+    - 定时任务参考 `jolocity/cursor-agent-scheduler`（用 cron 调度 AI 提示词）与 `agent_executive_engine`（SQLite 任务跟踪 + cron）：任务要有名字、提示词与时间（一次或定时），到点自己跑。
+- 会话的完整记录是 Pi JSONL，SQLite `sessions` 只是索引；renderer 看到的是 Pi 消息的投影。会话归属在创建时确定，不从当前工作台推断。
+- **上下文是 pull 模型**：@ 引用是会话 cwd 下文件的绝对路径，模型自主 read。引用以 token 内联在文本里，因此没有数量上限；附件是另一套 count（上限 5）。
+- **聊天文档附件**只传本地文件引用，由 document-reading skill 按需解析；二进制不按 UTF-8 注入提示词，不复制进项目。远端项目访问不到本机解析组件，发送文档附件会提示切换本机会话。
+- **会话命令**（`/compact`、`/reload`、`/name`、`/new`）由 TI Agent 自己实现，Pi 的 slash command 只在它的终端界面里。优先级与会话命令同名的扩展命令不列进候选，自定义指令也不许与之同名。命令不是一轮对话，不写用户消息、不改标题、不记文件变化。
+- 编辑重发在 Pi 会话树上分支，旧分支保留在 JSONL。
+
+## 4. 远程项目
+
+把远端 Linux 主机上的目录登记为项目。**本地内核 + 远程执行**：内核、模型密钥、会话 JSONL、skills 与系统提示都在本地，只有工具执行、终端、目录读取与文件预览落到 SSH 远端。
+
+- **helper 是唯一通道**：工具调用、目录树、预览、上下文镜像、@ 候选与端口发现全部经远端 helper（`ssh -L` 隧道 + 远端 `127.0.0.1` 上的 HTTP），没有一次性 ssh 的退路。helper 是 Go 静态二进制，放在 `~/.ti-agent/helper/<版本>-<sha8>/`，在远端常驻。端点、任务与生命周期规则见 [helper/README.md](../helper/README.md)。只支持 Linux amd64/arm64；`$HOME` 禁止执行（noexec、只读挂载、SELinux）的服务器不支持，向导会给出分类过的原因并停在「连接」。
+- **ssh 的职责**收窄到引导 helper、连接自检、目录选择器首页的主目录解析与终端 `ssh -tt`。**System32 那份 OpenSSH 可能是旧版本**（Windows 本机实测 System32 为 9.5p2、Program Files 为 10.0p2），排障时先确认实际生效的是哪一个。
+- **任务接回**：命令以任务运行，按客户端生成的 id 去重，断线后按字节偏移续读输出并拿到真实退出码。断线期间超出缓冲的部分接不回来，工具输出里会补一行说明。取消必须显式调用——断开连接已经不会终止任务。
+- **路径归一化是最容易静默改错文件的点**：工具在调用 operations 前用宿主 `node:path` 解析参数，Windows 本机实测 `path.resolve('/home/u/proj','src/a.ts')` → `E:\home\u\proj\src\a.ts`。operations 只对 Windows 形态去盘符、转分隔符，原生 POSIX 路径不套用这些规则。
+- **本地不碰远端路径**：远程项目内禁新建 / 重命名 / 移动，目录不进本地扫描也不 `fs.watch`。远端条目 id 是「项目 id + 远端路径」，两台连接上的同路径目录不会混。
+- **认证**：TI Agent 不存任何口令，密钥走 ssh 自身的 `~/.ssh/config` 与 agent，主机指纹不自动接受。
+- **ssh 一次调用一个子进程，没有多路复用**。并发握手太多时主机会直接断开，所以 `pnpm test:remote` 必须串行；App 侧日常调用都走 helper 的一条隧道，只有引导与重连才付 ssh 握手。
+- 远端一个版本一个实例：重启与重连都复用它，升级 helper 版本才新起一个。多台电脑以同一 SSH 用户连同一台服务器时共用实例，任务互相可见。
+- **不做**：远端文件写回与编辑器内保存；远端 PPTX 内嵌预览；远程会话里的 ti 领域命令；JS 扩展宿主；远端 MCP 端口转发。
+
+## 5. 媒体视图
+
+- **没有账号，也不联网**：视图页列的是工作区里已有的视频与图片。主进程递归扫描存储目录，按扩展名白名单收录（视频 mp4/webm/mov/m4v/mkv/avi/ogv；图片 png/jpg/jpeg/gif/webp/bmp/svg/avif/ico/tif/tiff/heic/heif），按修改时间倒序，上限 1000 条。
+- **项目归属**：取本地项目目录，用「文件路径相对项目目录的前缀」匹配，命中多个取最深的一个；工作区根下的顶层文件没有归属项目。
+- **预览走既有协议**：地址形如 `ti-resource://media/<id>`，复用预览协议的 Range 支持以支持拖动；id 先做路径校验（拒绝 `..`、反斜杠与空段），解析后仍须在扫描根内且扩展名在白名单内。
+- **已知边界**：用「链接文件夹」登记到存储目录之外的项目、以及换存储目录之前的旧目录，里面的文件不会出现在列表里。
+
+## 6. 应用内更新
+
+Windows 与 macOS 共用一套：`electron-updater` + `electron-builder` 的 NSIS / DMG-ZIP，不自行实现版本比较、差分下载或安装器。其余平台直接返回 `unsupported`，不注册检查、不调用更新器。
+
+- 更新源是自有 CDN 上的 Generic provider，读取 `latest.yml` / `latest-mac.yml`；客户端不解析下载页 HTML，固定 latest、拒绝预发布与降级。CDN 由独立侧同步，**CI 不持有 CDN 凭据**；同步时安装包与 blockmap 必须先于元数据就绪。
+- 差分更新是尽力而为：缺少缓存、旧 blockmap 或差分失败都退回全量下载。SHA-512 校验由更新器完成。
+- **进度 100% 只表示传输完成**，仍要等校验与安装准备，界面此时应显示「正在校验并准备安装」。总大小未知显示「—」，百分比向下取整，避免未完成时提前显示 100%。
+- **强制更新**：`autoDownload = true`，检测到新版本就自动下载，不用用户点「下载更新」。`autoInstallOnAppQuit` 仍为 false —— 安装必须用户确认。
+  - 弹窗只给「立即更新」与「稍后再说」。后者**只推迟到下次启动**（标记落在 `workspace_settings`，下次启动 5 秒后重新准备并再弹一次），不是无限期跳过。
+  - **更新前自动备份**：`src/main/update/backup.ts` 的 `backupBeforeUpdate()` 在 `beginInstall()` 里调用，把数据库一致快照（`VACUUM INTO`）+ 工作目录 + 技能复制到 `<工作目录>/更新备份/更新前备份 <版本> <时间>/`。
+  - 备份失败**不阻断更新**（否则等于谁都更新不了），但失败会如实上报，界面显示「这次没备份成」。
+  - 复制工作目录时要跳过「更新备份」自身 —— 备份目录就在工作目录里，不排除会把自己复制进自己。
+- 安装前保存笔记、聊天草稿与工作台布局；运行中的 Agent 或保存失败都要阻止安装并保留确认入口。
+- 安装调用 `quitAndInstall`，终端任务会结束且**不能恢复**。
+- 更新后首次启动的「更新内容」弹窗（`renderer/features/release-notes/`）以 `?raw` 内联 `CHANGELOG.md`，取每个已发布版本的条目，跨版本升级合并显示区间内各版本。首次安装只记录不弹，冒烟模式不弹。**没有额外的小节或标记**——条目本身就是弹窗内容，这也是 CHANGELOG 要保持简短的原因。
+- 尚未配置 Authenticode 签名。SHA-512 只验证文件与元数据一致，不能替代发布者签名。
+
+## 6.1 通知中心对接上游网站后端
+
+Canvas 下线后通知中心没有数据源了（`todo_items.notice_at` 只由 Canvas 作业同步写入），铃铛保留但列表恒空。**已实现**：服务端契约冻结，客户端见 `src/main/notifications/remote.ts`；原方案文档 `docs/notification-backend-plan.md` 保留作背景（**其中的 `href.kind` 是旧设计残留：服务端下发的 `href` 就是普通字符串**）。
+
+要点：
+
+- **服务内置，界面上没有可改的地方**：服务地址与访问令牌是代码里的常量（令牌只做了一层混淆，不以明文出现在二进制里，也绝不入日志）。请求只带一个本机随机安装标识，**不发送会话、资料、模型密钥或任何本机内容**；没有账号体系。
+- **只读**：服务端下发什么客户端存什么，不改内容；已读状态只存本机（`read_at`），不回传服务器。
+- **本地存储是真相源**：落库在 `remote_notifications` 表（v8→v9 迁移），离线也能翻历史；最多留 500 条，超出的删最老的。
+- **按 id 去重**：服务端返回 `createdAt >= since`，等于游标的那条会再返回一次，所以只靠 id 去重（`ON CONFLICT(id) DO UPDATE`），重复拉取不产生副本。
+- **状态码处理**：`401`＝令牌失效，**停止再发请求**（服务端说 401 就是 401，重试只会一直被打）；`429`＝按 `Retry-After` 退避；网络与 5xx 静默重试，不打扰用户。
+- **严格校验**：id 形如 `ntf_` + 16 位 hex、标题与正文有长度上限、severity 只认三种、`actions` 最多 3 个；**`href` 与 action 的 url 只放行 http/https**（别的协议一律丢掉），正文按纯文本渲染（不解析 Markdown/HTML）。
+- **不轰炸**：只有 `warning` / `critical` 强提示（info 安静地待在铃铛里），桌面弹窗每小时最多 5 条；本地刷新每分钟一次，远程拉取每十分钟一次（用户手动点刷新才立刻再拉）。
+- 已有的 UI、IPC、免打扰、桌面通知全都还在且能跑，接后端主要是**补数据源**，不是重写。
+
+## 6.1 内核性能与缓存
+
+Pi 内核（`@earendil-works/pi-coding-agent`）的**本地处理不是瓶颈**：实测每轮稳定在 14ms（首轮 287ms 含 JIT 预热），请求体随历史只涨 1.2 倍（Pi 自带 prompt cache 前缀复用在工作）。**慢的是模型与网络，不是内核。**
+
+真正能省的是**每轮请求体**与**缓存命中率**。system 消息按 Pi 的固定节顺序组装：
+
+```
+preamble → tools → rules → docs → addendum → project_context → skills → cwd → 自定义节
+```
+
+缓存前缀匹配是**精确且顺序**的：静态在前、动态在后，且前缀要够长（各服务商门槛 1024 token ≈ 4KB 字符）。三条约束：
+
+| 约束                       | 违反的后果                               |
+| -------------------------- | ---------------------------------------- |
+| 静态内容在前，动态内容在后 | 动态部分一变，后面所有内容的前缀缓存全废 |
+| 前缀 ≥ 1024 token          | 不够门槛，整段按全价算                   |
+| 工具定义不随用户变         | 同上，tools 在最前面，一变全废           |
+
+**TI Agent 的三条对应做法**：
+
+1. **Skill 描述截断**（`clampSkillDescription`）：Pi 把每个 skill 的 description **全文**拼进提示词、不截断 —— 实测 18 个 skill 吃掉 6.8 KB，占 system 消息的 47%。截到 200 字符后，描述仍够模型判断「该不该用这个 skill」（正文仍按需 read 全文）。
+   - 截断按**转义后长度**算：Pi 拼进 XML 时会把 `& < > " '` 转义成一个字符变 4~6 个，先按原文长度截会超限。
+2. **动态内容挪到最后**：项目上下文、用户自定义指令会随会话变，放进 `addendum` 会毁掉后面 skills 节的缓存。改放进**自定义节**（Pi 把自定义节排在所有内置节之后），静态的产品说明与命令清单留在 `addendum`。
+3. **开启缓存预热**：Pi 内置 `CacheWarmer`（TTL 到期前重发一次请求续住缓存条目），默认 `streaming`（只在跑任务时预热），TI Agent 设成 `idle`（空闲也预热）。Pi 会先算期望收益再决定要不要发。
+
+实测效果（同一台机器、同一批 skill）：
+
+| 指标                       | 优化前                      | 优化后                        |
+| -------------------------- | --------------------------- | ----------------------------- |
+| system 消息总字节          | 14226                       | 10926（-23%）                 |
+| skills 节                  | 10215                       | 6851（-33%）                  |
+| **静态前缀（缓存可覆盖）** | **3875 字节（969 tokens）** | **10869 字节（2717 tokens）** |
+| 缓存门槛 1024 token        | ❌ 不够                     | ✅ 够                         |
+
+**回归护栏**：`src/main/agent/test/cache-friendliness.test.ts` 盯住三条约束（动态节在最后、静态前缀过门槛、每个 skill 描述在上限内）。
+
+> 改提示词结构前先量：`session.messages.find((m) => m.role === 'system').sections` 就是每一节的原文。
+
+**真机实测**（`pnpm smoke:cache` → `scripts/cache-probe.ts`，用本机已保存的真实 Key 连 DeepSeek `deepseek-flash`，走生产同一条会话路径）：
+
+| 场景                                     | 输入 token | 缓存读 | 命中率    |
+| ---------------------------------------- | ---------- | ------ | --------- |
+| 会话第 1 轮（冷启动）                    | 5670       | 0      | 0%        |
+| 会话第 2~4 轮                            | ~200       | 5504   | **96%**   |
+| **换项目后的新会话**（目录与动态节都变） | 1960       | 3712   | 65% → 96% |
+
+结论与继续优化的边界：
+
+- 静态前缀（5504 token）**跨会话、跨项目复用**——动态节排在最后的设计生效了：换项目只让前缀尾部失效一次，第二轮就回到 96%。
+- 每轮真正新增的只有对话本身（~200 token）。**再压缩提示词的收益已经很小**：缓存读比全价便宜一个量级，而每砍一段 skill 描述就是在砍模型的能力。要降本只能降「轮数」，不是降「每轮长度」。
+- 端到端每轮 0.6~1.2 s，其中本地内核只占 14 ms（见上）。**慢的是模型与网络**，再优化内核没有意义。
+
+**渲染层才是长会话的卡点**：全量快照（`session:on-update`）每次都把消息换成新对象，memo 化的消息组件于是全部重渲、每条 markdown 重新解析一遍；一轮问答按工具边界推几次，就是几十次整线程重渲。修法是**没变的消息复用旧对象**（`sameMessage`，判据：正文、工具输出长度、结束时间），历史消息直接跳过重渲。流式中的那条消息内容一直在变，仍然每次重渲 —— 这一段由「流式输出」开关兜底：关掉后界面不渲染中间帧，等回复完成时一次性显示（`src/renderer/app/chat-preferences.ts`，设置 › 通用 › 聊天）。
+
+- `cacheWarming: 'idle'` 对 OpenAI 兼容的服务商是**空转**：Pi 要服务商声明 `promptCache` 的 TTL 才会预热，DeepSeek 没有，它会自己判定「缓存寿命未知」并立刻停止。留着无害，将来接 Anthropic 兼容网关时自动生效。
+
+## 7. 安全边界
+
+诚实而非表演：内核沙箱只管**子进程**（命令执行），文件读写的路径判定仍靠应用层；
+权限分级是应用层规则，内核沙箱是操作系统强制的隔离，两层都在，但不要混为一谈。
+
+- 数据保存在本机 SQLite，凭据经 Electron `safeStorage` 加密。
+- renderer 不接触文件系统、数据库与凭据，一切经受控 IPC 通信。
+- **打包层的加固**（`electron-builder.yml` 的 `electronFuses`）：打包时翻掉 Electron 二进制里的开关，翻完的二进制由操作系统签名校验兜底 —— 改了 fuse 的包签名即失效，攻击者改不回去。
+  - `onlyLoadAppFromAsar` + `enableEmbeddedAsarIntegrityValidation`：**只从 app.asar 加载代码，且加载前校验 asar 内容**。往 app 目录里塞松散文件替换入口、或直接改 asar，都跑不起来（校验不过即终止运行）。electron-builder 会自动把 asar 头的哈希写进 exe 资源（Windows 的 `ElectronAsar` 资源 / macOS 的 `ElectronAsarIntegrity`）。
+  - `runAsNode: false`：不让别人拿 `TI Agent.exe` 当通用 Node 跑脚本（`ELECTRON_RUN_AS_NODE` 是常见的「借壳执行」入口）。
+  - `enableNodeOptionsEnvironmentVariable: false`：不能靠 `NODE_OPTIONS` 往主进程塞 `--require` 钩子。
+  - `enableNodeCliInspectArguments: false`：不给调试器留后门（也挡住 `SIGUSR1` 拉起 inspector）。
+  - `enableCookieEncryption: true`：Chromium 的 cookie 库用系统密钥加密后再落盘。
+  - 已知没做的：`grantFileProtocolExtraPrivileges` 仍是默认（渲染层从 `file://` 加载，关掉会白屏）。要彻底关掉得先把渲染层改到自定义协议加载 —— 那是另一次改动。
+- **不做代码签名（2.30.0 决定）**：没有受信任的 CA 证书时，自签证书比不签更糟 —— 自动更新的验签要求签名状态是 Valid（证书链被系统信任），自签链永远过不了，所有更新会被一律拒收。所以 electron-builder 侧显式 `win.signExecutable: false`，直接跳过签名步骤（顺带少打约 100 行「signing with signtool.exe」的误导日志）。代价是明确的：安装包未签名，SmartScreen 会拦一下，用户看到「未知发布者」。
+- **electron-updater 的校验口径**（`windowsExecutableCodeSignatureVerifier.js`）：跑 `Get-AuthenticodeSignature`，状态必须是 **Valid**，再比对 `publisherName` 与签名者的 Subject（填完整 DN 就逐项比，只填 CN 会退化到只比 CN）。**`publisherName` 没配时它整个跳过验签**（`NsisUpdater.js` 里直接 `return null`），更新包只靠 CDN 上那份 sha512 兜底 —— 谁控制 CDN 谁就能换掉更新包。等有了真证书再填这个字段，填错会让所有更新被拒。
+- **如果以后要签**：免费的路子是 **SignPath Foundation** 的开源免费计划（要求 OSI 认可的开源许可 + 公开仓库 + 公开构建流水线；已获免费签名的项目清单见 `SignPath/fdn-website`）与 **Sigstore**（`sigstore/cosign`，用 GitHub OAuth 身份签）；付费最便宜是 **Microsoft Trusted Signing** ≈ $9.99/月（新签限美加、需 3 年以上经营史），国内是 **Certum 云签名** ≈ ¥1200/年（免 UKey），**SSL.com eSigner** 有 30 天免费试用（带时间戳的签名在证书到期后依然有效，只签一次够用）。2026 起 CA/B 的 CSC-13 要求私钥待在 FIPS 140-2 L2 硬件里（不再有可下载的 pfx），证书最长有效期压到 460 天；微软 2024-08 起不再区分 EV/OV，桌面软件用 OV 就够。
+- **许可现状**：本软件按专有软件分发（`LICENSE`、`package.json` 的 `license`、README、`docs/terms.md` 第 12 节、官网助手文案均已改成专有口径）。随包分发的第三方组件（OpenSSH / ripgrep / fd / KaTeX / ECharts / Monaco / PDF.js 等）仍各自遵循其原有开源协议，许可文本随分发保留。**注意**：软件最早的代码来自 GPL-3.0-or-later 的开源项目，对外闭源分发需事先取得原作者的书面授权或版权转让 —— 代码里的元数据改不掉这层法律关系。
+- **JS 混淆**（`scripts/obfuscate-bundle.ts`，打包后跑）：分两档 —— 主进程、预加载与 worker 用最强档（标识符改名 + 字符串表 + 字符串表轮换 + 字符串切分 + 数字表达式 + 控制流扁平化 + 死代码注入）；渲染层也混淆，但只混淆**我们自己写的 chunk**（用 vite 的 manifest 认出来，第三方库不碰：它们是公开代码，混淆没有收益，却可能弄坏某些库的运行时行为）。渲染层不开控制流扁平化：入口 2.4MB，混淆后体积会涨几倍，那一档最影响启动耗时。**刻意关掉的**：调试保护与自校验 —— 自校验与热更新互相打脸（补丁装上去就自毁），调试保护误判会把程序卡死。体积与启动耗时的实测数据见 §15。
+- **内置服务令牌**（通知服务）：拆成四段、各自异或后存在源码里（`src/main/notifications/remote.ts`），**源码里不出现完整明文**，且有单测盯着（明文一旦被写回源码就红）。它只是「不一眼看出来」，不是密钥库 —— 装在别人机器上终究能取出来；真要保密得服务端按安装发短期令牌。
+- **内核沙箱**（`src/main/agent/kernel-sandbox.ts` + `sandbox-launcher/`）：命令交给操作系统强制，不靠模式匹配。
+  - **Windows**：Job Object —— 同时活动进程数上限（512）、整棵进程树的内存上限（8 GB）、超时由内核杀掉整棵树、主进程退出即清场（不留孤儿进程）。这是普通用户机器上**真实可用**的内核级保护。启动器是随包的 C# 程序（`sandbox-launcher/TiSandbox.cs`，用 Windows 自带的 `csc.exe` 编译，零工具链安装）。
+  - **macOS**：用系统自带的 `sandbox-exec`（Seatbelt）按 profile 限制文件写入：默认允许，只把写入限制在项目目录与临时目录。
+  - **写隔离为什么不做**（实测结论，别自欺）：Windows 上更严的两条路（低完整性、AppContainer）都要求「要执行的程序本身也是低完整性」，而低完整性进程**执行不了普通完整性级别的程序**（内核的 no-execute-up 规则）。实测普通用户降不了**目录**的完整性标签（`icacls` 返回成功但标签没变，只有单文件可以），于是 Git Bash 那一整棵运行时降不下来，命令根本起不来；目录联接也不行（内核返回 ERROR_DIRECTORY，联接不能当可执行文件路径）。真要做，得让用户自己把项目与运行时降级、或用管理员权限安装 —— 代价与风险超出「点一下就生效」的范围，所以不假装有这层能力。
+  - **AppContainer 档**是可选的严格档（命令读不到未授权的目录：你的 SSH 私钥、别的项目）。它需要系统支持，不支持时**探测并如实说明**（本机实测被内核拒绝，错误 50），自动退回进程限额。
+  - **内核沙箱只管子进程**：`read/write/edit` 工具跑在主进程里，路径判定仍靠应用层。
+- **AI 行为授权**（`src/main/agent/approval.ts`）：跟权限分级正交 —— 分级管「允不允许」，授权档位管「允许之前要不要问用户」。主动询问 / 智能授权 / 始终授权三档，按会话记（`workspace_settings` 的 `approval-mode:<会话 id>`），输入框里大模型选择左边切换。确认走主进程 → 渲染层的一次 IPC 往返（`agent:approval-request` / `agent:approval-respond`），120 秒不答按拒绝处理，会话被中断时挂着的请求一并拒绝。各档都拦的破坏性命令照旧硬拦，授权档位不影响它。语义参考 Claude Code 的 permission modes。
+- **权限分级**（`src/main/agent/permissions.ts`）：只读 / 工作区 / 完全三档，给模型快速反馈 —— 只读档的写、删、装一律拦下（含 shell 重定向 `>`），工作区档的读写限于项目目录（命令里越界的绝对路径同样拦下），各档都拦下 `rm -rf /`、整盘删除、格式化磁盘、fork 炸弹这类破坏性命令。
+- **执行审计**（`src/main/agent/audit.ts`）：每次命令与文件读写留一条（放行还是被拦、退出码、耗时），写在本机 `userData/audit/按天一个 JSONL`，不上传；写文件时连改前的原文一起记（≤64 KB），能在设置页回滚。文件此后又被改过就不回滚，免得覆盖新改动。审计写失败不抛 —— 审计不该把 Agent 的正常操作带崩。
+- **第三方 MCP 工具与管控的关系**：MCP 服务器是主进程直接拉起的子进程，**不在 bash 的权限分级、授权闸门与执行审计之内**（那三层只管 bash/read/write/edit）。所以内置的第三方工具技能必须自己划边界：以 context-mode 为例，技能里写死「有副作用的动作一律走 bash」，ctx_* 只用于只读与查询 —— 省上下文是收益，绕开管控是风险。
+- **命令守卫是护栏，不是沙箱**：应用层的模式判定能被绕过（编码、变量、别名、子进程都能绕），只防手滑与模型误操作。真正的兜底是内核层。远端会话的 bash 走远端 helper，本地管控管不着。
+- 进程级隔离在 Windows 桌面版没有更完整的低成本方案：Job Object 只管生命周期与资源，不管文件与网络；限路径要 AppContainer，而 Git Bash / node / npm 生态在 AppContainer 里基本跑不起来。**真要做容器隔离，应该加在远程后端**（那边本来就是 Linux helper），而不是在 Windows 进程内硬啃。
+- 长会话的流式推送只投影**最后一轮**（`projectMessages(..., tailOnly)`）：长会话里每 100ms 把全部历史重新展开一遍是纯浪费，起点取最后一条用户消息即可。
+- 工作区遍历有深度与条目上限（`getWorkspaceState`）：工作区里放大仓库、依赖目录或备份目录会把主线程堵住。截断时结果带 `truncated`，`list_workspace_entries` 也会把「这不是全部条目」告诉模型，不截断后假装完整。
+- Pi 的 auth / models / sessions / skills 放在 `userData/pi`，与用户的 `~/.pi` 隔离（bin 例外，见 §2.1）。模型密钥只在主进程内注册给 Pi 运行时，不写入 `auth.json`。
+- 应用启动**不读取仓库 `.env`**，凭据只能在应用内配置。
+- 已启用的 Pi package 扩展与主进程同权限，能读到上述一切。
+
+## 8. 持久化
+
+模型推理档位只按模型保存；搜索结果直接携带会话的 `projectId`，不再推导旧入口身份。
+
+schema v7。业务代码只认当前格式；旧数据在启动时由 `src/main/migrations/` 逐级升级（规则见该目录的 README），缺少对应迁移的旧版本与更新版本创建的数据拒绝打开。
+
+模型选择属于会话：提供商只有启用/停用，没有全局「使用中」；新会话沿用最近发过消息的会话的模型，开始使用时写定。
+
+笔记即磁盘文件，不进数据库。聊天标签以 `chat:{sessionId}` 绑定一个会话，新建和打开会话统一经过工作台导航；聊天组件不再保存另一份当前会话身份。
+
+运行状态是磁盘上的标记文件（`userData/runs/<会话 id>.json`），不进数据库：一轮开始写、一轮结束删，进程被强杀时留在原地，启动时收走来提示「上一轮没跑完」。**数据库 schema 不为这类状态加列** —— schema 一变，老用户的数据目录就拒绝打开了。
+
+## 9. 终端
+
+Git Bash + node-pty + xterm.js，与 Agent 的 bash 同源（同一份 ti 桥注入）。以下安装流程仅用于 Windows；macOS 固定用 `/bin/bash` 与 Unix PTY，不装 MinGit，不读用户的 Zsh 配置，不执行登录 shell 来取环境。
+
+- **Git Bash 探测顺序：系统 Git for Windows → 随包 MinGit → 应用自装的 MinGit**，都缺失时明确报错，**不回退 PowerShell**。
+- 随包 MinGit 由打包前脚本按源码里写死的版本与 SHA256 下载校验（版本定义只有一处），仓库不提交这份约 40MB 的产物。
+- 一键安装只在系统没装 Git for Windows 时兜底：npmmirror 优先、GitHub 兜底，两者与官方发布物逐字节一致。MinGit 只以 `sh.exe` 名义带 bash 本体，安装时要复制出 `bash.exe`——**argv[0] 决定 bash 是否走完整模式**，而 `--rcfile` 注入 ti 桥依赖它。
+- 远程项目的终端是本地 `ssh -tt` 申请远端 PTY，不注入 ti 桥，但可以让 ssh 自己问密码与指纹。
+
+## 10. 仓库组织
+
+单仓库、单 `package.json`（`pnpm-workspace.yaml` 只放 pnpm 设置，**不是** monorepo），三个进程分别构建：`src/main/`、`src/preload/`、`src/renderer/`，共享契约在 `src/shared/`，远端 helper 是 `helper/` 的 Go 模块（只依赖标准库），预编译产物在 `vendor/`。
+
+目录清单见 [AGENTS.md](../AGENTS.md) 的文件树，那一份是权威。
+
+按层约定：
+
+- `src/main/` 按业务域分目录，每域一个入口（大域名 `api.ts`，其余 `index.ts`），IPC 注册在入口或并列的 `ipc.ts`。大域可以在同目录拆模块，但**入口仍是对外唯一 import 点**。根级只放不属于任何业务域的模块。
+- 测试与被测代码同层：main 用各域的 `test/` 子目录，renderer 与 shared 与源码并排。
+- `scripts/` 全部为 TypeScript（Node 原生执行，仓库不再有 `.mjs`），纳入 `pnpm typecheck`。
+
+边界约定：renderer 不导入 main、不访问凭据和数据库；不引入 Manager/Service/Factory 等抽象层级，出现真实重复前不做提取；打包白名单只含 `out/**/*`、`package.json` 与品牌图——文档、凭据与 `.tools/` 都不进安装包。
+
+## 11. 工具链与启动
+
+| 工具    | 版本                               | 何时需要             |
+| ------- | ---------------------------------- | -------------------- |
+| Node.js | `.node-version`                    | 总是                 |
+| pnpm    | `package.json` 的 `packageManager` | 总是                 |
+| Go      | `go.mod` 声明 1.22，CI 固定 1.27.2 | 只在改远端 helper 时 |
+
+CI 从上述文件读取固定版本，本地推荐与 CI 一致；`engines` 声明兼容范围，`engineStrict` 拒绝范围之外的版本。仓库本机把工具装在被 Git 忽略的 `.tools/` 中，当前会话启用：
+
+```powershell
+. ./scripts/use-local-tools.ps1
+```
+
+Apple Silicon 则把校验后的官方 Node 解压到 `.tools/`，保留原目录名，并将其 `bin` 目录前插 PATH，版本取自 `.node-version`。
+
+- `allowBuilds` 里 `better-sqlite3: false`、`node-pty: true`——原生依赖用随包预编译产物，关闭源码重建。
+- `postinstall` 先下载 Electron 运行时，再执行 `fix-native-permissions.ts`：后者**仅在 Darwin** 上给 node-pty 的 `spawn-helper` 补可执行位（包内原为 0644，会导致 `posix_spawnp failed`）。只改了 postinstall 脚本时需显式重跑，增量 install 可能不重新执行。
+- `@earendil-works/*` 在 main 构建中保持 external、随 node_modules 打包进 asar；pi 系是纯 ESM，main 的 CJS 产物经动态 `import()` 加载。
+- 安装包体积：`dependencies` 只留主进程运行时要加载的包（electron-builder 会把它连闭包原样收进 asar），渲染层依赖放 devDependencies——放错边等于把 npm 目录再装一遍。
+- PDF.js 只是 renderer 的构建依赖；主进程不加载它，也不分发原生 canvas。
+
+**引导与条款门**：顺序是 Intro → 条款接受页 → 五步向导 → 能力拓展 → 完成动画。
+
+- **条款门对所有人成立**，只看有没有同意标记——否则「不同意并退出」再打开就绕过去了。
+- 是否需要配置向导只看当前的完成标记，不根据已有数据库或旧版引导痕迹推断。
+- 门禁读 localStorage（同步、启动就能判），留证追加写数据库（文档名、正文顶部的日期、应用版本与时间，后两项由主进程盖章）。写失败只记日志、不拦用户；记录只追加不改写，因此「同意的是哪一版」可回溯。
+- 「能力拓展」只记录是否已完成，不按版本重复引导；读取页面不写标记。
+- 「导出本机数据」只给已经有本机数据的安装。数据库用 `VACUUM INTO` 取一致快照，其余文件是读取那一刻的样子；**符号链接一律跳过**——没有开发者模式时复刻链接直接 EPERM，会连累整个顶层条目一个文件都复制不出来。目标落在数据目录里面时直接拒绝。
+- 「缓存占用」只认 Chromium 的缓存目录名，链接一律不跟，清除前后各量一次（差值为负时夹到 0）。导出本机数据跳过同一份名单。
+
+改了 `helper/` 下的 Go 代码后执行 `pnpm build:helper --all` 重建两个架构并一并提交——只重建 amd64 会让仓库里的 arm64 停在旧版。
+
+## 12. 常用命令
+
+| 命令                                | 用途                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `pnpm dev`                          | 开发服务器 + 窗口，监听主进程 / preload 变更                            |
+| `pnpm typecheck`                    | 四组 tsconfig（main / preload / renderer / scripts）类型检查            |
+| `pnpm build`                        | 类型检查 + 三个入口生产构建                                             |
+| `pnpm build:bundle`                 | 仅三个入口生产构建，供已单独检查类型的 CI 任务使用                      |
+| `pnpm check`                        | `format:check` + `lint` + `build` + `test`                              |
+| `pnpm test`                         | Vitest 单元测试（不含真机远程套件）                                     |
+| `pnpm test:remote`                  | 真机远程回归：需 `TI_AGENT_REMOTE_HOST`，CI 不跑，必须串行              |
+| `pnpm smoke`                        | Electron 冒烟：SQLite、React 渲染、Pi runtime 与 preload 隔离           |
+| `pnpm smoke:runtime`                | 离线执行 Pi Bash/grep/find、真实 ti help 桥与平台工具定位               |
+| `pnpm smoke:desktop`                | 原生菜单、关闭/恢复、取消退出后终端与命令桥存活                         |
+| `pnpm smoke:workspace`              | 工作区回归                                                              |
+| `pnpm smoke:packages`               | Pi packages 回归：夹具包的安装、扩展运行与卸载，不联网                  |
+| `pnpm smoke:documents`              | Apple Silicon 文档组件真实安装与读取（显式联网、隔离数据）              |
+| `pnpm smoke:cache`                  | 缓存命中率实测：用本机已存的真实 Key 连真实服务商（显式联网、只读凭据） |
+| `pnpm smoke:sandbox`                | 沙箱自检：不连模型，真跑权限判定与审计（三档各来一条命令）              |
+| `pnpm smoke:repo`                   | 仓库加载压测：临时造一个大仓库，测清单、索引与目录快照的耗时（纯 node） |
+| `pnpm smoke:pdf`                    | PDF.js 阅读器回归                                                       |
+| `pnpm smoke:remote`                 | 真窗口远程冒烟：需 `TI_AGENT_REMOTE_HOST`，可选 `TI_AGENT_REMOTE_KEY`   |
+| `pnpm build:helper`                 | 重建远端 helper 静态二进制（`--all` 含 arm64）                          |
+| `pnpm package:dir` / `package:dist` | 未安装的可执行目录 / 当前平台安装产物                                   |
+
+`pnpm smoke` 之外的冒烟脚本、打包后目录的 `--smoke-test`、终端与 agent 冒烟的具体跑法，直接看 `package.json` 的 `scripts`——那里是权威。冒烟使用独立测试目录与脱敏数据，除显式标注联网的（`agent-smoke`、`mingit-smoke`、`smoke:documents`）外不发送真实请求。
+
+## 13. 提交前检查
+
+```sh
+pnpm format:check
+pnpm lint
+pnpm build
+pnpm test
+```
+
+- 改动远端（`src/main/remotes/`、`helper/`）时另用 `pnpm test:remote` 对真机跑一遍，那批用例默认套件与 CI 都会跳过。
+- 涉及构建、原生依赖或打包时另验证 `pnpm smoke` 与打包目录启动。
+- 用户能感知的变化写进 [CHANGELOG.md](../CHANGELOG.md)；面向使用者的功能概览更新 [README.md](../README.md)；架构、取舍与平台状态变化更新本文。
+- 单元测试只保留能挡住回归的用例：优先行为契约、边界与错误、安全、持久化/迁移、平台差异。不为字面默认值、setter/getter 往返、第三方库行为或纯 DOM 结构写用例；同一行为只留一处覆盖。
+- UI 测试断言状态、动作与副作用，不锁具体措辞；只有条款/同意、危险操作确认与可访问性名称保留原文。
+
+## 14. CI
+
+`ci.yml` 负责变更检测、任务编排与结果汇总，通过 `workflow_call` 调用按职能拆分的文件；`pr-labels.yml` 管标签，`release.yml` 管发布。没有定时回归。
+
+| Workflow              | 职责                                           |
+| --------------------- | ---------------------------------------------- |
+| `quality.yml`         | 格式检查，按需执行 lint、类型检查与 actionlint |
+| `test.yml`            | Windows 应用构建与单元测试，上传 out 产物      |
+| `helper.yml`          | Go vet/test、双架构构建，供 CI 与 Release 共用 |
+| `desktop-windows.yml` | Windows 冒烟、目录包与安装包验证               |
+| `desktop-macos.yml`   | macOS 冒烟、目录包与安装包验证                 |
+
+- 分流按改动路径：纯文档不构建应用，workflow 改动额外跑 actionlint，应用源码与内置 Markdown 资源触发完整检查。精确规则以 `ci.yml` 的 filters 为准。
+- 类型检查由 quality 执行一次；Windows 与 macOS 用 `build:bundle` 构建并分别运行测试，Windows 打包复用 test 的 out 产物。本地 `build`、`check` 与打包命令仍包含类型检查。
+- 普通 CI 缓存 pnpm store，依赖安装仍使用 `--frozen-lockfile`；发布任务不使用依赖缓存。
+- helper 被选中时平台任务必须等它成功并下载当次产物；**不能因为 helper 合理跳过就跳过平台任务**。
+- `CI required` 始终汇总：被选中的必须成功，未选中的必须 skipped。入口不使用顶层路径过滤，否则文档 PR 的必需检查会一直 Pending。
+- 路径分流可能遗漏隐含的平台依赖——新增运行时入口或资源目录时同步更新 filters。
+- 真实 SSH 联调仍手动执行，不接入 CI。云端冒烟不能替代签名、公证与自动更新验收。
+
+## 15. 版本与发布
+
+### 升版
+
+`pnpm version:patch` / `version:minor` / `version:major` / `version:bump <版本>` 只改 `package.json` 的版本，不建 commit / tag，也不推送。preload 在构建时内联版本号，升版后需重新构建。
+
+安装包会带几类 `extraResources`，升级它们时各自按对应 README 的步骤做，并在打包目录里实跑一次验证：`vendor/openssh`（`ssh.exe -V` 与一次真实连接）、helper（发布与 CI 都从本次源码重建，避免发布旧产物）、`vendor/bin`（`rg.exe --version`、`fd.exe --version`）、MinGit（换版本只改源码里那对成对常量）。
+
+**出包的一个坑与一处顺手清理**（`scripts/package-dist.ts` 与 `electron-builder.yml`）：
+
+- **下载镜像固化在脚本里**，不靠 shell 手动设环境变量。electron-builder 自己从 GitHub 拉 electron 本体（158 MB）与 winCodeSign/nsis；大陆直连 GitHub 会先卡满 100 秒 TCP 超时再报错（实测 `ETIMEDOUT 20.205.243.166:443`），忘了设 `ELECTRON_MIRROR` 就直接出包失败。镜像写死之后缓存键（URL 哈希）也稳定，同一版本只下一次，之后出包不再碰网络。外部已经设了同名环境变量时不覆盖（换源不必改代码）。
+- **`win.signExecutable: false`**：显式跳过签名步骤。没有受信任的 CA 证书时 electron-builder 的 `signFile` 本来就会直接跳过，但它仍要给随包的每个 exe 排一次队、走一遍签名流程，还打出约 100 行「signing with signtool.exe」的误导日志（实测 2.29.0 出包就是这个现象 —— 而产物其实一个都没签）。显式关掉更诚实，也省掉每个额外资源的复制包装。**判断有没有真签要看签名状态（`Get-AuthenticodeSignature`），别看这行日志。**
+- **混淆的代价实测**（2.30.0）：主进程产物 1.58MB → 5.31MB（最强档，含控制流扁平化与死代码注入），渲染层入口 2.52MB → 6.64MB（渲染层不开控制流扁平化）。仓库版冒烟启动耗时中位数 **1010ms → 1186ms**（+176ms，约 +17%）。这是抬高逆向成本要付的钱；再往上加档（渲染层也开控制流扁平化）入口会涨到 9.56MB，起步还要再慢一截。
+
+### 发布
+
+推 `v*` tag 触发 `release.yml`：`prepare` 解析 tag 的 SHA 并校验，Windows 与 Mac 并行构建验证，**双方都成功才**上传到草稿 Release 并公开；任一平台失败或等待环境批准都会阻塞发布。含预发布后缀的版本自动标记 prerelease。
+
+发布保留两平台测试与产物验证，静态检查只在 Mac 的 `check` 中执行一次。`CI required` 会按路径跳过任务，因此不能用其成功结果替代全部发布检查。
+
+- tag 必须等于 `v` + `package.json` 版本。
+- 发版前把 `CHANGELOG.md` 的 `## Unreleased` 改成 `## <版本> - <发布日>`。更新内容弹窗只认 `## X.Y.Z - 日期` 分节，留在 `Unreleased` 下的条目会被静默跳过，弹窗不出现。
+- 正式版必须提供 `latest.yml`，包内必须有 `resources/app-update.yml`。
+- **重跑已有 tag**：上传用 `--clobber` 覆盖同名产物。正式分发后不要覆盖重建安装包——CDN 缓存可能与新元数据不一致；程序变更应升版发新 tag。
+- Mac 签名需要在 Environments 里建 `macos-release` 并配置 Developer ID 证书与 Apple 公证凭据。
+
+## 16. 平台基线
+
+| 平台    | 最低系统基线 | 架构  | 产物               | GitHub runner  |
+| ------- | ------------ | ----- | ------------------ | -------------- |
+| Windows | Windows 10   | x64   | NSIS `.exe` 安装包 | `windows-2022` |
+| macOS   | macOS 13.0   | arm64 | DMG / ZIP          | `macos-15`     |
+
+以上是构建基线，不代表最低系统实机兼容性已验收；runner 是构建环境，与最低运行系统不同。
+
+### 16.1 macOS 开发约定
+
+只支持 Apple Silicon，不适配 Intel，不构建 Universal。保持一个应用、一个 package、一套主干代码：业务逻辑、数据格式与 IPC 共用，平台差异优先留在现有的进程启动、路径与系统交互函数里，出现真实重复和多个调用方后再提取。
+
+几处平台差异记住结论即可，细节在代码里：
+
+- PPTX 在 Mac 只提供「用系统默认应用打开」，不接 Keynote 或转换器；Windows 保留 PowerPoint 转换。
+- VS Code 入口先查 PATH 的 `code`，再查应用包内的 CLI；未安装时明确提示。
+- 路径归属按**路径格式**判断，不按宿主系统：Windows 盘符与 UNC 兼容大小写及两种分隔符，POSIX 逐字匹配并保留文件名里的反斜杠，避免大小写敏感卷上的不同项目相互干扰。
+- 登录启动不使用 `openAsHidden`：Windows 传 `--hidden`，Mac 读 `wasOpenedAtLogin`。Mac 开关以系统实际状态为准，待批准也不算未成功。
+- 快捷键的 `Mod` 在 Windows 为 Control、Mac 为 Command；Mac 的 Control 单独记为 `Ctrl`。系统菜单保留的组合（⌘Q、⌘H、⌘M 与原生编辑组合）有优先权，不建议录制为其他动作。
+
+### 16.2 跨平台取舍
+
+| 项目           | 当前处理                                      | 影响                                                                         |
+| -------------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
+| 核心业务       | 单应用、同一主干与 IPC，功能共用              | 新增系统调用、路径假设、外部程序依赖仍需双平台回归                           |
+| 窗口与退出     | Mac 原生按钮与导航共用一行；两端关闭都隐藏    | 只有真正退出才结束终端；Mac 经 Dock 唤回                                     |
+| Shell 与环境   | Mac 系统 Bash、SSH、Git；不执行用户登录 shell | 只写在 Zsh 初始化里的 SDK 环境不一定可见；暂不随包引入另一套 Bash/GNU 工具链 |
+| PPTX 预览      | Mac 仅系统默认应用打开                        | Mac 不显示导出按钮，主进程提前拒绝转换                                       |
+| Agent 文档读取 | 两端共用脚本与锁文件，安装器按平台选运行时    | 扫描件只输出页面图片，不宣称 OCR                                             |
+| 分发与凭据     | 相同源码生成不同平台产物                      | 签名与公证已接入发布，Gatekeeper 首启与两版升级未验收                        |
+
+**未验收**：Mac 的实际登录启动、系统级键位冲突、多显示器与动画表现；Windows 实机、真实 SSH 与 VS Code Remote-SSH 链路。模拟的平台分支测试不能替代实机回归。
+
+### 16.3 macOS 本地验证
+
+打包复用本机 Electron，不寻找签名身份、不发布：
+
+```sh
+pnpm build && pnpm smoke && pnpm smoke:runtime
+pnpm smoke:desktop && pnpm smoke:workspace
+CSC_IDENTITY_AUTO_DISCOVERY=false pnpm package:dist --mac --arm64 -c.electronDist=node_modules/electron/dist
+node scripts/verify-macos-package.ts dist/mac-arm64/TI Agent.app
+dist/mac-arm64/TI Agent.app/Contents/MacOS/TI Agent --smoke-test
+```
+
+冒烟也可以传入 `app.asar` 路径，用开发 Electron 加载包内代码与资源；实际 `.app` 另用 `--smoke-test` 检查。**这些检查不代表正式签名应用、全部账号业务或全部模型调用已验收。**

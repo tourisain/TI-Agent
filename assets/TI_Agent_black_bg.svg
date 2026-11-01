@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" version="1.1">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#1d1d26"/>
+      <stop offset="0.5" stop-color="#0b0b10"/>
+      <stop offset="1" stop-color="#040406"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0.1" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="0" y="0" width="1024" height="1024" rx="226"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#tile)"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#sheen)"/>
+    <path d="M512 196 L806 354 L512 512 Z" fill="#c6c6d4" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M512 196 L512 512 L218 354 Z" fill="#ffffff" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M512 512 L806 354 L806 670 Z" fill="#a9a9ba" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M512 512 L806 670 L512 828 Z" fill="#8a8a9c" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M512 828 L218 670 L512 512 Z" fill="#b4b4c2" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M218 670 L218 354 L512 512 Z" fill="#dcdce6" stroke="#0b0b10" stroke-opacity="0.35" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>

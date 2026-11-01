@@ -1,0 +1,75 @@
+// 权限判定：带空格的路径不能被误判越界，越界时要说清允许哪些目录。
+import { describe, expect, it } from 'vitest';
+import { checkCommand, checkPath } from '../permissions';
+
+const roots = ['D:\\work\\项目', 'D:\\work\\资料 库'];
+
+describe('路径归属', () => {
+  it('工作区内的路径放行', () => {
+    expect(checkPath('workspace', roots, 'D:\\work\\项目\\a.md').allowed).toBe(true);
+  });
+
+  it('工作区外的路径拦下，并说清允许哪些目录', () => {
+    const decision = checkPath('workspace', roots, 'C:\\secret\\a.md');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('D:\\work\\项目');
+    expect(decision.reason).toContain('D:\\work\\资料 库');
+  });
+
+  it('完全档不拦', () => {
+    expect(checkPath('full', roots, 'C:\\secret\\a.md').allowed).toBe(true);
+  });
+
+  it('只读档不许写', () => {
+    expect(checkPath('read-only', roots, 'D:\\work\\项目\\a.md', 'write').allowed).toBe(false);
+  });
+});
+
+describe('命令里的路径', () => {
+  it('带空格的 Windows 路径在工作区内时放行（修前会被按空格切坏）', () => {
+    const command = 'type "D:\\work\\项目\\我的 文件.txt"';
+    expect(checkCommand('workspace', roots, command).allowed).toBe(true);
+  });
+
+  it('带空格的 POSIX 路径在工作区内时放行', () => {
+    const command = "cat '/opt/my project/notes.md'";
+    expect(checkCommand('workspace', ['/opt/my project'], command).allowed).toBe(true);
+  });
+
+  it('带空格的路径在工作区外时拦下，并指出具体路径与允许目录', () => {
+    const decision = checkCommand('workspace', roots, 'type "C:\\Program Files\\app\\a.txt"');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('C:\\Program Files\\app\\a.txt');
+    expect(decision.reason).toContain('D:\\work\\项目');
+  });
+
+  it('环境变量赋值不算路径访问（export PATH=… 不该被拦）', () => {
+    expect(checkCommand('workspace', roots, 'export PATH=/usr/local/bin:$PATH').allowed).toBe(true);
+  });
+
+  it('选项值里的绝对路径要判归属', () => {
+    const decision = checkCommand('workspace', roots, 'curl --output=/etc/passwd https://x');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('/etc/passwd');
+  });
+
+  it('重定向目标要判归属', () => {
+    const decision = checkCommand('workspace', roots, 'echo hi >/etc/passwd');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('/etc/passwd');
+  });
+
+  it('只读档拦写、删、装类命令', () => {
+    expect(checkCommand('read-only', roots, 'rm -rf build').allowed).toBe(false);
+    expect(checkCommand('read-only', roots, 'npm install left-pad').allowed).toBe(false);
+  });
+
+  it('各档都拦破坏性命令', () => {
+    expect(checkCommand('workspace', roots, 'rm -rf /').allowed).toBe(false);
+    expect(checkCommand('full', roots, 'rm -rf /').allowed).toBe(false);
+  });
+
+  it('完全档不查路径', () => {
+    expect(checkCommand('full', roots, 'type "C:\\anywhere\\a.txt"').allowed).toBe(true);
+  });
+});

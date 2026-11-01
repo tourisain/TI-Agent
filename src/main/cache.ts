@@ -1,0 +1,202 @@
+import { app, ipcMain, session } from 'electron';
+import { lstat, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { CacheClearResult, CacheEntry } from '../shared/cache';
+import { checkWorkspaceSender } from './ipc';
+
+/**
+ * Chromium 的可再生缓存目录名单：本机实测占应用数据目录的 97%。按名字在每一层认，分区里真正
+ * 属于用户的数据（Local Storage、IndexedDB、Preferences）不动；`backup.ts` 导出时跳过同一份
+ * 名单，两处必须同源。Crashpad 与 logs 不是缓存，但同样只对本机有意义、可随时再生，一并算进来。
+ */
+const chromiumCacheNames = new Set([
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'ShaderCache',
+  'GrShaderCache',
+  'CacheStorage',
+  'ScriptCache',
+]);
+
+const logCacheNames = new Set(['Crashpad', 'logs']);
+
+/** 备份要跳过的全部缓存目录名（上面两类的并集）。 */
+export const cacheDirectoryNames = new Set([...chromiumCacheNames, ...logCacheNames]);
+
+/** 整棵目录的字节数；链接不跟（junction 也算链接，避免量到目录树外面去）。 */
+async function treeBytes(directory: string): Promise<number> {
+  let total = 0;
+  for (const name of await readdir(directory)) {
+    const path = join(directory, name);
+    try {
+      const info = await lstat(path);
+      if (info.isSymbolicLink()) continue;
+      total += info.isDirectory() ? await treeBytes(path) : info.size;
+    } catch {
+      // 读不到的条目按 0 计：宁可少报一点，也不要整块统计失败。
+    }
+  }
+  return total;
+}
+
+/** 只统计名单里的缓存目录，其余目录继续往下找（分区里的同名目录也算）。 */
+async function cacheBytes(directory: string, names: ReadonlySet<string>): Promise<number> {
+  let total = 0;
+  for (const name of await readdir(directory)) {
+    const path = join(directory, name);
+    try {
+      const info = await lstat(path);
+      if (info.isSymbolicLink() || !info.isDirectory()) continue;
+      total += names.has(name) ? await treeBytes(path) : await cacheBytes(path, names);
+    } catch {
+      // 同上：读不到的目录跳过。
+    }
+  }
+  return total;
+}
+
+/** 删掉名单里的缓存目录，其余目录继续往下找。返回是否有内容没能删掉。 */
+async function removeCaches(directory: string, names: ReadonlySet<string>): Promise<boolean> {
+  let entries: string[];
+  try {
+    entries = await readdir(directory);
+  } catch {
+    // 连目录都读不到（被占住）也算没清干净。
+    return true;
+  }
+  let blocked = false;
+  for (const name of entries) {
+    const path = join(directory, name);
+    try {
+      const info = await lstat(path);
+      if (info.isSymbolicLink() || !info.isDirectory()) continue;
+      if (names.has(name)) await rm(path, { recursive: true, force: true });
+      else blocked = (await removeCaches(path, names)) || blocked;
+    } catch {
+      blocked = true;
+    }
+  }
+  return blocked;
+}
+
+/**
+ * 先让 Chromium 自己放手：缓存目录里的索引文件由它持有，不先清掉，磁盘上的目录删不干净。
+ * 三类调用与名单一一对应——HTTP 缓存、脚本缓存、CacheStorage 与着色器缓存；Cookie、Local Storage
+ * 等真正属于用户的数据一律不碰。
+ */
+async function releaseSessions() {
+  const target = session.defaultSession;
+  await Promise.all([
+    target.clearCache(),
+    target.clearCodeCaches({}),
+    target.clearStorageData({ storages: ['cachestorage', 'shadercache'] }),
+  ]).catch(() => {
+    // 让 Chromium 放手只是加速手段：它失败不影响下面按目录删。
+  });
+}
+
+/** 一个可清理的类目：怎么量、怎么清，各管各的。 */
+interface CacheItem {
+  id: string;
+  label: string;
+  description: string;
+  size: () => Promise<number>;
+  clear: () => Promise<boolean>;
+}
+
+function items(): CacheItem[] {
+  const userData = app.getPath('userData');
+  return [
+    {
+      id: 'chromium',
+      label: '界面缓存',
+      description: '页面、脚本与着色器缓存，下次启动自动重建。',
+      size: () => cacheBytes(userData, chromiumCacheNames),
+      clear: async () => {
+        await releaseSessions();
+        return removeCaches(userData, chromiumCacheNames);
+      },
+    },
+    {
+      id: 'logs',
+      label: '崩溃报告与日志',
+      description: '崩溃转储与运行日志；排查问题时可能还要看它们。',
+      size: () => cacheBytes(userData, logCacheNames),
+      clear: () => removeCaches(userData, logCacheNames),
+    },
+    {
+      id: 'repo-index',
+      label: '仓库索引缓存',
+      description: '代码检索用的符号索引，下次检索自动重建（重建要扫一遍项目）。',
+      size: async () => treeBytes(join(userData, 'cache', 'repo-index')).catch(() => 0),
+      clear: async () => {
+        try {
+          await rm(join(userData, 'cache', 'repo-index'), { recursive: true, force: true });
+          return false;
+        } catch {
+          return true; // 删不掉（被占住）：如实回报，重启后可再清。
+        }
+      },
+    },
+  ];
+}
+
+/** 当前缓存占用（字节）：全部类目加起来。 */
+export function cacheSize(): Promise<number> {
+  return cacheBytes(app.getPath('userData'), cacheDirectoryNames);
+}
+
+/** 各缓存类目的占用清单。 */
+export async function listCacheItems(): Promise<CacheEntry[]> {
+  const entries = await Promise.all(
+    items().map(async (item) => ({
+      id: item.id,
+      label: item.label,
+      description: item.description,
+      bytes: await item.size().catch(() => 0),
+    })),
+  );
+  return entries;
+}
+
+/**
+ * 清缓存并复核：返回前后各量一次得到的差值。差异可能为负——清除期间 Chromium 又在写新缓存——
+ * 所以夹到 0。`blocked` 只表示有文件被正在运行的进程占住，不代表用户数据没清干净。
+ */
+export async function clearCaches(): Promise<CacheClearResult> {
+  const before = await cacheSize();
+  let blocked = false;
+  for (const item of items()) blocked = (await item.clear()) || blocked;
+  return { freed: Math.max(0, before - (await cacheSize())), blocked };
+}
+
+/** 只清一类：清完复核这一类的占用差值。 */
+export async function clearCacheItem(id: string): Promise<CacheClearResult> {
+  const item = items().find((entry) => entry.id === id);
+  if (!item) throw new Error('没有这一类缓存');
+  const before = await item.size().catch(() => 0);
+  const blocked = await item.clear();
+  return { freed: Math.max(0, before - (await item.size().catch(() => 0))), blocked };
+}
+
+export function registerCacheIpc() {
+  ipcMain.handle('cache:list', (event) => {
+    checkWorkspaceSender(event);
+    return listCacheItems();
+  });
+  ipcMain.handle('cache:get-size', (event) => {
+    checkWorkspaceSender(event);
+    return cacheSize();
+  });
+  ipcMain.handle('cache:clear', (event) => {
+    checkWorkspaceSender(event);
+    return clearCaches();
+  });
+  ipcMain.handle('cache:clear-item', (event, value) => {
+    checkWorkspaceSender(event);
+    return clearCacheItem(String(value));
+  });
+}

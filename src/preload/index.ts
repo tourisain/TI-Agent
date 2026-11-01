@@ -1,0 +1,51 @@
+import { contextBridge } from 'electron';
+import { version } from '../../package.json';
+import type { TiAgentApi } from '../shared/api';
+import { cache } from './cache';
+import { chat } from './chat';
+import { consent } from './consent';
+import { backup } from './backup';
+import { llm } from './llm';
+import { capabilityApi as capability } from './capabilities';
+import { layout } from './layout';
+import { notifications } from './notifications';
+import { packages } from './packages';
+import { remotes } from './remotes';
+import { search } from './search';
+import { session } from './session';
+import { settings } from './settings';
+import { tasks } from './tasks';
+import { timetable } from './timetable';
+import { todo } from './todo';
+import { media } from './media';
+import { terminal } from './terminal';
+import { update } from './update';
+import { windowApi } from './window';
+import { workspace } from './workspace';
+
+contextBridge.exposeInMainWorld('tiAgent', {
+  platform: process.platform,
+  version,
+  updatedOnLaunch: process.argv.includes('--tiAgent-updated'),
+  todo,
+  media,
+  terminal,
+  remotes,
+  search,
+  notifications,
+  window: windowApi,
+  settings,
+  consent,
+  backup,
+  cache,
+  llm,
+  chat,
+  tasks,
+  timetable,
+  workspace,
+  session,
+  layout,
+  capability,
+  packages,
+  update,
+} satisfies TiAgentApi);
