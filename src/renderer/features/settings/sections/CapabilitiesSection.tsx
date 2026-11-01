@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, Lock, SlidersHorizontal } from 'lucide-react';
+import { LoaderCircle, Lock, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { AgentCapabilityView } from '../../../../shared/api';
 import { Button } from '../../../components/ui/button';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
@@ -8,6 +8,7 @@ import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { showToast } from '../../../app/toasts';
 import { SearchConfigDialog } from './SearchConfigDialog';
+import { MigrationDialog } from './MigrationDialog';
 
 /** 按领域聚拢能力（顺序取主进程返回的领域顺序，不依赖同名项相邻）。 */
 function groupByDomain(capabilities: AgentCapabilityView[]) {
@@ -33,6 +34,7 @@ export function CapabilitiesSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [migrationOpen, setMigrationOpen] = useState(false);
 
   useEffect(() => {
     let request = 0;
@@ -70,7 +72,15 @@ export function CapabilitiesSection() {
 
   return (
     <div className="grid gap-10" data-setting-id="capabilities">
-      <SectionHeader title="内置能力" />
+      <SectionHeader
+        action={
+          <Button onClick={() => setMigrationOpen(true)} size="sm" variant="outline">
+            <Sparkles className="size-4" />
+            从其它 Agent 迁移
+          </Button>
+        }
+        title="内置能力"
+      />
       {!window.tiAgent ? (
         <p className="text-13 text-ink-3">内置能力配置仅在桌面端可用。</p>
       ) : (
@@ -184,6 +194,7 @@ export function CapabilitiesSection() {
             </p>
           )}
           {searchOpen && <SearchConfigDialog onClose={() => setSearchOpen(false)} />}
+          {migrationOpen && <MigrationDialog onClose={() => setMigrationOpen(false)} />}
         </>
       )}
     </div>

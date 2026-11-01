@@ -121,6 +121,43 @@ export interface RemoteSkillUpload {
   files: number;
 }
 
+// ===== agent 迁移（设置 › 内置能力 › 从其它 Agent 迁移） =====
+
+/** 可迁移的资产类别：全局指令、技能、MCP 服务器、会话历史。 */
+export type MigrationCategory = 'instruction' | 'skills' | 'mcp' | 'sessions';
+
+/** 一个待迁移条目（扫描结果里的一项）。 */
+export interface MigrationAsset {
+  /** 稳定标识：技能名 / MCP 名 / 指令文件名 / 会话 id。 */
+  id: string;
+  label: string;
+  /** 来源路径：技能是目录，其余是文件；MCP 配置挂在来源上，没有单条路径。 */
+  path?: string;
+}
+
+/** 一个来源 agent 的扫描结果。 */
+export interface MigrationSourceView {
+  id: string;
+  label: string;
+  /** 各类别的条目清单；该来源没有的类别是空数组。 */
+  assets: Record<MigrationCategory, MigrationAsset[]>;
+  /** 探测到来源但没有可迁内容时的说明。 */
+  note?: string;
+}
+
+/** 一次迁移的结果（来源 × 类别各一条）。 */
+export interface MigrationResult {
+  sourceId: string;
+  sourceLabel: string;
+  category: MigrationCategory;
+  /** 实际导入的条目数。 */
+  imported: number;
+  /** 跳过的条目数（同名已存在、没有可迁内容等）。 */
+  skipped: number;
+  /** 需要人知道的提示（超长截断、部分条目解析失败等）。 */
+  warnings: string[];
+}
+
 export interface CapabilityApi {
   needsSetup(): Promise<boolean>;
   completeSetup(): Promise<void>;
@@ -188,4 +225,11 @@ export interface CapabilityApi {
   /** 读指定 DeepSeek 模型供应商的密钥给表单预填（不落库）；供应商不可用时返回 null。
    *  导入的是静态副本，不随供应商换 Key 更新。 */
   readWebSearchKey(providerId: string): Promise<string | null>;
+  /** 扫描本机已装的其它 agent 软件，列出可迁移的指令/技能/MCP/会话（只读，不读会话正文）。 */
+  scanMigrationSources(): Promise<MigrationSourceView[]>;
+  /** 执行迁移：把选中的来源与类别的资产导入 TI Agent；同名跳过，不覆盖已有配置。 */
+  runMigration(input: {
+    sources: string[];
+    categories: MigrationCategory[];
+  }): Promise<MigrationResult[]>;
 }

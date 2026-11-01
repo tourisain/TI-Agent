@@ -450,6 +450,40 @@ export async function removeMcpServer(id: string): Promise<McpServerView[]> {
   return listMcpServers();
 }
 
+/**
+ * 迁移导入：同名跳过，不覆盖已有配置。
+ * 单条不合法只跳过这一条（safeParse），不因一个坏服务器毁掉整批迁移。
+ */
+export async function importMcpServers(
+  incoming: { name: string; command: string; args: string[]; env: Record<string, string> }[],
+): Promise<{ imported: string[]; skipped: string[] }> {
+  const configs = readMcpConfigs();
+  const imported: string[] = [];
+  const skipped: string[] = [];
+  const next = [...configs];
+  for (const server of incoming) {
+    const parsed = mcpConfigSchema.safeParse({
+      id: randomUUID(),
+      name: server.name,
+      command: server.command,
+      args: server.args,
+      env: server.env,
+      enabled: true,
+    });
+    if (!parsed.success || next.some((config) => config.name === parsed.data.name)) {
+      skipped.push(server.name);
+      continue;
+    }
+    next.push(parsed.data);
+    imported.push(parsed.data.name);
+  }
+  if (imported.length) {
+    writeMcpConfigs(next);
+    syncFromConfigs();
+  }
+  return { imported, skipped };
+}
+
 /** 显式重连并刷新工具列表（连接失败时给模型明确的不可用边界）。 */
 export async function refreshMcpServer(id: string): Promise<McpServerView[]> {
   syncFromConfigs();

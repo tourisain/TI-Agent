@@ -31,6 +31,8 @@
 
 可选文档解析组件保存在应用数据目录的 components/document-reading 下。文档读取任务的输入副本与提取结果保存在系统临时目录的 ti-document-reading 下，读取结束后清理；异常退出留下的任务会在下次准备文档时清理超过 24 小时的部分。
 
+「从其它 Agent 迁移」（设置 › 内置能力）由你主动触发：主进程只读扫描本机其它 agent 软件的目录（Claude Code 的 ~/.claude 与 ~/.claude.json、Codex 的 ~/.codex、Gemini 的 ~/.gemini、Cursor 的 ~/.cursor 与应用数据目录、Windsurf 的 ~/.codeium、OpenCode 的 ~/.config/opencode 等），读取它们的全局指令、技能、MCP 服务器配置与会话记录，并把它们复制进本软件自己的技能目录与工作目录。这是一次纯本机的文件复制，不联网；被迁入的内容不会离开你的设备。扫描阶段只读文件名与配置，不读会话正文；你也可以只迁其中几类。
+
 课表默认由你在本机导入（粘贴文本或选择截图），不写入也不上传到任何教务系统。
 
 ## 2. 凭据如何保护

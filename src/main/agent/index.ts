@@ -86,6 +86,7 @@ import {
   updateMcpServer,
 } from './mcp';
 import { domainTools, listBuiltinCapabilities, setBuiltinCapabilities } from './tools';
+import { runMigration, scanMigrationSources } from './migrate';
 import { resolveApproval } from './approval';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { loadPi } from './pi';
@@ -414,5 +415,14 @@ export function registerAgentIpc() {
   handle('capabilities:list-web-search-key-sources', () => listWebSearchKeySources());
   handle('capabilities:read-web-search-key', (providerId) =>
     readWebSearchKey(uuid.parse(providerId)),
+  );
+  // 从其它 agent 迁移：只读扫描 + 执行导入。MCP 与技能变了要重建会话工具表。
+  const migrationInputSchema = z.object({
+    sources: z.array(z.string().min(1).max(64)).max(32),
+    categories: z.array(z.enum(['instruction', 'skills', 'mcp', 'sessions'])).min(1),
+  });
+  handle('capabilities:scan-migration-sources', () => scanMigrationSources());
+  handle('capabilities:run-migration', (input) =>
+    invalidating(() => runMigration(migrationInputSchema.parse(input))),
   );
 }
