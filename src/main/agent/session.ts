@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { shell, type WebContents } from 'electron';
+import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
@@ -32,6 +32,7 @@ import { llmModelSettings } from '../../shared/llm-presets';
 import type { StoredLlmProvider } from '../credentials';
 import { agentEnvironment } from './environment';
 import { createSubagentTool } from './subagent';
+import { createPlannerTool } from './planner';
 import { remoteProjectOf } from '../workspace/api';
 import { openInVsCode } from '../workspace/project';
 import { resolveSessionFile } from './session-path';
@@ -420,6 +421,14 @@ async function ensureLive(id: string): Promise<Live> {
               selection,
               projectId: meta.project_id,
               sessionId: id,
+            }),
+            // 规划器：自主拆解、执行中重规划、失败后回溯（计划写进会话，每轮都在提示词里）。
+            createPlannerTool({
+              cwd,
+              selection,
+              projectId: meta.project_id,
+              sessionId: id,
+              notesRoot: app.getPath('userData'),
             }),
           ]),
     ],

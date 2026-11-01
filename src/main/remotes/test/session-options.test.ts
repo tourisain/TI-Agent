@@ -151,8 +151,10 @@ describe('本地会话环境', () => {
     expect(names(options.customTools)).toEqual([
       'bash',
       'edit',
+      'env_probe',
       'memory',
       'read',
+      'screen_capture',
       'search_code',
       'web_fetch',
       'web_search',

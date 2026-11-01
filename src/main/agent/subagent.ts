@@ -74,6 +74,7 @@ async function runSubagent(
   context: SubagentContext,
   task: string,
   signal?: AbortSignal,
+  systemPrompt: string = SUBAGENT_PROMPT,
 ): Promise<SubagentHandoff> {
   const started = Date.now();
   const question = task.trim();
@@ -95,7 +96,7 @@ async function runSubagent(
       // 不注入 ti 命令桥：桥里有会写数据的领域命令（建条目、写待办），
       // 子代理是去查东西的，不该有这些口子。
       commandPrefix: undefined,
-      appendSystemPrompt: [...(options.appendSystemPrompt ?? []), SUBAGENT_PROMPT],
+      appendSystemPrompt: [...(options.appendSystemPrompt ?? []), systemPrompt],
       // 只读：子代理不许写文件。
       disabledTools: [...(options.disabledTools ?? []), 'write', 'edit'],
       // 防递归：子代理手里没有 subagent 工具。
@@ -183,6 +184,20 @@ async function runSubagent(
         // 删不掉就算了：它只是 Pi 目录里的一个会话文件。
       }
   }
+}
+
+/**
+ * 跑一个只读子代理并把它的结论原样带回来（规划器用这一层：换个系统提示）。
+ *
+ * 导出它是为了让「规划」复用同一套子会话机制：干净上下文、只读、同权限。
+ */
+export async function runReadonlySubagent(
+  context: SubagentContext,
+  task: string,
+  signal: AbortSignal | undefined,
+  systemPrompt: string,
+): Promise<SubagentHandoff> {
+  return runSubagent(context, task, signal, systemPrompt);
 }
 
 /** 子代理工具：主会话用它派一个只读子会话去查一件事。 */

@@ -39,7 +39,7 @@ const stepSchema = z.object({
   status: z.enum(['todo', 'doing', 'done', 'blocked']),
 });
 
-const planSchema = z.object({
+export const planSchema = z.object({
   goal: z.string().trim().min(1).max(500),
   // 三个数组都可省：模型只想改一步时不必把整份计划重报一遍。
   constraints: z.array(z.string().trim().min(1).max(300)).max(20).default([]),

@@ -1,7 +1,12 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true
+  },
   "include": [
+    "scripts/agent-eval-feedback.ts",
     "scripts/build-helper.ts",
     "scripts/dev.ts",
     "scripts/document-runtime-smoke.ts",

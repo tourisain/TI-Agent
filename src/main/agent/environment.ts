@@ -34,6 +34,8 @@ import { documentPython } from '../documents/runtime';
 import { savedKernelTier, savedSandboxTier, experimentEnabled } from '../settings/prefs';
 import { createRecallTool } from './memory-recall';
 import { createMemoryTool, createPlanTool, planSection } from './notes';
+import { createEnvProbeTool } from './env-probe';
+import { createScreenCaptureTool } from './screen-capture';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
 let bridge: ReturnType<typeof startDomainBridge> | undefined;
@@ -200,6 +202,9 @@ export function agentEnvironment() {
           createCodeSearchTool(cwd, sessionId ?? null),
           ...(planTool ? [planTool] : []),
           ...(memoryTool ? [memoryTool] : []),
+          // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。
+          createEnvProbeTool(),
+          createScreenCaptureTool(),
           // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
           // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
           ...(recallTool ? [recallTool] : []),

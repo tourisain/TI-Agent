@@ -25,6 +25,10 @@ export const GLOBAL_RULES: readonly string[] = [
   'Before repeating an investigation that may already have been done, read the project memory with the memory tool first',
   // 区分「证据支持的」与「你推断的」：单点证据不要写成结论。
   'Separate what the evidence shows from what you infer; when a conclusion rests on one observation, say so and name the check that would confirm it',
+  // 多步任务先要一份计划（规划器会先查清现状再拆）。
+  'Before starting a multi-step task, ask plan_task for a breakdown; it investigates first and writes the plan into this session',
+  // 环境是探出来的，不是猜出来的。
+  'Probe the environment before acting on it: use env_probe for what is installed and reachable instead of assuming',
   // 上下文被压缩后，早先的细节还在完整会话记录里：找回来，别凭印象编。
   'Earlier turns of this conversation may have been compacted out of context; when you need a detail from them (a file name, an error message, a decision), use recall_history to search the full session transcript instead of guessing',
 ];
