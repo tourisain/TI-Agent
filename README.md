@@ -71,7 +71,7 @@ TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：
 
 ## 下载安装
 
-从 [TI Agent 官网](https://tiagent.net) 或 [GitHub Releases](https://github.com/tourisain/TI-Agent/releases/latest) 下载对应平台的安装包。TI Agent 支持应用内更新。
+从 [TI Agent 官网](https://tiagent.net) 下载对应平台的安装包。TI Agent 支持应用内更新。
 
 ## 本地开发
 

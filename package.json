@@ -6,10 +6,6 @@
   "author": "tourisain <tourisain@163.com>",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://tiagent.net",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/tourisain/TI-Agent.git"
-  },
   "type": "module",
   "main": "out/main/index.cjs",
   "packageManager": "pnpm@12.3.4",

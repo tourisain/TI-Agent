@@ -119,7 +119,7 @@ blockmap SHA256: fb7608cb368b3a2980d9899b110c12a30625b93214350f259bb45faa35bd44b
 ## 重新出包
 
 ```powershell
-$root = 'D:\新建文件夹 (15)\Dela'
+$root = 'D:\新建文件夹 (15)\TIAgent'
 $pnpmExe = "$root\.tools\package-manager\node_modules\@pnpm\exe.win32-x64\pnpm.exe"
 $env:PATH = "$root\.tools\node-v24.22.1-win-x64;$root\.tools\package-manager\node_modules\@pnpm\exe.win32-x64;$env:PATH"
 & $pnpmExe --dir $root package:dist
