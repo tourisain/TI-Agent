@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { Shimmer } from '@/components/ui/beautifului/atoms/Shimmer';
+import { ThinkingDots } from './ThinkingDots';
 import { useReducedMotion } from 'framer-motion';
 import type { ChatComment, WorkspaceChat } from '../../../shared/api';
 import { chatImageToken } from '../../../shared/chat-input';
@@ -352,7 +353,8 @@ const AssistantMessage = memo(function AssistantMessage({
       data-reply-live={live || undefined}
     >
       {live && empty && (
-        <p className="h-7 text-13 leading-7" role="status">
+        <p className="flex items-center gap-3 text-13 leading-7" role="status">
+          <ThinkingDots />
           <Shimmer>正在思考</Shimmer>
         </p>
       )}

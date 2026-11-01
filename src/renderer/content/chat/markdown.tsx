@@ -125,6 +125,11 @@ const markdownStyles =
 /**
  * 聊天区 Markdown 统一入口：插件、控件、表格组件与文案只在此配置一次。
  * 默认 static；只有仍在流式输出的消息显式启用 streaming，完成态不能继续经过 remend 修补正文。
+ *
+ * 流式期的两处讲究（streamdown 官方口径）：
+ * - `isAnimating`：把仍在写的最后一块按「未完成」处理 —— 半截的 ``` 与 ** 由 remend 补齐，
+ *   版面不会在字打到一半时跳一下；同时末尾挂一个光标，用户看得出还在输出。
+ * - 刻意不开 `animated`（逐词浮现）：它会让文字落后于实际到达速度，感知上反而更慢。
  */
 export function ChatMarkdown({
   children,
@@ -134,10 +139,12 @@ export function ChatMarkdown({
 }: ComponentProps<typeof Streamdown>) {
   return (
     <Streamdown
+      caret="block"
       className={cn(markdownStyles, className)}
       codeBlockMaxHeight={0}
       components={chatComponents}
       controls={chatControls}
+      isAnimating={mode === 'streaming'}
       mermaid={mermaidOptions()}
       mode={mode}
       plugins={chatStreamdownPlugins}

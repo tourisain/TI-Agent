@@ -54,8 +54,23 @@ export function parsePricing(text: string): { table: PriceTable; errors: string[
   return { table, errors };
 }
 
+/**
+ * 价格表缓存：流式期每 100ms 一帧都要算花费，不缓存就是每帧一次 SQL 查询 + 一次 JSON 解析。
+ * 缓存 1 秒——用户改完价目表界面一秒内跟上，而流式期的重复查询被压掉。
+ */
+const CACHE_MS = 1000;
+let cached: { table: PriceTable; at: number } | null = null;
+
 /** 读已存的价格表：键缺失或 JSON 损坏都按空表处理（没配价就不显示钱）。 */
 export function savedPricing(): PriceTable {
+  const now = Date.now();
+  if (cached && now - cached.at < CACHE_MS) return cached.table;
+  const table = loadPricing();
+  cached = { table, at: now };
+  return table;
+}
+
+function loadPricing(): PriceTable {
   const raw = readSetting(KEY);
   if (!raw) return {};
   try {
@@ -82,7 +97,10 @@ export function savedPricing(): PriceTable {
 /** 存价格表文本：有坏行就不写，免得半张表被当成完整配置。 */
 export function savePricing(text: string): { table: PriceTable; errors: string[] } {
   const { table, errors } = parsePricing(text);
-  if (errors.length === 0) writeSetting(KEY, JSON.stringify(table));
+  if (errors.length === 0) {
+    writeSetting(KEY, JSON.stringify(table));
+    cached = null; // 立刻失效：刚存的价格表下一帧就要用上。
+  }
   return { table, errors };
 }
 

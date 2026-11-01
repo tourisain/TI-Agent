@@ -391,6 +391,8 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **命令守卫是护栏，不是沙箱**：应用层的模式判定能被绕过（编码、变量、别名、子进程都能绕），只防手滑与模型误操作。真正的兜底是内核层。远端会话的 bash 走远端 helper，本地管控管不着。
 - 进程级隔离在 Windows 桌面版没有更完整的低成本方案：Job Object 只管生命周期与资源，不管文件与网络；限路径要 AppContainer，而 Git Bash / node / npm 生态在 AppContainer 里基本跑不起来。**真要做容器隔离，应该加在远程后端**（那边本来就是 Linux helper），而不是在 Windows 进程内硬啃。
 - 长会话的流式推送只投影**最后一轮**（`projectMessages(..., tailOnly)`）：长会话里每 100ms 把全部历史重新展开一遍是纯浪费，起点取最后一条用户消息即可。
+- **流式帧的预算**：主进程每 100ms 推一帧，帧里只带这次要显示的部分；凡是每帧都会重复做的重活都不许进这条路径（价格表曾每帧查一次库并解析一次 JSON，改成 1 秒内存缓存后这一帧只剩内存里的算术）。
+- **流式期的 markdown 配置**（`content/chat/markdown.tsx`）：`mode` 决定是否按「未完成」解析正文，`isAnimating` 让仍在写的最后一块走补齐解析（半截的 ``` 与 ** 不打乱版面），`caret="block"` 在末尾挂打字机光标；**刻意不开** `animated` 的逐词渐显 —— 它会让文字落后于实际到达速度，感知上反而更慢（逐字渐显的现有配置见 `ChatThread.tsx` 的 `textAnimation`）。
 - 工作区遍历有深度与条目上限（`getWorkspaceState`）：工作区里放大仓库、依赖目录或备份目录会把主线程堵住。截断时结果带 `truncated`，`list_workspace_entries` 也会把「这不是全部条目」告诉模型，不截断后假装完整。
 - Pi 的 auth / models / sessions / skills 放在 `userData/pi`，与用户的 `~/.pi` 隔离（bin 例外，见 §2.1）。模型密钥只在主进程内注册给 Pi 运行时，不写入 `auth.json`。
 - 应用启动**不读取仓库 `.env`**，凭据只能在应用内配置。

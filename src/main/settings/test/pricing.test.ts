@@ -1,6 +1,17 @@
-// 模型价格表：文本解析、坏行处理与花费换算。
-import { describe, expect, it } from 'vitest';
-import { formatPricing, parsePricing, sessionCost } from '../pricing';
+﻿// 模型价格表：文本解析、坏行处理与花费换算。
+import { DatabaseSync } from 'node:sqlite';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+let database: DatabaseSync;
+
+vi.mock('../../database', () => ({ getDatabase: () => database }));
+
+import { formatPricing, parsePricing, savedPricing, savePricing, sessionCost } from '../pricing';
+
+beforeEach(() => {
+  database = new DatabaseSync(':memory:');
+  database.exec('CREATE TABLE workspace_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+});
 
 describe('parsePricing', () => {
   it('每行「模型id 输入 输出 缓存读」，空格或逗号都行', () => {
@@ -60,5 +71,25 @@ describe('sessionCost', () => {
     expect(sessionCost('other', { input: 10, output: 10, cacheRead: 0 }, table)).toBeUndefined();
     expect(sessionCost('other', { input: 10, output: 10, cacheRead: 0 }, table, 0)).toBeUndefined();
     expect(sessionCost(null, { input: 10, output: 10, cacheRead: 0 }, table, 2)).toBeUndefined();
+  });
+});
+
+describe('savedPricing', () => {
+  it('读到的表会缓存：流式期每帧再读就是每帧一次 SQL', () => {
+    savePricing('gpt-5 7 42 0.7');
+    expect(savedPricing()['gpt-5']).toEqual({ input: 7, output: 42, cacheRead: 0.7 });
+
+    // 直接改库（模拟别的入口改了设置）：缓存期内读到的仍是旧值。
+    database
+      .prepare('INSERT OR REPLACE INTO workspace_settings VALUES (?, ?)')
+      .run('model-pricing', JSON.stringify({ 'gpt-5': { input: 1, output: 2, cacheRead: 3 } }));
+    expect(savedPricing()['gpt-5']!.input).toBe(7);
+  });
+
+  it('保存后缓存立刻失效：刚存的价格表下一帧就要用上', () => {
+    savePricing('gpt-5 7 42 0.7');
+    expect(savedPricing()['gpt-5']!.input).toBe(7);
+    savePricing('gpt-5 1 2 3');
+    expect(savedPricing()['gpt-5']!.input).toBe(1);
   });
 });
