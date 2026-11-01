@@ -99,11 +99,10 @@ pnpm dev
 | [开发文档](docs/DEVELOPMENT.md)              | 架构、各子系统约定、构建与发布流程 | 贡献者（先读） |
 | [使用条款](docs/terms.md)                    | 软件性质、责任划分与免责范围       | 使用者         |
 | [隐私条款](docs/privacy.md)                  | 数据存放位置与联网去向             | 使用者         |
-| [更新日志](CHANGELOG.md)                     | 按版本分节的变更记录               | 贡献者         |
-| [贡献指南](CONTRIBUTING.md)                  | 环境准备、提交规范与协作方式       | 贡献者         |
-| [功能边界](docs/what-we-not-do.md)           | 明确不做与需先讨论的功能           | 贡献者         |
-| [更新发布](docs/update-publish.md)           | 更新产物、上传顺序与自测步骤       | 贡献者         |
-| [AI 助手提示词](docs/ai-assistant-prompt.md) | 官网 AI 助手的系统提示词           | 贡献者         |
+| [更新日志](CHANGELOG.md)                     | 按版本分节的变更记录               | 开发者         |
+| [功能边界](docs/what-we-not-do.md)           | 明确不做与需先讨论的功能           | 开发者         |
+| [更新发布](docs/update-publish.md)           | 更新产物、上传顺序与自测步骤       | 开发者         |
+| [AI 助手提示词](docs/ai-assistant-prompt.md) | 官网 AI 助手的系统提示词           | 开发者         |
 | [安全策略](SECURITY.md)                      | 漏洞报告渠道、支持范围与安全边界   | 使用者、贡献者 |
 
 ## 开发者

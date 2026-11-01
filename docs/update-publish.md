@@ -58,12 +58,12 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.30.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.31.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.31.0-win-x64.exe.blockmap
+├── TI-Agent-2.30.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.30.0-win-x64.exe.blockmap
-├── TI-Agent-2.29.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.29.0-win-x64.exe.blockmap
-└── TI-Agent-2.28.0-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.28.0-win-x64.exe.blockmap
+└── TI-Agent-2.29.0-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.29.0-win-x64.exe.blockmap
 ```
 
 理由：
@@ -74,17 +74,17 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.30.0 的实际校验值：
+当前版本 2.31.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.30.0
-  url/path: TI-Agent-2.30.0-win-x64.exe
-  size: 175086493
-  sha512: 0Yt4WOw2rbRu+cECOe2BiZ3DAoqfaPgSFkp+5nCPOXMyyDpsr7KTCY5+T/qMO2jT0CRexDVDyV1LtX+cFfDQkg==
+  version: 2.31.0
+  url/path: TI-Agent-2.31.0-win-x64.exe
+  size: 175065661
+  sha512: WehDyLS5DYe6FkdrtXlEk3MqW+czh6YT1/yUIi93NluE45hOpWroSF08oFoIPgVIjynFHkG7WosrMaXGO3bxhQ==
 
-安装包 SHA256: 9459591212391bd8c18275308354db1845cf3c607180bcd7d38e5d8b31b25d51
-blockmap SHA256: fb7608cb368b3a2980d9899b110c12a30625b93214350f259bb45faa35bd44b4
+安装包 SHA256: d71a1d34ad1df8c493ac399cf00ad3fc9968fdc8448155e7b655a8b8cb70ea79
+blockmap SHA256: 242636356ce28a2f8beb42a33775cef11901a28a65dafdc52d94b268888cc4bd
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
@@ -146,6 +146,30 @@ $env:ELECTRON_MIRROR = 'https://registry.npmmirror.com/-/binary/electron/'
 ```
 
 `dist/win-unpacked` 因此可能停在旧版本上 —— 那是解包目录，不是发布产物，发布只认 `dist/` 里的三个文件。
+
+## 全新安装验证（发布前做一次）
+
+新用户视角的验收只有真装一遍才算数：先把旧版本与残留清干净，再装新包，确认它从**空用户状态**起来。
+
+```powershell
+# 1) 关掉正在运行的实例（否则安装与文件锁会打架）
+Get-Process 'TI Agent' -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# 2) 清掉旧版本与残留：安装目录、用户数据、更新缓存、存储根、快捷方式、卸载注册项
+#    用户数据在 %APPDATA%\ti-agent，更新缓存在 %LOCALAPPDATA%\ti-agent-updater
+
+# 3) 静默安装（不弹选项页，只验「能装上、能起来」）
+& .\dist\TI-Agent-<版本>-win-x64.exe /S
+
+# 4) 首次启动：此时是空用户，应出现引导流程
+& "$env:LOCALAPPDATA\Programs\TI Agent\TI Agent.exe"
+```
+
+要点：
+
+- **用户数据要真的删掉**，否则测的是旧用户的延续，看不到首启引导与默认设置；
+- 静默安装 `/S` 不弹安装选项页，要验选项页与快捷方式得手动装一次；
+- 安装完先看首启能不能走完引导，再看设置、资料与会话功能是否正常。
 
 ## 出包后要做什么
 

@@ -374,8 +374,8 @@ preamble → tools → rules → docs → addendum → project_context → skill
   - 已知没做的：`grantFileProtocolExtraPrivileges` 仍是默认（渲染层从 `file://` 加载，关掉会白屏）。要彻底关掉得先把渲染层改到自定义协议加载 —— 那是另一次改动。
 - **不做代码签名（2.30.0 决定）**：没有受信任的 CA 证书时，自签证书比不签更糟 —— 自动更新的验签要求签名状态是 Valid（证书链被系统信任），自签链永远过不了，所有更新会被一律拒收。所以 electron-builder 侧显式 `win.signExecutable: false`，直接跳过签名步骤（顺带少打约 100 行「signing with signtool.exe」的误导日志）。代价是明确的：安装包未签名，SmartScreen 会拦一下，用户看到「未知发布者」。
 - **electron-updater 的校验口径**（`windowsExecutableCodeSignatureVerifier.js`）：跑 `Get-AuthenticodeSignature`，状态必须是 **Valid**，再比对 `publisherName` 与签名者的 Subject（填完整 DN 就逐项比，只填 CN 会退化到只比 CN）。**`publisherName` 没配时它整个跳过验签**（`NsisUpdater.js` 里直接 `return null`），更新包只靠 CDN 上那份 sha512 兜底 —— 谁控制 CDN 谁就能换掉更新包。等有了真证书再填这个字段，填错会让所有更新被拒。
-- **如果以后要签**：免费的路子是 **SignPath Foundation** 的开源免费计划（要求 OSI 认可的开源许可 + 公开仓库 + 公开构建流水线；已获免费签名的项目清单见 `SignPath/fdn-website`）与 **Sigstore**（`sigstore/cosign`，用 GitHub OAuth 身份签）；付费最便宜是 **Microsoft Trusted Signing** ≈ $9.99/月（新签限美加、需 3 年以上经营史），国内是 **Certum 云签名** ≈ ¥1200/年（免 UKey），**SSL.com eSigner** 有 30 天免费试用（带时间戳的签名在证书到期后依然有效，只签一次够用）。2026 起 CA/B 的 CSC-13 要求私钥待在 FIPS 140-2 L2 硬件里（不再有可下载的 pfx），证书最长有效期压到 460 天；微软 2024-08 起不再区分 EV/OV，桌面软件用 OV 就够。
-- **许可现状**：本软件按专有软件分发（`LICENSE`、`package.json` 的 `license`、README、`docs/terms.md` 第 12 节、官网助手文案均已改成专有口径）。随包分发的第三方组件（OpenSSH / ripgrep / fd / KaTeX / ECharts / Monaco / PDF.js 等）仍各自遵循其原有开源协议，许可文本随分发保留。**注意**：软件最早的代码来自 GPL-3.0-or-later 的开源项目，对外闭源分发需事先取得原作者的书面授权或版权转让 —— 代码里的元数据改不掉这层法律关系。
+- **如果以后要签**：免费的路子都用不了 —— SignPath Foundation 的开源免费计划要求 OSI 认可的开源许可 + 公开仓库，Sigstore 也面向开源项目；本项目已闭源，只能走付费 CA（**Microsoft Trusted Signing** ≈ $9.99/月最便宜，新签限美加、需 3 年以上经营史；国内 **Certum 云签名** ≈ ¥1200/年，免 UKey；**SSL.com eSigner** 有 30 天免费试用，带时间戳的签名在证书到期后依然有效）。2026 起 CA/B 的 CSC-13 要求私钥待在 FIPS 140-2 L2 硬件里（不再有可下载的 pfx），证书最长有效期压到 460 天。
+- **许可现状**：本软件按专有软件分发（`LICENSE`、`package.json` 的 `license`、README、`docs/terms.md` 第 12 节、官网助手文案均已改成专有口径）。随包分发的第三方组件（OpenSSH / ripgrep / fd / KaTeX / ECharts / Monaco / PDF.js 等）仍各自遵循其原有开源协议，许可文本随分发保留。**注意**：软件最早的代码来自 GPL-3.0-or-later 的开源项目，对外闭源分发需事先取得原作者的书面授权或版权转让 —— 代码里的元数据改不掉这层法律关系。 引入第三方代码必须保留其许可证与来源并注明所做修改；来源不明或许可证不兼容的代码不得进仓库。
 - **JS 混淆**（`scripts/obfuscate-bundle.ts`，打包后跑）：分两档 —— 主进程、预加载与 worker 用最强档（标识符改名 + 字符串表 + 字符串表轮换 + 字符串切分 + 数字表达式 + 控制流扁平化 + 死代码注入）；渲染层也混淆，但只混淆**我们自己写的 chunk**（用 vite 的 manifest 认出来，第三方库不碰：它们是公开代码，混淆没有收益，却可能弄坏某些库的运行时行为）。渲染层不开控制流扁平化：入口 2.4MB，混淆后体积会涨几倍，那一档最影响启动耗时。**刻意关掉的**：调试保护与自校验 —— 自校验与热更新互相打脸（补丁装上去就自毁），调试保护误判会把程序卡死。体积与启动耗时的实测数据见 §15。
 - **内置服务令牌**（通知服务）：拆成四段、各自异或后存在源码里（`src/main/notifications/remote.ts`），**源码里不出现完整明文**，且有单测盯着（明文一旦被写回源码就红）。它只是「不一眼看出来」，不是密钥库 —— 装在别人机器上终究能取出来；真要保密得服务端按安装发短期令牌。
 - **内核沙箱**（`src/main/agent/kernel-sandbox.ts` + `sandbox-launcher/`）：命令交给操作系统强制，不靠模式匹配。
@@ -506,25 +506,23 @@ pnpm test
 - 单元测试只保留能挡住回归的用例：优先行为契约、边界与错误、安全、持久化/迁移、平台差异。不为字面默认值、setter/getter 往返、第三方库行为或纯 DOM 结构写用例；同一行为只留一处覆盖。
 - UI 测试断言状态、动作与副作用，不锁具体措辞；只有条款/同意、危险操作确认与可访问性名称保留原文。
 
-## 14. CI
+## 14. 本地质量门禁
 
-`ci.yml` 负责变更检测、任务编排与结果汇总，通过 `workflow_call` 调用按职能拆分的文件；`pr-labels.yml` 管标签，`release.yml` 管发布。没有定时回归。
+不再使用托管平台的 CI：仓库不开源，流水线在本地跑，发布也由本地出包后上传 CDN。
 
-| Workflow              | 职责                                           |
-| --------------------- | ---------------------------------------------- |
-| `quality.yml`         | 格式检查，按需执行 lint、类型检查与 actionlint |
-| `test.yml`            | Windows 应用构建与单元测试，上传 out 产物      |
-| `helper.yml`          | Go vet/test、双架构构建，供 CI 与 Release 共用 |
-| `desktop-windows.yml` | Windows 冒烟、目录包与安装包验证               |
-| `desktop-macos.yml`   | macOS 冒烟、目录包与安装包验证                 |
+| 命令                | 作用                                                       |
+| ------------------- | ---------------------------------------------------------- |
+| `pnpm format:check` | 格式检查（Prettier）                                       |
+| `pnpm lint`         | 静态检查（oxlint）                                         |
+| `pnpm typecheck`    | 四份 tsconfig 的类型检查                                   |
+| `pnpm test`         | 单元测试                                                   |
+| `pnpm build`        | 类型检查 + 四个入口打包（含产物混淆）                      |
+| `pnpm check`        | 上面几项串起来跑一遍                                       |
+| `pnpm smoke`        | Electron 冒烟：SQLite / renderer / preload / Pi / Bash PTY |
 
-- 分流按改动路径：纯文档不构建应用，workflow 改动额外跑 actionlint，应用源码与内置 Markdown 资源触发完整检查。精确规则以 `ci.yml` 的 filters 为准。
-- 类型检查由 quality 执行一次；Windows 与 macOS 用 `build:bundle` 构建并分别运行测试，Windows 打包复用 test 的 out 产物。本地 `build`、`check` 与打包命令仍包含类型检查。
-- 普通 CI 缓存 pnpm store，依赖安装仍使用 `--frozen-lockfile`；发布任务不使用依赖缓存。
-- helper 被选中时平台任务必须等它成功并下载当次产物；**不能因为 helper 合理跳过就跳过平台任务**。
-- `CI required` 始终汇总：被选中的必须成功，未选中的必须 skipped。入口不使用顶层路径过滤，否则文档 PR 的必需检查会一直 Pending。
-- 路径分流可能遗漏隐含的平台依赖——新增运行时入口或资源目录时同步更新 filters。
-- 真实 SSH 联调仍手动执行，不接入 CI。云端冒烟不能替代签名、公证与自动更新验收。
+- **发布前必须全绿**：格式、lint、类型检查、单测、冒烟缺一不可。这些检查现在没有云端兜底，本地跑漏了就等于没跑。
+- helper（`vendor/ti-agent-helper`）与 native 依赖的 `go vet/test`、双架构构建需手动执行（见 `helper/README.md`），发布用的产物必须来自本次源码。
+- 真实 SSH 联调仍手动执行。云端冒烟本来就不能替代签名、公证与自动更新验收，现在更没有云端这一层。
 
 ## 15. 版本与发布
 
@@ -542,24 +540,23 @@ pnpm test
 
 ### 发布
 
-推 `v*` tag 触发 `release.yml`：`prepare` 解析 tag 的 SHA 并校验，Windows 与 Mac 并行构建验证，**双方都成功才**上传到草稿 Release 并公开；任一平台失败或等待环境批准都会阻塞发布。含预发布后缀的版本自动标记 prerelease。
+发布是**本地流程**：出包 → 冒烟 → 上传 CDN → 更新 `latest.yml`。没有托管平台的 tag 触发与草稿 Release 环节。
 
-发布保留两平台测试与产物验证，静态检查只在 Mac 的 `check` 中执行一次。`CI required` 会按路径跳过任务，因此不能用其成功结果替代全部发布检查。
-
-- tag 必须等于 `v` + `package.json` 版本。
-- 发版前把 `CHANGELOG.md` 的 `## Unreleased` 改成 `## <版本> - <发布日>`。更新内容弹窗只认 `## X.Y.Z - 日期` 分节，留在 `Unreleased` 下的条目会被静默跳过，弹窗不出现。
 - 正式版必须提供 `latest.yml`，包内必须有 `resources/app-update.yml`。
-- **重跑已有 tag**：上传用 `--clobber` 覆盖同名产物。正式分发后不要覆盖重建安装包——CDN 缓存可能与新元数据不一致；程序变更应升版发新 tag。
-- Mac 签名需要在 Environments 里建 `macos-release` 并配置 Developer ID 证书与 Apple 公证凭据。
+- 发版前把 `CHANGELOG.md` 的 `## Unreleased` 改成 `## <版本> - <发布日>`。更新内容弹窗只认 `## X.Y.Z - 日期` 分节，留在 `Unreleased` 下的条目会被静默跳过，弹窗不出现。
+- 上传顺序与保留策略见 [docs/update-publish.md](update-publish.md)：先传 `latest.yml` 之外的文件，最后传 `latest.yml`，否则客户端会拿到指向旧版本的元数据。
+- **不要覆盖重建已分发的安装包**：CDN 缓存可能与新元数据不一致；程序变更一律升版发布。
+- macOS 签名与公证只能在 macOS 上做，需要自备 Apple Developer ID 证书与公证凭据（`APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`）。
+- Windows 代码签名仍未启用（见 §7），安装包未签名，SmartScreen 会拦一下。
 
 ## 16. 平台基线
 
-| 平台    | 最低系统基线 | 架构  | 产物               | GitHub runner  |
+| 平台    | 最低系统基线 | 架构  | 产物               | 构建环境       |
 | ------- | ------------ | ----- | ------------------ | -------------- |
-| Windows | Windows 10   | x64   | NSIS `.exe` 安装包 | `windows-2022` |
-| macOS   | macOS 13.0   | arm64 | DMG / ZIP          | `macos-15`     |
+| Windows | Windows 10   | x64   | NSIS `.exe` 安装包 | Windows 10 x64 |
+| macOS   | macOS 13.0   | arm64 | DMG / ZIP          | macOS 13 arm64 |
 
-以上是构建基线，不代表最低系统实机兼容性已验收；runner 是构建环境，与最低运行系统不同。
+以上是构建基线，不代表最低系统实机兼容性已验收；构建环境，与最低运行系统不同。
 
 ### 16.1 macOS 开发约定
 
