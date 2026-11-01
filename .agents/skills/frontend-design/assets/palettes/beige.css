@@ -1,25 +1,25 @@
-/* 米黄色 色系 — 整套选用，不与其他色系混搭 */
+/* 米色 — 温和、阅读向：适合长文与文档 */
 :root {
-  /* Bone Parchment: Page canvas, large background areas, nav bar, secondary cards */
-  --color-bone-parchment: #f8f8f6;
-  /* Paper White: Elevated card surfaces, primary content surfaces above the canvas */
-  --color-paper-white: #ffffff;
-  /* Soft Stone: Nested card surfaces, subtle background variation, alternate section bands */
-  --color-soft-stone: #efeeeb;
-  /* Carbon Ink: Primary text, headings, icon fills — warm near-black rather than pure black */
-  --color-carbon-ink: #121212;
-  /* Graphite: Secondary headings, button text, nav text — softer than carbon */
-  --color-graphite: #373734;
-  /* Ashen: Muted helper text, captions, fine print, disclaimer copy */
-  --color-ashen: #7b7974;
-  /* Pebble: Tertiary text, copyright, very low-priority labels */
-  --color-pebble: #9c9a92;
-  /* Mist: Hairline nav dividers, subtle border lines */
-  --color-mist: #b7b7b5;
-  /* Chalk: Decorative illustration fills, soft background tints */
-  --color-chalk: #e7e6e1;
-  /* Obsidian: Footer background — only true black on the page */
-  --color-obsidian: #000000;
-  /* Clay: Orange decorative accent for icons, marks, and small graphic details. Do not promote it to the primary CTA color */
-  --color-clay: #d97757;
+  /* 墨色：偏暖的深褐 */
+  --ink-900: #241f19;
+  --ink-700: #453d33;
+  --ink-500: #6b6154;
+  --ink-400: #948a7c;
+  --ink-300: #bcb3a6;
+  /* 底色：纸感 */
+  --paper-000: #fffdf9;
+  --paper-050: #f9f4ec;
+  --paper-100: #f2ebdf;
+  --paper-200: #e7dccb;
+  /* 线条 */
+  --line-soft: #efe7d9;
+  --line-strong: #d6c8b2;
+  /* 强调：沉稳的赭红 */
+  --accent: #9c5a34;
+  --accent-weak: #f6eae0;
+  --accent-deep: #6f3d20;
+  /* 语义色 */
+  --danger: #b5432f;
+  --success: #3f7346;
+  --warning: #9a6b1c;
 }

@@ -1,35 +1,42 @@
 {
   "version": 1,
+  "note": "本仓库内置的 agent 技能来源。computedHash = 对应 SKILL.md 的 SHA-256；.agents/skills/ 是同一份镜像。",
   "skills": {
     "frontend-design": {
-      "source": "Chang-Yo/skills",
+      "source": "tourisain/TI Agent",
       "sourceType": "github",
-      "skillPath": "skills/frontend-design/SKILL.md",
-      "computedHash": "52dbce4eb4b002f0fb544b39750f4bb7e6e74af6c675713d4f94673db66c8862"
+      "skillPath": ".claude/skills/frontend-design/SKILL.md",
+      "license": "专有（随 TI Agent 一同发布）",
+      "computedHash": "9f51b5cd240057f7087b84d7ed362bb2687a4fc946a25ed9aa2fa20101a233af",
+      "note": "本仓库自带的前端设计规范，不再从外部仓库拉取。"
     },
     "react-dev": {
       "source": "softaworks/agent-toolkit",
       "sourceType": "github",
-      "skillPath": "skills/react-dev/SKILL.md",
-      "computedHash": "da3caa5f2bfd7274fad3f08524ff3ad4f427978773c3e77e7b14e44aaac31d78"
+      "skillPath": ".claude/skills/react-dev/SKILL.md",
+      "license": "MIT",
+      "computedHash": "c214d48d6e029a8a371cc1a7da6249f10673eb31d27bde034347cd6a3f993ed7"
     },
     "react-useeffect": {
       "source": "softaworks/agent-toolkit",
       "sourceType": "github",
-      "skillPath": "skills/react-useeffect/SKILL.md",
-      "computedHash": "1fdf524f8335afac6f44d3460d6d20e71db9c1d14643e4a31ea17d6463504447"
+      "skillPath": ".claude/skills/react-useeffect/SKILL.md",
+      "license": "MIT",
+      "computedHash": "7a8019a784624842d70cb75307741205cca74bc0cac5fee893e8b643718e52f5"
     },
     "simple-english": {
       "source": "AminBlg/SimpleEnglish",
       "sourceType": "github",
-      "skillPath": "skills/simple-english/SKILL.md",
-      "computedHash": "9ee21eac93498a432a6efe1424591f250b8c06200f4bab4b84096c46a1cf6a1a"
+      "skillPath": ".claude/skills/simple-english/SKILL.md",
+      "license": "MIT",
+      "computedHash": "16ae0c1bdeaceba86f758a57429a23dd8c8fbd564849e801f1e6644872c18aca"
     },
     "writing-clearly-and-concisely": {
       "source": "softaworks/agent-toolkit",
       "sourceType": "github",
-      "skillPath": "skills/writing-clearly-and-concisely/SKILL.md",
-      "computedHash": "8941c21d5127d6f7d87cefd9b5175b96c9e0dec0c20c663d68b9cb4331847d0a"
+      "skillPath": ".claude/skills/writing-clearly-and-concisely/SKILL.md",
+      "license": "MIT",
+      "computedHash": "fe876c3c09fc444d4c962cbb47e5dbe0782cefd5f893456c7bbfc23a5cad61ea"
     }
   }
 }

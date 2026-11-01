@@ -11,6 +11,8 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 - 不应该将每条 commit 记录都写入CHANGELOG,这里不是 commit 记录清单，而是同时面向开发者和用户的更新文档
 - 架构、边界与开发流程见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
+> 2.30.0 之前的条目记录的是项目早期的开源发布历史，保留以说明沿革；自 2.30.0 起本软件以专有许可发布。
+
 ## Unreleased
 
 ## 2.30.0 - 2026-11-01
