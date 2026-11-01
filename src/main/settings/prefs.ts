@@ -226,14 +226,14 @@ const contextBudgetSchema = z.enum(
   CONTEXT_BUDGET_TIERS.map((tier) => tier.id) as [ContextBudgetTier, ...ContextBudgetTier[]],
 );
 
-/** 档位：默认「跟随模型」——取模型目录里的真实窗口（1M 的模型就用 1M）。 */
+/** 档位：默认 256K。 */
 export function getContextBudget(): ContextBudgetTier {
   try {
     const raw = readSetting('context-budget');
-    return contextBudgetSchema.catch('auto').parse(raw ?? 'auto');
+    return contextBudgetSchema.catch('256k').parse(raw ?? '256k');
   } catch {
-    // 库还没开时不该把整轮对话带崩：按「跟随模型」走。
-    return 'auto';
+    // 库还没开时不该把整轮对话带崩：按默认档走。
+    return '256k';
   }
 }
 

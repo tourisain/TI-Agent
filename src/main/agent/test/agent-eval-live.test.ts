@@ -23,6 +23,7 @@ vi.mock('electron', () => ({ app: { getPath: () => root } }));
 import { openPiSession } from '../pi';
 import { collectTrajectoryFacts, appendEvalEntry, latestEvalEntry } from '../eval/score';
 import { EVAL_SCENARIOS } from '../eval/scenarios';
+import { loadEvalPack } from '../eval/pack';
 
 const baseUrl = process.env.TI_AGENT_EVAL_BASE_URL;
 const apiKey = process.env.TI_AGENT_EVAL_KEY;
@@ -36,7 +37,11 @@ afterAll(() => {
 });
 
 describe.skipIf(!baseUrl || !apiKey)('真模型评估', () => {
-  for (const scenario of EVAL_SCENARIOS) {
+  // 数据集包（TI_AGENT_EVAL_PACK）优先：外部公开数据集按包格式导出就能直接跑。
+  const scenarios = process.env.TI_AGENT_EVAL_PACK
+    ? loadEvalPack(process.env.TI_AGENT_EVAL_PACK).scenarios
+    : EVAL_SCENARIOS;
+  for (const scenario of scenarios) {
     it(`${scenario.id}：真的做出来了吗`, async () => {
       // 每个场景一个干净工作区。
       const workspace = mkdtempSync(join(root, `${scenario.id}-`));

@@ -21,7 +21,7 @@ vi.mock('../../settings/prefs', () => ({
   savedKernelTier: () => 'low-integrity',
   // 上下文策略关着：召回工具不挂（它就是为了找回被压缩掉的历史）。
   experimentEnabled: () => false,
-  getContextBudget: () => 'auto',
+  getContextBudget: () => '256k',
 }));
 vi.mock('../../workspace/api', () => ({
   remoteProjectOf: (id: string) => (state.remote && id === 'p-remote' ? { remoteId: 'r1' } : null),

@@ -179,9 +179,9 @@ function ContextStrategyEditor() {
             ))}
           </select>
           <span className="text-xs leading-relaxed text-ink-3">
-            这一轮能带多少历史，以及会话能记住多少历史。跟随模型＝按模型真实窗口（1M 的模型就用
-            1M）； 512K 与 1M 需要模型真支持，超出模型的会被自动回落。6M 与 12M
-            指会话记忆总量：超出窗口的历史仍完整留着， 模型可以用召回工具找回来。
+            这一轮能带多少历史。默认 256K，最高 512K —— 没有哪家的公开端点稳定支持单次发 1M
+            以上，假装能只会换来服务端的 400。超出窗口的历史仍完整留在会话记录里，
+            模型可以用召回工具找回来。
           </span>
         </label>
         <label className="grid gap-1 text-13">

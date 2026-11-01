@@ -4,27 +4,29 @@
  * 两个数分开算，别混成一个：
  *
  * - **窗口**：这一轮直接发给模型的历史。按「用户手填 → 预算档位 → 模型真实窗口」
- *   取小的那个 —— 没有任何模型支持单次发 6M token（Anthropic 1M 已是上限），
- *   假装能就会换来服务端的 400。
- * - **记忆**：超出窗口的历史仍完整留在会话记录里，模型可以用 recall_history
- *   找回来的那部分总量。6M / 12M 两档说的是它：会话能攒到那么多历史，
- *   随时按需取回 —— 这才是长程任务真实可行的形态。
+ *   取小的那个 —— 没有哪家的公开端点稳定支持单次发 1M 以上（Anthropic 的 1M 还是
+ *   模型默认、且要服务商单独开），假装能就会换来服务端的 400。
+ * - **记忆**：超出窗口的历史仍完整留在会话记录里，模型可以用 recall_history 找回来
+ *   的那部分总量 —— 长程任务靠它不丢东西。
  *
  * 纯计算，不碰 IO：窗口与记忆两个数各自独立，改一边不影响另一边。
  */
 import { CONTEXT_BUDGET_TIERS, type ContextBudgetTier } from '../../shared/settings';
 import { LLM_DEFAULT_CONTEXT_WINDOW } from '../../shared/llm-presets';
 
+/** 可召回的历史总量按窗口的多少倍算。 */
+const MEMORY_MULTIPLE = 4;
+
 export interface ContextWindowPlan {
   /** 这一轮发给模型的历史上限（token）。 */
   window: number;
-  /** 可召回的历史总量（token）；Infinity 表示记录一直可召回。 */
+  /** 可召回的历史总量（token）。 */
   memory: number;
 }
 
-/** 档位对应的 token 数；「跟随模型」是 0（表示不限，取模型自己的窗口）。 */
+/** 档位对应的 token 数。 */
 export function budgetTokens(tier: ContextBudgetTier): number {
-  return CONTEXT_BUDGET_TIERS.find((item) => item.id === tier)?.tokens ?? 0;
+  return CONTEXT_BUDGET_TIERS.find((item) => item.id === tier)?.tokens ?? 256_000;
 }
 
 /**
@@ -40,15 +42,13 @@ export function planContextWindow(input: {
 }): ContextWindowPlan {
   const tierTokens = budgetTokens(input.tier);
   const modelWindow = input.modelWindow;
-  // 窗口：用户手填 > 档位与模型真实窗口取小 > 目录里没有的模型按默认 256K。
-  // 目录里没有就不知道它真能吃多少 —— 按默认走，不假装支持 6M。
-  const ceiling = modelWindow
-    ? tierTokens === 0
-      ? modelWindow
-      : Math.min(tierTokens, modelWindow)
-    : undefined;
+  // 窗口：用户手填 > 档位与模型真实窗口取小。
+  // 模型不在目录里就不知道它真能吃多少：按档位走（这是用户自己选的），别再压回
+  // 256K —— 那会让「调到 512K」这个动作看起来没生效。
+  const ceiling = modelWindow ? Math.min(tierTokens, modelWindow) : tierTokens;
   const window = input.configured ?? ceiling ?? LLM_DEFAULT_CONTEXT_WINDOW;
-  // 记忆：跟随模型时不设限（记录一直可召回）；选了就以档位为准。
-  const memory = tierTokens === 0 ? Number.POSITIVE_INFINITY : tierTokens;
+  // 记忆比窗口宽：超出窗口的历史不再每轮都带，但还在记录里，模型按需召回。
+  // shortcut: 4 倍。再宽就说明该分会话了，不是把一个会话撑大。
+  const memory = tierTokens * MEMORY_MULTIPLE;
   return { window, memory };
 }

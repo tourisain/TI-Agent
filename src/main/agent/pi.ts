@@ -109,7 +109,7 @@ function contextWindowFor(
 /** 把会话选中的提供商注册成 Pi 的 OpenAI 兼容提供商，返回其中的模型与思考档位。 */
 export async function resolveModel(
   { provider, model: modelId, effort }: SessionModel,
-  contextBudget: ContextBudgetTier = 'auto',
+  contextBudget: ContextBudgetTier = '256k',
 ) {
   const runtime = await modelRuntime();
   const capability = modelThinking(modelId, provider.presetId);
@@ -298,7 +298,7 @@ function packageRuntimeExtensions(pi: Sdk, agentDir: string) {
 export async function openPiSession(input: OpenSessionInput): Promise<AgentSession> {
   const pi = await loadPi();
   const runtime = await modelRuntime();
-  const { model, thinking } = await resolveModel(input.selection, input.contextBudget ?? 'auto');
+  const { model, thinking } = await resolveModel(input.selection, input.contextBudget ?? '256k');
   const agentDir = piAgentDir();
   const settingsManager = pi.SettingsManager.inMemory({
     shellPath: input.shellPath,

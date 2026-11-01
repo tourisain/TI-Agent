@@ -235,7 +235,7 @@ function budgetTier(): ContextBudgetTier {
   try {
     return getContextBudget();
   } catch {
-    return 'auto';
+    return '256k';
   }
 }
 

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let database: DatabaseSync;
 // 预算档位：测试里可改（记忆预算之外的最老记录不再可召回）。
-const state = vi.hoisted(() => ({ budget: 'auto' }));
+const state = vi.hoisted(() => ({ budget: '256k' }));
 
 vi.mock('../../database', () => ({ getDatabase: () => database }));
 vi.mock('../../settings/prefs', () => ({ getContextBudget: () => state.budget }));
@@ -166,8 +166,8 @@ describe('召回工具', () => {
 
   it('超出记忆预算的最老记录不再可召回，并如实说有几条被裁掉', async () => {
     state.budget = '256k';
-    // 一条超过 256K token 的老消息（约 1.1 MB 正文），加上最近的一条小消息。
-    const huge = 'x'.repeat(1_100_000);
+    // 记忆预算是窗口的 4 倍（256K 档 → 1M token）：这条老消息得比它还大才被裁掉。
+    const huge = 'x'.repeat(4_200_000);
     const file = transcript([
       message('user', `最早的决定：${huge}`),
       message('user', '最近的一条：继续做'),

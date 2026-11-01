@@ -42,22 +42,17 @@ export type ExperimentKey = (typeof EXPERIMENT_KEYS)[number];
 export type ExperimentState = Record<ExperimentKey, boolean>;
 
 /**
- * 上下文预算档位：这个会话允许积累多少历史（token），也是单次请求工作集的上限。
+ * 上下文预算档位：这一轮能带多少历史（单次请求的工作集上限）。
  *
- * 「跟随模型」取模型目录里的真实窗口（Claude Sonnet 5 等 1M、Gemini 1M+），
- * 目录里没有的模型退回 256K。512K 与 1M 是真实存在的模型窗口。
+ * 默认 256K，最高 512K。再大没有意义 —— Anthropic 的 1M 是模型默认且要服务商单独开，
+ * 没有哪家的公开端点稳定支持更大窗口；单次请求发不出去只会换来 400。
  *
- * 6M 与 12M 没有任何模型支持单次发这么多（Anthropic 1M 已是上限，Gemini 1M+ 同量级），
- * 它们指的是**会话记忆总量**：超出工作集的历史仍完整留在会话记录里，模型可以用
- * recall_history 工具按需找回来 —— 这才是「6M 上下文」真实可行的形态。
+ * 超出窗口的历史不是丢了：它仍完整留在会话记录里，模型可以用 recall_history 找回来
+ * （能召回多少见 context-budget.ts）。
  */
 export const CONTEXT_BUDGET_TIERS = [
-  { id: 'auto', label: '跟随模型', tokens: 0 },
   { id: '256k', label: '256K', tokens: 256_000 },
   { id: '512k', label: '512K', tokens: 512_000 },
-  { id: '1m', label: '1M', tokens: 1_000_000 },
-  { id: '6m', label: '6M', tokens: 6_000_000 },
-  { id: '12m', label: '12M', tokens: 12_000_000 },
 ] as const;
 export type ContextBudgetTier = (typeof CONTEXT_BUDGET_TIERS)[number]['id'];
 
@@ -78,7 +73,7 @@ export interface SettingsApi {
   /** 上下文策略：自动压缩的余量与保留量。 */
   getContextCompaction(): Promise<ContextCompactionPrefs>;
   setContextCompaction(prefs: ContextCompactionPrefs): Promise<ContextCompactionPrefs>;
-  /** 上下文预算档位：这个会话允许积累多少历史，也是单次请求工作集的上限。 */
+  /** 上下文预算档位：这一轮能带多少历史（单次请求的工作集上限）。 */
   getContextBudget(): Promise<ContextBudgetTier>;
   setContextBudget(tier: ContextBudgetTier): Promise<ContextBudgetTier>;
   /** 模型价格表文本（每行「模型id 输入 输出 缓存读」，单位元/百万 token）。 */

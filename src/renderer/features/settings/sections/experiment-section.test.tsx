@@ -27,7 +27,7 @@ const settings = {
   setContextCompaction: vi.fn(
     async (prefs: { reserveTokens: number; keepRecentTokens: number }) => prefs,
   ),
-  getContextBudget: vi.fn(async () => 'auto'),
+  getContextBudget: vi.fn(async () => '256k'),
   setContextBudget: vi.fn(async (tier: string) => tier),
 };
 
@@ -59,22 +59,16 @@ it('上下文策略开着时列出全部档位，改档位写进设置', async (
   await act(async () => root.render(<ExperimentSection />));
   await flush();
   const budget = select('上下文预算');
-  expect([...budget.options].map((option) => option.value)).toEqual([
-    'auto',
-    '256k',
-    '512k',
-    '1m',
-    '6m',
-    '12m',
-  ]);
-  expect(budget.value).toBe('auto');
+  expect([...budget.options].map((option) => option.value)).toEqual(['256k', '512k']);
+  // 默认档是 256K。
+  expect(budget.value).toBe('256k');
 
   await act(async () => {
-    budget.value = '6m';
+    budget.value = '512k';
     budget.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await flush();
-  expect(settings.setContextBudget).toHaveBeenCalledWith('6m');
+  expect(settings.setContextBudget).toHaveBeenCalledWith('512k');
 });
 
 it('总开关关着时子项不出现', async () => {
