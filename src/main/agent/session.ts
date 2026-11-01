@@ -59,7 +59,7 @@ import {
   writeApprovalMode,
 } from './approval';
 import * as changes from './changes';
-import { registerTurnFiles } from './workspace-register';
+import { registerSessionOutputs, registerTurnFiles } from './workspace-register';
 import { effortFor, effortLevelsFor } from './model-capabilities';
 import {
   bindSessionExtensions,
@@ -1267,7 +1267,19 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
     }
     try {
       // 本轮生成的文件登记进资料页：随聊的私有目录不在资料树里，登记后才会出现在「资料」。
-      await registerTurnFiles(entry.cwd, changed);
+      // 随聊另有「随聊产出」这个落点（产物挂在它下面）：私有目录在资料树根之外，
+      // 没有落点的文件在资料里根本走不到，看着就像「对话一结束，生成的文件自己消失了」。
+      const general = meta0.project_id === null;
+      const register = general ? registerSessionOutputs : registerTurnFiles;
+      await register(entry.cwd, changed);
+      // 再补一次「以磁盘为准」的登记：本轮变更快照是靠命令拿文件清单的，
+      // 清单失败、超时或被截断时快照就是空的 —— 那一轮生成的文件会永远进不了资料。
+      // 这里直接扫会话工作目录，把存在却没登记的文件补上（通用会话的目录是自己的
+      // 私有目录，扫起来很便宜；项目会话的工作目录本身就在资料树里，扫它没有意义）。
+      if (general) {
+        const onDisk = await changes.projectFilePaths(entry.cwd).catch(() => [] as string[]);
+        await registerSessionOutputs(entry.cwd, onDisk);
+      }
     } catch (error) {
       console.error('[workspace] 登记本轮生成的文件失败', error);
     }

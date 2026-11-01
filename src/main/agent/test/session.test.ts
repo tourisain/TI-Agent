@@ -141,7 +141,7 @@ import {
 } from '../session';
 import { readChatAttachment, stageChatMedia } from '../media';
 import * as changes from '../changes';
-import { removeWorkspaceEntry } from '../../workspace/api';
+import { getWorkspaceState, removeWorkspaceEntry } from '../../workspace/api';
 
 beforeEach(() => {
   state.configured = false;
@@ -247,9 +247,60 @@ it('真实 ask 生命周期冻结文件变化并将 turnId 持久化到消息元
     reason: 'not-git',
   });
   // 本轮生成的文件登记进资料页：随聊的私有目录不在资料树里，靠这条登记才出现在「资料」。
+  // 登记分两层：先有「随聊产出」这个落点（目录条目），文件挂在它下面。
   expect(state.db!.prepare('SELECT name, kind, local_path FROM workspace_entries').all()).toEqual([
+    { name: '随聊产出', kind: 'folder', local_path: chat.cwd! },
     { name: 'output.txt', kind: 'file', local_path: path },
   ]);
+});
+
+it('本轮生成的文件在资料树里看得见（随聊私有目录，不在树根下）', async () => {
+  state.configured = true;
+  const chat = newSession(null, 'chat');
+  const file = join(chat.cwd!, 'report.md');
+  const nested = join(chat.cwd!, 'sub', 'data.txt');
+  state.onPrompt = () => {
+    writeFileSync(file, '内容');
+    mkdirSync(join(chat.cwd!, 'sub'), { recursive: true });
+    writeFileSync(nested, '更多');
+  };
+  await askSession(chat.sessionId!, {
+    text: '生成文件',
+    attachments: [],
+    context: [],
+    comments: [],
+  });
+  const entries = getWorkspaceState().entries;
+  const paths = entries.map((item) => item.path);
+  expect(paths).toContain(file);
+  expect(paths).toContain(nested);
+  // 随聊产出有落点：文件挂在「随聊产出」下面，不是散在根上
+  const folder = entries.find((item) => item.name === '随聊产出');
+  expect(folder?.path).toBe(chat.cwd!);
+  expect(entries.find((item) => item.path === file)?.parentId).toBe(folder?.id);
+});
+
+it('变更快照失手时也会补登记：随聊生成的文件不会因此从资料里消失', async () => {
+  state.configured = true;
+  const chat = newSession(null, 'chat');
+  const file = join(chat.cwd!, 'lost.md');
+  // 快照拿不到文件清单（命令失败/超时/被截断）时，本轮变更就是空的。
+  const spy = vi
+    .spyOn(changes, 'captureDirectory')
+    .mockResolvedValue({ files: {}, unreadable: [], warnings: [] } as never);
+  state.onPrompt = () => {
+    writeFileSync(file, '内容');
+  };
+  await askSession(chat.sessionId!, {
+    text: '生成文件',
+    attachments: [],
+    context: [],
+    comments: [],
+  });
+  expect(spy).toHaveBeenCalled();
+  spy.mockRestore();
+  const paths = getWorkspaceState().entries.map((item) => item.path);
+  expect(paths).toContain(file);
 });
 
 it('prompt 失败仍冻结此前的文件修改，不吞掉原始错误', async () => {

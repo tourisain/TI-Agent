@@ -79,7 +79,7 @@ async function readDirectory(path: string, parentId: string | null, stored: Work
     entries.push({
       id: identity?.id ?? file,
       parentId,
-      name: child.name,
+      name: identity?.name ?? child.name,
       kind: child.isDirectory() ? (identity?.kind ?? 'folder') : 'file',
       path: file,
       // 列表只需要名称和类型；mtime 在文件读取时获取，避免每行额外 stat。

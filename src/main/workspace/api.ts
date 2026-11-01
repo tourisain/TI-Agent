@@ -312,12 +312,15 @@ export function getWorkspaceState(): WorkspaceState {
     .all() as WorkspaceEntry[];
   const root = containerPath(null);
   const entries: WorkspaceEntry[] = [];
-  const paths = new Map(
-    stored
-      .filter((item) => item.kind === 'project' || item.id === workspaceArchiveId)
-      .filter((item) => item.path)
-      .map((item) => [resolve(item.path!), item]),
+  // 路径 → 库里的那一行：条目名称、类型与身份都以库为准（随聊产出这类「不在磁盘树上的
+  // 目录」尤其需要 —— 否则树上显示的是会话目录名，而不是登记时给的名字）。
+  const identities = new Map(
+    stored.filter((item) => item.path && !item.remoteId).map((item) => [resolve(item.path!), item]),
   );
+  // 项目与归档的身份是确定的，压过同路径的其它行。
+  for (const item of stored)
+    if (item.path && (item.kind === 'project' || item.id === workspaceArchiveId))
+      identities.set(resolve(item.path), item);
   const visited = new Set<string>();
   // 递归遍历是有成本的：工作区里放大仓库、依赖目录或备份目录都会把主线程堵住。
   // 深度与条目数各设上限，超限即停并在结果里标出来（不截断后假装完整）。
@@ -334,7 +337,7 @@ export function getWorkspaceState(): WorkspaceState {
     }
     let item: WorkspaceEntry;
     try {
-      item = fileEntry(path, parentId, paths.get(path));
+      item = fileEntry(path, parentId, identities.get(path));
     } catch {
       return;
     }
@@ -361,8 +364,11 @@ export function getWorkspaceState(): WorkspaceState {
   // 更改默认保存目录不会迁移旧目录；旧挂载点继续可见。
   // 远程项目跳过本地扫描：它们的 local_path 是远端路径，本地没有对应文件；
   // 子条目由渲染端展开时经 workspace:list-remote 逐层拉取。
+  // 登记在库里、但不在根目录磁盘上的条目（随聊产出在私有目录里）按登记时的父链挂：
+  // 父链断了它就只挂在根上，与它在资料里的位置对不上。
   for (const item of stored)
-    if (item.path && !item.remoteId && !visited.has(resolve(item.path))) scan(item.path, null);
+    if (item.path && !item.remoteId && !visited.has(resolve(item.path)))
+      scan(item.path, item.parentId);
   for (const item of stored)
     if (item.remoteId)
       entries.push({ ...item, parentId: null, path: item.path, updatedAt: item.updatedAt });
@@ -406,7 +412,8 @@ function fileEntry(
   return {
     id: stored?.id ?? path,
     parentId,
-    name: basename(path),
+    // 名字以库为准：随聊产出这类目录的磁盘名是会话 id，登记时另给了名字（「随聊产出」）。
+    name: stored?.name ?? basename(path),
     kind: stats.isDirectory() ? (stored?.kind ?? 'folder') : 'file',
     path,
     updatedAt: stats.mtime.toISOString(),
@@ -638,6 +645,50 @@ export function importWorkspaceFiles(parentId: string | null, paths: string[]): 
     for (const item of imported) if (existsSync(item.path)) unlinkSync(item.path);
     throw error;
   }
+}
+
+/**
+ * 迁入的文档写进资料树（迁移专用）：落到根下的同名文件夹里并登记条目。
+ * 文件名冲突时另起名，不覆盖已有文件。
+ */
+export function importGeneratedDocuments(
+  folderName: string,
+  documents: { name: string; content: string }[],
+): WorkspaceEntry[] {
+  prepareStorage();
+  const db = getDatabase();
+  const folder = join(containerPath(null), diskName(folderName));
+  if (!existsSync(folder)) mkdirSync(folder, { recursive: true });
+  const now = new Date().toISOString();
+  const existing = db
+    .prepare('SELECT id FROM workspace_entries WHERE local_path=? AND remote_id IS NULL')
+    .get(folder) as { id: string } | undefined;
+  // 文件夹条目的 id 用目录绝对路径：与「随聊产出」等路径型条目一致。
+  const folderId = existing?.id ?? folder;
+  if (!existing)
+    db.prepare(
+      `INSERT INTO workspace_entries (id, parent_id, name, kind, local_path, remote_id, updated_at)
+       VALUES (?, NULL, ?, 'folder', ?, NULL, ?)`,
+    ).run(folder, folderName, folder, now);
+  const entries: WorkspaceEntry[] = [];
+  for (const document of documents) {
+    const path = availablePath(folder, document.name);
+    writeFileSync(path, document.content, 'utf8');
+    const id = randomUUID();
+    db.prepare(
+      `INSERT INTO workspace_entries (id, parent_id, name, kind, local_path, remote_id, updated_at)
+       VALUES (?, ?, ?, 'file', ?, NULL, ?)`,
+    ).run(id, folderId, basename(path), path, now);
+    entries.push({
+      id,
+      parentId: folderId,
+      name: basename(path),
+      kind: 'file',
+      path,
+      updatedAt: now,
+    });
+  }
+  return entries;
 }
 
 // 受限预览协议放行的本地格式：PDF 与三类 OOXML 交给 renderer 按 Range 拉取。

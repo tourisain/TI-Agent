@@ -33,3 +33,57 @@ export async function registerTurnFiles(cwd: string, paths: string[]): Promise<s
   }
   return registered;
 }
+
+/**
+ * 随聊产出专用：会话的私有目录在资料树根之外（workspace 的兄弟），产物没有落点，
+ * 用户在资料里找不到它们 —— 看着就像「对话一结束，生成的文件自己消失了」。
+ *
+ * 做法：给这个私有目录建一个根级文件夹条目（随聊产出），产物挂在它下面。
+ * 文件夹条目的 id 用目录的绝对路径，与资料树对「路径条目」的既有约定一致。
+ */
+export function ensureSessionOutputFolder(cwd: string, name = '随聊产出'): string {
+  const db = getDatabase();
+  const target = resolve(cwd);
+  const existing = db
+    .prepare('SELECT id FROM workspace_entries WHERE local_path=? AND remote_id IS NULL')
+    .get(target) as { id: string } | undefined;
+  if (existing) return existing.id;
+  db.prepare(
+    `INSERT INTO workspace_entries (id, parent_id, name, kind, local_path, remote_id, updated_at)
+     VALUES (?, NULL, ?, 'folder', ?, NULL, ?)`,
+  ).run(target, name, target, new Date().toISOString());
+  return target;
+}
+
+/** 登记随聊产物：先有「随聊产出」这个落点，文件再挂到它下面。 */
+export async function registerSessionOutputs(
+  cwd: string,
+  paths: string[],
+  folderName = '随聊产出',
+): Promise<string[]> {
+  const folderId = ensureSessionOutputFolder(cwd, folderName);
+  const db = getDatabase();
+  const registered: string[] = [];
+  for (const path of paths) {
+    const target = resolve(cwd, path);
+    const info = await stat(target).catch(() => undefined);
+    if (!info?.isFile()) continue;
+    const now = new Date().toISOString();
+    const existing = db
+      .prepare('SELECT id FROM workspace_entries WHERE local_path=? AND remote_id IS NULL')
+      .get(target) as { id: string } | undefined;
+    if (existing)
+      db.prepare('UPDATE workspace_entries SET parent_id=?, updated_at=? WHERE id=?').run(
+        folderId,
+        now,
+        existing.id,
+      );
+    else
+      db.prepare(
+        `INSERT INTO workspace_entries (id, parent_id, name, kind, local_path, remote_id, updated_at)
+         VALUES (?, ?, ?, 'file', ?, NULL, ?)`,
+      ).run(randomUUID(), folderId, basename(target), target, now);
+    registered.push(target);
+  }
+  return registered;
+}
