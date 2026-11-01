@@ -80,11 +80,11 @@ https://tiagent.net/update/
 latest.yml
   version: 2.33.0
   url/path: TI-Agent-2.33.0-win-x64.exe
-  size: 175096619
-  sha512: LUIwthQQLu5VFFDsvRJOCf+MV6Z3nbTqWshAepssHvUq7+AfB/sRkinwhGWa7UUXsmNTl1dQaa2B/BDI7VU2Zg==
+  size: 175085138
+  sha512: mT7Vic72iOjGeUB8D1fhaQ9eTj2wWZAybj6sd/pWypibHH+SbNpiP4kcWT+/G3JXsroomhAESenT2KmCs6iOdA==
 
-安装包 SHA256: 7015ae0b2a7ccebf73c0f72a483b8ceb9d2f178337a6dac9348c35dbb77f1e46
-blockmap SHA256: 901a1e1db815b82da2d83cde9f1a635e2a14bb34cf77d56b233f4299cad7129a
+安装包 SHA256: 7804d8a4c5908350234bd3d1e5aeaaa922ae6e9e94ca44f5042d5b2b8e718590
+blockmap SHA256: d69e145e073bb53214f504985c492977b63eb7c71ec8d5d8be8f21022f9072a9
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
