@@ -229,6 +229,8 @@ export interface OpenSessionInput {
   packages?: PackageSource[];
   /** 上下文预算档位（这一轮能带多少历史）：由调用方读好传进来，内核层不碰数据库。 */
   contextBudget?: ContextBudgetTier;
+  /** 会话状态节（当前计划等）：每轮由钩子现取一次，内核层不碰数据库。 */
+  sessionState?: () => string | undefined;
   npmCommand?: string[];
 }
 
@@ -241,7 +243,10 @@ export interface OpenSessionInput {
  * 同一个钩子还负责改身份：Pi 的开场白写死了 pi，用户问「你是什么」模型就自称 Pi。
  * Pi 不允许覆盖 preamble 节，只能把整段提示词换掉再交回去（见 identity.ts）。
  */
-function rulesExtension(dynamicSections?: Record<string, string>) {
+function rulesExtension(
+  dynamicSections?: Record<string, string>,
+  sessionState?: () => string | undefined,
+) {
   return {
     name: 'ti-agent-rules',
     factory: (api: ExtensionAPI) => {
@@ -256,6 +261,11 @@ function rulesExtension(dynamicSections?: Record<string, string>) {
         for (const [name, content] of Object.entries(dynamicSections ?? {})) {
           if (content) options.sections[name] = content;
         }
+        // 会话状态（当前计划等）：每轮现取一次 —— 计划在会话中途会变，
+        // 写死在装配时的内容下轮就是旧的，长任务照样会丢目标。
+        // 节名必须是小写 ASCII（内核按这个规则收自定义节），内容可以是中文。
+        const state = sessionState?.();
+        if (state) options.sections['session_state'] = state;
         // 身份：读取的是当前提示词的渲染结果（含上面的规则与动态节），换掉内核身份再交回去。
         return { systemPrompt: withTiIdentity(event.systemPrompt) };
       });
@@ -312,7 +322,7 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
     ...(input.agentsFilesOverride ? { agentsFilesOverride: input.agentsFilesOverride } : {}),
     // 规则扩展始终挂载；包扩展在有包时才加（两者不冲突，工厂是数组）。
     extensionFactories: [
-      rulesExtension(input.dynamicSections),
+      rulesExtension(input.dynamicSections, input.sessionState),
       ...(input.packages?.length ? packageRuntimeExtensions(pi, agentDir) : []),
     ],
     skillsOverride: (base) => ({

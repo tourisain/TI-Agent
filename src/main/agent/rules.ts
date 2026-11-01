@@ -19,6 +19,12 @@ export const GLOBAL_RULES: readonly string[] = [
   'When proposing a refactor, name the files and the concrete change, and say what it buys; no vague advice',
   'When writing tests, follow the existing test files of that project: same framework, same layout, same naming',
   'When locating a bug, reproduce it first and read the error output; do not guess the cause from the symptom',
+  // 长任务不丢目标：计划每轮都在提示词里，压缩后也带着它。
+  'Keep the plan current with plan_update: when a step fails, the approach changes, or you get blocked, update the plan instead of continuing on the old track',
+  // 别把上轮查清的东西再探测一遍：先读项目记忆。
+  'Before repeating an investigation that may already have been done, read the project memory with the memory tool first',
+  // 区分「证据支持的」与「你推断的」：单点证据不要写成结论。
+  'Separate what the evidence shows from what you infer; when a conclusion rests on one observation, say so and name the check that would confirm it',
   // 上下文被压缩后，早先的细节还在完整会话记录里：找回来，别凭印象编。
   'Earlier turns of this conversation may have been compacted out of context; when you need a detail from them (a file name, an error message, a decision), use recall_history to search the full session transcript instead of guessing',
 ];

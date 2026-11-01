@@ -93,7 +93,18 @@ describe('远程会话环境', () => {
   it('给七个远程工具加本机工具，且不带 ti 命令桥', async () => {
     const options = await agentEnvironment().sessionOptions('p-remote', '/root/proj');
     expect(names(options.customTools)).toEqual(
-      ['bash', 'edit', 'find', 'grep', 'ls', 'read', 'web_fetch', 'web_search', 'write'].sort(),
+      [
+        'bash',
+        'edit',
+        'find',
+        'grep',
+        'ls',
+        'memory',
+        'read',
+        'web_fetch',
+        'web_search',
+        'write',
+      ].sort(),
     );
     expect(options.commandPrefix).toBeUndefined();
     // 远端连接信息是动态内容（随项目变），不进缓存前缀，挪到自定义节里。
@@ -140,6 +151,7 @@ describe('本地会话环境', () => {
     expect(names(options.customTools)).toEqual([
       'bash',
       'edit',
+      'memory',
       'read',
       'search_code',
       'web_fetch',

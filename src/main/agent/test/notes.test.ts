@@ -1,0 +1,109 @@
+// 会话计划与项目记忆：写进去、读回来、跨会话还在。
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  appendMemory,
+  createMemoryTool,
+  createPlanTool,
+  planSection,
+  readMemory,
+  readPlan,
+  writePlan,
+  type Plan,
+} from '../notes';
+
+let root: string;
+
+const plan: Plan = {
+  goal: '把登录流程改好',
+  constraints: ['不要改数据库结构'],
+  steps: [
+    { text: '读现有实现', status: 'done' },
+    { text: '改登录表单', status: 'doing' },
+  ],
+  notes: ['入口在 src/auth/login.ts'],
+};
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'tiAgent-notes-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+});
+
+describe('会话计划', () => {
+  it('写进去能原样读回来', () => {
+    writePlan(root, 's1', plan);
+    expect(readPlan(root, 's1')).toEqual(plan);
+    expect(existsSync(join(root, 'notes', 'plan', 's1.md'))).toBe(true);
+  });
+
+  it('没有计划就没有计划节（空节只会占位置骗人）', () => {
+    expect(readPlan(root, 's2')).toBeUndefined();
+    expect(planSection(root, 's2')).toBeUndefined();
+  });
+
+  it('计划节带着目标、约束与步骤', () => {
+    writePlan(root, 's1', plan);
+    const section = planSection(root, 's1')!;
+    expect(section).toContain('把登录流程改好');
+    expect(section).toContain('不要改数据库结构');
+    expect(section).toContain('[done]读现有实现');
+    expect(section).toContain('[doing]改登录表单');
+  });
+
+  it('文件坏了就当没有计划，不阻断这一轮对话', () => {
+    writePlan(root, 's1', plan);
+    const path = join(root, 'notes', 'plan', 's1.md');
+    require('node:fs').writeFileSync(path, '# 目标\n\n# 步骤\n- [乱写] x\n', 'utf8');
+    expect(readPlan(root, 's1')).toBeUndefined();
+  });
+
+  it('工具写入的是文件，且参数不合法时如实报错', async () => {
+    const tool = createPlanTool(root, 's3')!;
+    const ok = await tool.execute(
+      'call-1',
+      { goal: '目标', steps: [{ text: '一步', status: 'todo' }] },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((ok.content[0] as { text: string }).text).toContain('计划已更新');
+    expect(readPlan(root, 's3')?.goal).toBe('目标');
+
+    const bad = await tool.execute('call-2', { steps: [] }, undefined, undefined, {} as never);
+    expect((bad.content[0] as { text: string }).text).toContain('计划格式不对');
+  });
+});
+
+describe('项目记忆', () => {
+  it('追加后能读回来，按项目分开', () => {
+    appendMemory(root, 'p1', '登录入口在 src/auth/login.ts');
+    expect(readMemory(root, 'p1')).toContain('src/auth/login.ts');
+    expect(readMemory(root, 'p2')).toBe('');
+  });
+
+  it('工具可以写入并读出（跨会话复用同一个项目键）', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    const written = await tool.execute(
+      'call-1',
+      { command: 'append', text: '端口是 8080' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((written.content[0] as { text: string }).text).toContain('已记下');
+    const viewed = await tool.execute(
+      'call-2',
+      { command: 'view' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((viewed.content[0] as { text: string }).text).toContain('端口是 8080');
+  });
+});

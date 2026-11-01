@@ -1232,10 +1232,11 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
           if (!result || result.passed) break;
           verifyFailed = true;
           // 交给模型的是「只给模型看」的消息：不冒充用户发言，界面上也不多一条气泡。
+          // 末尾那句把回路接到计划上：验证没过时先改计划（标 blocked 或换做法），别原地重试。
           await entry.session.sendCustomMessage(
             {
               customType: 'verification',
-              content: result.summary,
+              content: `${result.summary}\n\n（验证没过：先按根因改计划 —— 用 plan_update 把对应的步骤标成 blocked 或写上新的做法，再动手改。）`,
               display: false,
               details: { command: result.steps.map((step) => step.command).join('；'), code: 1 },
             },

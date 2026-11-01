@@ -66,6 +66,16 @@ function rootsOf(context: SandboxContext): string[] {
   return [context.cwd, ...(context.extraRoots ?? [])];
 }
 
+/**
+ * 路径或命令被拒时给模型一条能立刻走的路：允许的目录在哪、接下来怎么做。
+ *
+ * 只说「被拦截了」的话模型只能猜 —— 多一个来回就多花一轮 token，
+ * 画字写到工作区外被卡住就是这么拖出来的。
+ */
+function rootsHint(roots: string[]): string {
+  return `允许的目录：${roots.join('、')}。把文件写到这些目录里，或改用 read/write/edit 工具操作其中的路径。`;
+}
+
 /** 去掉 Pi 拼在命令前面的命令桥前缀，剩下用户真正写的那段。 */
 function userCommand(context: SandboxContext, command: string): string {
   const prefix = context.commandPrefix;
@@ -136,7 +146,7 @@ export function sandboxBashOperations(
           reason,
           durationMs: Date.now() - started,
         });
-        throw new Error(`命令已被 TI Agent 拦截：${reason}。`);
+        throw new Error(`命令已被 TI Agent 拦截：${reason}。${rootsHint(roots)}`);
       }
       rejectedCommands.delete(target);
       // 授权闸门：按会话的授权档位决定要不要用户点头（越界与破坏性命令已在上面拦下）。
@@ -290,7 +300,7 @@ export function sandboxReadOperations(context: SandboxContext) {
           allowed: false,
           reason: decision.reason,
         });
-        throw new Error(`读取已被 TI Agent 拦截：${decision.reason}。`);
+        throw new Error(`读取已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
       }
       let content: Buffer;
       try {
@@ -312,7 +322,8 @@ export function sandboxReadOperations(context: SandboxContext) {
     },
     access: async (absolutePath: string) => {
       const decision = checkPath(context.tier, roots, absolutePath);
-      if (!decision.allowed) throw new Error(`访问已被 TI Agent 拦截：${decision.reason}。`);
+      if (!decision.allowed)
+        throw new Error(`访问已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
       await access(absolutePath);
     },
   };
@@ -332,7 +343,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
         allowed: false,
         reason: decision.reason,
       });
-      throw new Error(`写入已被 TI Agent 拦截：${decision.reason}。`);
+      throw new Error(`写入已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
     }
     // 写前预检：语法有问题就别落盘（坏文件留在磁盘上才是真麻烦）。
     const precheck = await precheckFile(absolutePath, content, context);

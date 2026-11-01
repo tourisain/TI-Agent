@@ -1,6 +1,6 @@
 {
   "name": "ti-agent",
-  "version": "2.34.0",
+  "version": "2.35.0",
   "private": true,
   "description": "TI Agent — a local-first desktop agent workspace",
   "author": "tourisain <tourisain@163.com>",
@@ -28,6 +28,7 @@
     "format:check": "prettier --check .",
     "lint": "oxlint --deny-warnings src scripts",
     "test": "vitest run --passWithNoTests",
+    "eval": "vitest run src/main/agent/test/agent-eval.test.ts",
     "test:remote": "vitest run --config vitest.remote.config.ts",
     "check": "pnpm format:check && pnpm lint && pnpm build && pnpm test",
     "postinstall": "install-electron && node scripts/fix-native-permissions.ts",
