@@ -1,4 +1,5 @@
 import type {
+  ContextBudgetTier,
   ContextCompactionPrefs,
   ExperimentKey,
   IconPreference,
@@ -25,6 +26,9 @@ export const settings = {
     invoke('settings:get-context-compaction') as Promise<ContextCompactionPrefs>,
   setContextCompaction: (prefs: ContextCompactionPrefs) =>
     invoke('settings:set-context-compaction', prefs) as Promise<ContextCompactionPrefs>,
+  getContextBudget: () => invoke('settings:get-context-budget') as Promise<ContextBudgetTier>,
+  setContextBudget: (tier: ContextBudgetTier) =>
+    invoke('settings:set-context-budget', tier) as Promise<ContextBudgetTier>,
   getTheme: () => invoke('settings:get-theme'),
   setTheme: (theme: ThemePreference) => invoke('settings:set-theme', theme),
   getIcon: () => invoke('settings:get-icon'),

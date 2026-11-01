@@ -8,6 +8,8 @@ import {
   type KeybindingOverrides,
 } from '../../shared/keybindings';
 import {
+  CONTEXT_BUDGET_TIERS,
+  type ContextBudgetTier,
   type ContextCompactionPrefs,
   type ExperimentKey,
   type ExperimentState,
@@ -40,7 +42,7 @@ export function removeSetting(key: string): void {
   getDatabase().prepare('DELETE FROM workspace_settings WHERE key=?').run(key);
 }
 
-// 试验功能：总开关 + 子项，一律默认关闭；键缺失或值损坏都算关闭，只有显式写入 '1' 才开启。
+// 试验功能：总开关 + 子项。键缺失或值损坏时按下面的默认值走，只有显式写入 '0' 才关闭。
 // 子项只在总开关开启时生效，调用方用 experimentEnabled 取「实际是否可用」。
 const experimentKeys: Record<ExperimentKey, string> = {
   master: 'experimental-features',
@@ -51,24 +53,28 @@ const experimentKeys: Record<ExperimentKey, string> = {
   verifier: 'experimental-verifier',
 };
 
-// 试验功能一律默认关闭：键缺失即关闭，要显式写 '1' 才开。
-const defaultOff = new Set<ExperimentKey>([
-  'master',
-  'usage-cost',
-  'context-strategy',
-  'checkpoint',
-  'git-sidebar',
-  'verifier',
-]);
+// 默认态：上下文策略与执行-验证-迭代默认开启（这两项已经过验证、收益明确），
+// 总开关也随之默认开，否则它们照样不可用；其余子项仍要用户自己开。
+const experimentDefaults: Record<ExperimentKey, boolean> = {
+  master: true,
+  'usage-cost': false,
+  'context-strategy': true,
+  checkpoint: false,
+  'git-sidebar': false,
+  verifier: true,
+};
 
 /**
- * 读一个试验功能的开关：只认显式写入的 '1'（缺键与写坏的值都算关闭）。
+ * 读一个试验功能的开关：只认显式写入的 '0'/'1'（缺键与写坏的值都按默认值走）。
  *
- * 没登记进 defaultOff 的键一律算关闭：新加子项时忘了登记，也是先关着而不是白送。
+ * 没登记进 experimentDefaults 的键一律算关闭：新加子项时忘了登记，也是先关着而不是白送。
  */
 function experimentOn(key: ExperimentKey): boolean {
-  if (!defaultOff.has(key)) return false;
-  return readSetting(experimentKeys[key]) === '1';
+  if (!(key in experimentDefaults)) return false;
+  const stored = readSetting(experimentKeys[key]);
+  if (stored === '0') return false;
+  if (stored === '1') return true;
+  return experimentDefaults[key];
 }
 
 export function savedExperiments(): ExperimentState {
@@ -210,6 +216,31 @@ export function setContextCompaction(input: unknown): ContextCompactionPrefs {
   const prefs = contextCompactionSchema.parse(input);
   writeSetting('context-compaction', JSON.stringify(prefs));
   return prefs;
+}
+
+// ---------------------------------------------------------------------------
+// 上下文预算：会话允许积累多少历史，也是单次请求工作集的上限
+// ---------------------------------------------------------------------------
+
+const contextBudgetSchema = z.enum(
+  CONTEXT_BUDGET_TIERS.map((tier) => tier.id) as [ContextBudgetTier, ...ContextBudgetTier[]],
+);
+
+/** 档位：默认「跟随模型」——取模型目录里的真实窗口（1M 的模型就用 1M）。 */
+export function getContextBudget(): ContextBudgetTier {
+  try {
+    const raw = readSetting('context-budget');
+    return contextBudgetSchema.catch('auto').parse(raw ?? 'auto');
+  } catch {
+    // 库还没开时不该把整轮对话带崩：按「跟随模型」走。
+    return 'auto';
+  }
+}
+
+export function setContextBudget(input: unknown): ContextBudgetTier {
+  const tier = contextBudgetSchema.parse(input);
+  writeSetting('context-budget', tier);
+  return tier;
 }
 
 /**

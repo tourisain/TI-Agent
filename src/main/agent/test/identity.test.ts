@@ -93,6 +93,11 @@ describe('提示词里的身份', () => {
     // 分节顺序不变：工具与规则仍在文档索引与命令清单之前，动态节仍在最后。
     expect(prompt.indexOf('<rules>')).toBeLessThan(prompt.indexOf('<addendum>'));
   });
+
+  it('这一轮能带多少上下文真的进了内核：目录里没有的模型按 256K 走', () => {
+    // mock-model 不在模型目录里：不知道它真能吃多少，就不假装支持大窗口。
+    expect(session.model?.contextWindow).toBe(256_000);
+  });
 });
 
 describe('身份替换', () => {

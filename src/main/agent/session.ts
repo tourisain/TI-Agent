@@ -48,7 +48,7 @@ import {
   restoreCheckpoint as restoreInRepo,
 } from './checkpoint';
 import { VERIFY_MAX_ROUNDS, runVerifier } from './verifier';
-import { contextCompactionSettings, experimentEnabled } from '../settings/prefs';
+import { contextCompactionSettings, experimentEnabled, getContextBudget } from '../settings/prefs';
 import { savedPricing, sessionCost } from '../settings/pricing';
 import { readChatAttachment, readChatMediaBytes, releaseChatAttachments } from './media';
 import { notifyRunFinished } from '../settings/task-notify';
@@ -1414,7 +1414,7 @@ async function applySelection(id: string) {
   }
   const choice = modelChoice(row(id));
   if (choice.kind !== 'ready') return;
-  const { model, thinking } = await resolveModel(choice.selection);
+  const { model, thinking } = await resolveModel(choice.selection, getContextBudget());
   await entry.session.setModel(model);
   entry.session.setThinkingLevel(thinking);
   entry.providerId = choice.selection.provider.id;

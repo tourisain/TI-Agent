@@ -19,6 +19,8 @@ export const GLOBAL_RULES: readonly string[] = [
   'When proposing a refactor, name the files and the concrete change, and say what it buys; no vague advice',
   'When writing tests, follow the existing test files of that project: same framework, same layout, same naming',
   'When locating a bug, reproduce it first and read the error output; do not guess the cause from the symptom',
+  // 上下文被压缩后，早先的细节还在完整会话记录里：找回来，别凭印象编。
+  'Earlier turns of this conversation may have been compacted out of context; when you need a detail from them (a file name, an error message, a decision), use recall_history to search the full session transcript instead of guessing',
 ];
 
 /**

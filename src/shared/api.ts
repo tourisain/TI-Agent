@@ -100,13 +100,21 @@ export type {
   IconPreference,
   ZoomPreference,
   ExperimentKey,
+  ContextBudgetTier,
   ContextCompactionPrefs,
   ExperimentState,
   TaskNotificationPrefs,
   SettingsApi,
   SettingsSectionId,
 } from './settings';
-export { zoomLevels, fontSizeMin, fontSizeMax, fontSizeDefault, EXPERIMENT_KEYS } from './settings';
+export {
+  zoomLevels,
+  fontSizeMin,
+  fontSizeMax,
+  fontSizeDefault,
+  EXPERIMENT_KEYS,
+  CONTEXT_BUDGET_TIERS,
+} from './settings';
 
 export type { SandboxTier, AuditEvent, KernelSandboxView, KernelTier } from './permissions';
 export { SANDBOX_TIERS, DEFAULT_SANDBOX_TIER } from './permissions';

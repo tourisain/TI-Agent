@@ -10,7 +10,9 @@ import type {
 import type { Model } from '@earendil-works/pi-ai';
 import type { StoredLlmProvider } from '../credentials';
 import { llmModelSettings, LLM_DEFAULT_CONTEXT_WINDOW } from '../../shared/llm-presets';
-import { modelCost, modelThinking } from './model-capabilities';
+import type { ContextBudgetTier } from '../../shared/settings';
+import { modelContextWindow, modelCost, modelThinking } from './model-capabilities';
+import { planContextWindow } from './context-budget';
 import { GLOBAL_RULES, TOOL_RULES } from './rules';
 import { withTiIdentity } from './identity';
 
@@ -85,8 +87,30 @@ function thinkingLevel(effort: string | undefined) {
     : ('max' as const);
 }
 
+/**
+ * 这个模型这一轮能用多少上下文：用户手填 > 预算档位 ∩ 模型真实窗口 > 默认 256K。
+ *
+ * 预算档位是上限，不是许愿：目录里 1M 的模型在 512K 档下只给 512K，
+ * 目录里没有的模型仍按 256K 走（假装支持 6M 只会换来服务端的 400）。
+ */
+function contextWindowFor(
+  provider: StoredLlmProvider,
+  modelId: string,
+  configured: number | undefined,
+  tier: ContextBudgetTier,
+): number {
+  return planContextWindow({
+    configured,
+    modelWindow: modelContextWindow(modelId, provider.presetId),
+    tier,
+  }).window;
+}
+
 /** 把会话选中的提供商注册成 Pi 的 OpenAI 兼容提供商，返回其中的模型与思考档位。 */
-export async function resolveModel({ provider, model: modelId, effort }: SessionModel) {
+export async function resolveModel(
+  { provider, model: modelId, effort }: SessionModel,
+  contextBudget: ContextBudgetTier = 'auto',
+) {
   const runtime = await modelRuntime();
   const capability = modelThinking(modelId, provider.presetId);
   const reasoning = capability
@@ -100,6 +124,8 @@ export async function resolveModel({ provider, model: modelId, effort }: Session
     models: provider.models.map((id) => {
       const model = llmModelSettings(provider, id);
       const cap = modelThinking(id, provider.presetId);
+      // 这一轮能带多少历史：用户手填 > 预算档位 ∩ 模型真实窗口 > 默认 256K。
+      const window = contextWindowFor(provider, id, model.contextWindow, contextBudget);
       return {
         id,
         name: id,
@@ -115,8 +141,10 @@ export async function resolveModel({ provider, model: modelId, effort }: Session
           cacheRead: 0,
           cacheWrite: 0,
         },
-        contextWindow: model.contextWindow ?? LLM_DEFAULT_CONTEXT_WINDOW,
-        maxTokens: model.maxOutputTokens ?? 32000,
+        contextWindow: window,
+        // 最大输出必须小于上下文窗口：窗口跟着模型真实值走（小窗口模型）时，
+        // 内核默认的 32000 会越界，这里按窗口收一收。
+        maxTokens: Math.max(1024, Math.min(model.maxOutputTokens ?? 32000, window - 1024)),
         // 采样参数按模型配置透传：OpenAI 兼容适配器会把它原样并进请求体。
         ...(model.temperature !== undefined
           ? { samplingParams: { temperature: model.temperature } }
@@ -199,6 +227,8 @@ export interface OpenSessionInput {
   disabledTools: string[];
   /** 已启用的 Pi packages（设置 › 插件 › Packages）；为空时不加载任何包。 */
   packages?: PackageSource[];
+  /** 上下文预算档位（这一轮能带多少历史）：由调用方读好传进来，内核层不碰数据库。 */
+  contextBudget?: ContextBudgetTier;
   npmCommand?: string[];
 }
 
@@ -258,7 +288,7 @@ function packageRuntimeExtensions(pi: Sdk, agentDir: string) {
 export async function openPiSession(input: OpenSessionInput): Promise<AgentSession> {
   const pi = await loadPi();
   const runtime = await modelRuntime();
-  const { model, thinking } = await resolveModel(input.selection);
+  const { model, thinking } = await resolveModel(input.selection, input.contextBudget ?? 'auto');
   const agentDir = piAgentDir();
   const settingsManager = pi.SettingsManager.inMemory({
     shellPath: input.shellPath,

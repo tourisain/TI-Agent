@@ -22,10 +22,10 @@ export interface TaskNotificationPrefs {
 }
 
 /**
- * 试验功能：总开关 + 子项。子项只在总开关开启时生效，键缺失一律视为关闭。
+ * 试验功能：总开关 + 子项。子项只在总开关开启时生效。
  *
  * usage-cost = 用量与成本（价格表、花费、检索与缺页统计）；
- * context-strategy = 上下文策略（压缩按钮、压缩前刷新索引、自动压缩阈值）；
+ * context-strategy = 上下文策略（压缩按钮、压缩前刷新索引、自动压缩阈值、上下文预算）；
  * checkpoint = 自动 git 检查点；
  * git-sidebar = 侧边栏显示 Git 分支与改动数（默认关闭）；
  * verifier = 执行-验证-迭代回路（改完代码自动跑一遍验证，失败就交回模型改）。
@@ -40,6 +40,26 @@ export const EXPERIMENT_KEYS = [
 ] as const;
 export type ExperimentKey = (typeof EXPERIMENT_KEYS)[number];
 export type ExperimentState = Record<ExperimentKey, boolean>;
+
+/**
+ * 上下文预算档位：这个会话允许积累多少历史（token），也是单次请求工作集的上限。
+ *
+ * 「跟随模型」取模型目录里的真实窗口（Claude Sonnet 5 等 1M、Gemini 1M+），
+ * 目录里没有的模型退回 256K。512K 与 1M 是真实存在的模型窗口。
+ *
+ * 6M 与 12M 没有任何模型支持单次发这么多（Anthropic 1M 已是上限，Gemini 1M+ 同量级），
+ * 它们指的是**会话记忆总量**：超出工作集的历史仍完整留在会话记录里，模型可以用
+ * recall_history 工具按需找回来 —— 这才是「6M 上下文」真实可行的形态。
+ */
+export const CONTEXT_BUDGET_TIERS = [
+  { id: 'auto', label: '跟随模型', tokens: 0 },
+  { id: '256k', label: '256K', tokens: 256_000 },
+  { id: '512k', label: '512K', tokens: 512_000 },
+  { id: '1m', label: '1M', tokens: 1_000_000 },
+  { id: '6m', label: '6M', tokens: 6_000_000 },
+  { id: '12m', label: '12M', tokens: 12_000_000 },
+] as const;
+export type ContextBudgetTier = (typeof CONTEXT_BUDGET_TIERS)[number]['id'];
 
 /** 上下文策略（试验功能）：自动压缩的余量与保留量，单位 token。 */
 export interface ContextCompactionPrefs {
@@ -58,6 +78,9 @@ export interface SettingsApi {
   /** 上下文策略：自动压缩的余量与保留量。 */
   getContextCompaction(): Promise<ContextCompactionPrefs>;
   setContextCompaction(prefs: ContextCompactionPrefs): Promise<ContextCompactionPrefs>;
+  /** 上下文预算档位：这个会话允许积累多少历史，也是单次请求工作集的上限。 */
+  getContextBudget(): Promise<ContextBudgetTier>;
+  setContextBudget(tier: ContextBudgetTier): Promise<ContextBudgetTier>;
   /** 模型价格表文本（每行「模型id 输入 输出 缓存读」，单位元/百万 token）。 */
   getPricing(): Promise<string>;
   setPricing(text: string): Promise<string>;

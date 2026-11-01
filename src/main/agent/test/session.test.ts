@@ -575,6 +575,13 @@ describe('试验功能：总开关关着时子项一律不生效', () => {
       .run('experimental-features', '1');
   }
 
+  /** 关掉试验功能的总开关（它现在默认开着，要显式关）。 */
+  function disableMaster() {
+    state
+      .db!.prepare('INSERT OR REPLACE INTO workspace_settings VALUES (?, ?)')
+      .run('experimental-features', '0');
+  }
+
   /** 打开试验功能的子项（总开关不动）。 */
   function enableSubs(...keys: string[]) {
     for (const key of keys) {
@@ -589,6 +596,7 @@ describe('试验功能：总开关关着时子项一律不生效', () => {
 
   it('子项开着但总开关关着：检查点、验证回路、索引刷新都不做', async () => {
     state.configured = true;
+    disableMaster();
     enableSubs('checkpoint', 'verifier', 'context-strategy');
     const chat = newSession(null, 'chat');
     checkpoint.create.mockClear();

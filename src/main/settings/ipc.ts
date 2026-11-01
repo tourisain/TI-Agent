@@ -5,6 +5,7 @@ import { checkWorkspaceSender } from '../ipc';
 import {
   getAgentInstruction,
   getContextCompaction,
+  getContextBudget,
   getKeybindingOverrides,
   getTaskNotificationPrefs,
   iconSchema,
@@ -21,6 +22,7 @@ import {
   savedTheme,
   savedZoom,
   setAgentInstruction,
+  setContextBudget,
   setContextCompaction,
   setKernelTier,
   setSandboxTier,
@@ -65,6 +67,15 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-context-compaction', (event, value) => {
     checkWorkspaceSender(event);
     return setContextCompaction(value);
+  });
+  // 上下文预算档位：会话能积累多少历史，也是单次请求工作集的上限。
+  ipcMain.handle('settings:get-context-budget', (event) => {
+    checkWorkspaceSender(event);
+    return getContextBudget();
+  });
+  ipcMain.handle('settings:set-context-budget', (event, value) => {
+    checkWorkspaceSender(event);
+    return setContextBudget(value);
   });
   // 模型价格表（试验功能）：手填每百万 token 单价，把用量换算成钱。
   ipcMain.handle('settings:get-pricing', (event) => {

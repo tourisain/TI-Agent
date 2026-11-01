@@ -172,6 +172,16 @@ export function modelCost(
 }
 
 /**
+ * 模型目录里的真实上下文窗口（models.dev 生成物）：认不到返回 undefined。
+ *
+ * 「上下文预算」按它回落：目录里 1M 的模型才给 1M，目录里没有的模型仍按
+ * 256K 走 —— 假装一个模型有 6M 窗口只会换来服务端的 400。
+ */
+export function modelContextWindow(model: string, presetId?: string | null): number | undefined {
+  return findModel(model, presetId)?.contextWindow;
+}
+
+/**
  * 生效档位：目录说了算；用户手勾的只是在真实档位里做减法。
  * 目录里没有的模型就只能靠用户手勾，空列表＝不显示思考强度。
  */

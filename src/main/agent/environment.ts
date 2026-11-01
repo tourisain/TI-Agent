@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { getDatabase } from '../database';
 import { storageDirectory } from '../storage';
-import { getAgentInstruction } from '../settings/prefs';
+import { getAgentInstruction, getContextBudget } from '../settings/prefs';
 import { remoteProjectOf } from '../workspace/api';
 import { remoteById, targetOf } from '../remotes/api';
 import { remoteTools } from '../remotes/operations';
@@ -30,7 +30,8 @@ import { prepareKernelSandbox } from './kernel-sandbox';
 import { createCodeSearchTool } from './code-search';
 import { projectOverview } from './project-overview';
 import { documentPython } from '../documents/runtime';
-import { savedKernelTier, savedSandboxTier } from '../settings/prefs';
+import { savedKernelTier, savedSandboxTier, experimentEnabled } from '../settings/prefs';
+import { createRecallTool } from './memory-recall';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
 let bridge: ReturnType<typeof startDomainBridge> | undefined;
@@ -139,6 +140,8 @@ export function agentEnvironment() {
           ),
           // 联网搜索与 MCP 都在本机跑，与项目在不在远端无关，照旧给上。
           customTools: [...webTools, ...mcpTools(), ...(await remoteTools(cwd, target))],
+          // 上下文预算：这一轮能带多少历史（远端模型同样受它约束）。
+          contextBudget: getContextBudget(),
           ...packages,
         };
       }
@@ -151,6 +154,10 @@ export function agentEnvironment() {
       const tier = savedSandboxTier();
       const kernelTier = savedKernelTier();
       const kernel = await prepareKernelSandbox(cwd, tier, kernelTier, shellPath);
+      // 召回工具只在「上下文策略」开着时挂上：它是为了找回被压缩掉的历史。
+      const recallTool = experimentEnabled('context-strategy')
+        ? createRecallTool(sessionId ?? null)
+        : null;
       return {
         // 命令清单直接进提示词：模型不必先跑一轮 ti help 才知道有哪些能力。
         // 这两段都是静态的（同一份安装对所有会话一样），留在缓存前缀里。
@@ -176,6 +183,9 @@ export function agentEnvironment() {
           ...webTools,
           ...mcpTools(),
           createCodeSearchTool(cwd, sessionId ?? null),
+          // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
+          // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
+          ...(recallTool ? [recallTool] : []),
           ...(await createSandboxTools({
             cwd,
             tier,
@@ -187,6 +197,8 @@ export function agentEnvironment() {
             kernelTier,
           })),
         ],
+        // 上下文预算：这一轮能带多少历史。
+        contextBudget: getContextBudget(),
         ...packages,
       };
     },

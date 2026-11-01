@@ -18,19 +18,24 @@ beforeEach(() => {
 });
 
 describe('试验功能开关', () => {
-  it('默认全关：键缺失即关闭', () => {
+  it('默认：上下文策略与执行-验证-迭代开着，其余关着', () => {
     expect(savedExperiments()).toEqual({
-      master: false,
+      master: true,
       'usage-cost': false,
-      'context-strategy': false,
+      'context-strategy': true,
       checkpoint: false,
       'git-sidebar': false,
-      verifier: false,
+      verifier: true,
     });
-    for (const key of EXPERIMENT_KEYS) expect(experimentEnabled(key)).toBe(false);
+    expect(experimentEnabled('context-strategy')).toBe(true);
+    expect(experimentEnabled('verifier')).toBe(true);
+    expect(experimentEnabled('usage-cost')).toBe(false);
+    expect(experimentEnabled('checkpoint')).toBe(false);
+    expect(experimentEnabled('git-sidebar')).toBe(false);
   });
 
   it('总开关关着时，子项自己开着也一律不可用', () => {
+    setExperiment('master', false);
     for (const key of SUB_KEYS) setExperiment(key, true);
     expect(experimentEnabled('master')).toBe(false);
     for (const key of SUB_KEYS) expect(experimentEnabled(key)).toBe(false);
@@ -50,17 +55,22 @@ describe('试验功能开关', () => {
 
   it('总开关开着但子项没开，子项仍不可用', () => {
     setExperiment('master', true);
-    for (const key of SUB_KEYS) expect(experimentEnabled(key)).toBe(false);
+    for (const key of SUB_KEYS) {
+      setExperiment(key, false);
+      expect(experimentEnabled(key)).toBe(false);
+    }
   });
 
-  it('值写坏的开关按关闭算', () => {
+  it('值写坏的开关按默认值算', () => {
     database
       .prepare("INSERT INTO workspace_settings VALUES ('experimental-features', 'broken')")
       .run();
     database
       .prepare("INSERT INTO workspace_settings VALUES ('experimental-checkpoint', 'broken')")
       .run();
-    expect(experimentEnabled('master')).toBe(false);
+    // 总开关的默认值是开：写坏了按默认值走。
+    expect(experimentEnabled('master')).toBe(true);
+    // 检查点的默认值是关：写坏了按默认值走。
     expect(experimentEnabled('checkpoint')).toBe(false);
   });
 });

@@ -58,12 +58,12 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.33.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.34.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.34.0-win-x64.exe.blockmap
+├── TI-Agent-2.33.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.33.0-win-x64.exe.blockmap
-├── TI-Agent-2.32.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.32.0-win-x64.exe.blockmap
-├── TI-Agent-2.31.0-win-x64.exe           ← 再上一版
-└── TI-Agent-2.31.0-win-x64.exe.blockmap
+├── TI-Agent-2.32.0-win-x64.exe           ← 再上一版
+└── TI-Agent-2.32.0-win-x64.exe.blockmap
 ```
 
 理由：

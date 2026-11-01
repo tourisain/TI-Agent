@@ -37,30 +37,33 @@ beforeEach(() => {
   database.exec('CREATE TABLE workspace_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
 });
 
-it('试验功能一律默认关闭，键缺失即关闭', () => {
+it('上下文策略与执行-验证-迭代默认开启，其余默认关闭', () => {
   expect(savedExperiments()).toEqual({
-    master: false,
+    master: true,
     'usage-cost': false,
-    'context-strategy': false,
+    'context-strategy': true,
     checkpoint: false,
     'git-sidebar': false,
-    verifier: false,
+    verifier: true,
   });
+  // 写坏的值按默认值算（不是一律关闭）。
   insert("INSERT INTO workspace_settings VALUES ('experimental-features', 'broken')");
-  expect(savedExperiments().master).toBe(false);
+  expect(savedExperiments().master).toBe(true);
   expect(setExperiment('master', false).master).toBe(false);
   expect(setExperiment('master', true).master).toBe(true);
 });
 
-it('每个子项有自己的开关，默认都要显式打开', () => {
+it('每个子项有自己的开关', () => {
   expect(setExperiment('checkpoint', true).checkpoint).toBe(true);
   expect(setExperiment('checkpoint', false).checkpoint).toBe(false);
   expect(setExperiment('git-sidebar', true)['git-sidebar']).toBe(true);
   expect(setExperiment('usage-cost', true)['usage-cost']).toBe(true);
-  expect(setExperiment('context-strategy', true)['context-strategy']).toBe(true);
+  expect(setExperiment('context-strategy', false)['context-strategy']).toBe(false);
+  expect(setExperiment('verifier', false).verifier).toBe(false);
 });
 
 it('总开关关着时子项一律不可用，子项自己开着也不算数', () => {
+  setExperiment('master', false);
   setExperiment('usage-cost', true);
   expect(experimentEnabled('usage-cost')).toBe(false);
   setExperiment('master', true);
@@ -70,7 +73,7 @@ it('总开关关着时子项一律不可用，子项自己开着也不算数', (
 });
 
 it('treats the master switch as off once it is turned off', () => {
-  expect(experimentEnabled('master')).toBe(false);
+  expect(experimentEnabled('master')).toBe(true);
   setExperiment('master', true);
   expect(experimentEnabled('master')).toBe(true);
   setExperiment('master', false);

@@ -229,6 +229,8 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
   - **用量与成本**：花费**默认按模型目录的官方费率自动算**（`model-capabilities.ts` 里的 models.dev 目录条目带每百万 token 单价，注册 Pi 模型时填进 `model.cost`，内核自己算本会话花费）；目录里的费率是美元口径，按固定汇率折成人民币并标成估算值（≈）。手填价格表（`src/main/settings/pricing.ts`，每行「模型id 输入 输出 缓存读」，单位元/百万 token，存 `workspace_settings` 的 `model-pricing` 键 —— **不动数据库 schema**）降级为覆盖：填了的模型按填的算，没填的走目录费率；目录里没有的模型只能手填。行为统计照旧。
   - **行为统计口径**（`src/main/agent/session-stats.ts`）：工具调用数取自 `tool_execution_start` 事件（覆盖全部工具，含内置的）；检索与命中在 `search_code` 里记；**缺页＝模型要的证据没拿到**，三种口径：检索没命中、模块路径解析不到、目标文件读不到。
   - **上下文策略**：会话内多一个「压缩上下文」按钮（原先只能敲 `/compact`）；压缩前用 1.5 秒预算刷新一次仓库索引（`refreshRepoIndex`），压缩后的检索拿得到最新符号。**自动压缩的阈值可配**：内核的 `CompactionSettings`（`reserveTokens` 留多少余量、`keepRecentTokens` 保留最近多少原样）经 `SettingsManager` 传进去，设置里两个数字框可改，对新会话生效。
+  - **上下文预算把窗口抬到模型真实上限**（`src/main/agent/context-budget.ts`）：窗口按「用户手填 > 预算档位 ∩ 模型目录里的真实窗口 > 默认 256K」取小。模型目录（models.dev 生成物）里 Claude Sonnet 5 / Opus 4.6+ 之类是 1M、Gemini 4 是 1M+，所以「跟随模型」默认就让 1M 模型按 1M 走；目录里没有的模型仍按 256K —— **假装一个模型有 6M 窗口只会换来服务端的 400**。最大输出也跟着窗口收（`maxTokens < contextWindow` 是配置层的硬规则）。
+  - **6M/12M 指会话记忆总量，不是单次请求**：没有任何模型支持一次发 6M token，所以这两个档位做的是「工作集仍按模型窗口走，超出窗口的历史完整留在会话记录里，模型按需召回」—— 与 Anthropic 的服务端压缩、Letta/MemGPT 的虚拟上下文同一思路。实现是 `src/main/agent/memory-recall.ts`：记忆就是 Pi 的会话记录本身（JSONL 追加写，压缩不改写历史），不另存一份；检索是本机 BM25 关键词打分（中文按二元组，不引依赖、不联网），以 `recall_history` 工具挂给模型，提示词里另有一条规则告诉模型「要找早先的细节就搜，别凭印象编」。记忆预算之外的最老记录不再可召回，工具会如实说有几条被裁掉。
   - **自动检查点**（`src/main/agent/checkpoint.ts`）：每轮结束在独立 ref（`refs/ti-agent/checkpoints/<会话 id>`）上留一份工作区快照。三条底线：**不进用户的分支历史**（`git log` 里看不到）、**不动用户的工作区与暂存区**（快照用临时 `GIT_INDEX_FILE` 造）、**不动用户的 HEAD**（检查点是自己的提交链）。恢复只改工作区文件（`git restore --worktree`，不带 `--staged`），恢复前列出会动的文件让用户确认；**检查点之后新建的文件不会被删**（删用户文件的风险高于留着）。未跟踪文件超过 3000 个就跳过打点（多半是没忽略 `node_modules`，整体打包会拖死主进程）。
     - **验证没过的检查点会被标出来**：标签后缀「（验证未通过）」—— 用户一眼知道哪份快照是坏状态，回退到上一份即可（检查点与执行-验证-迭代因此合到一处）。
     - 已知上限：快照里的行尾按仓库自己的 `core.autocrlf` 归一化 —— 恢复出来的文件行尾可能与打点那一刻的工作区不同（内容一致，行尾可能不一致）。
@@ -240,6 +242,8 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
   - **这一轮的做法与出处**（GitHub 上找到的成熟做法，借鉴而不整装）：
     - 用量与成本参考 `getagentseal/codeburn`（按模型/项目/任务拆 token 与花费）、`xiufengsun/TokenTracker`（本地优先的用量追踪）、`Angelyeye/dsh-cost-tracker`（人民币计价）。**关键收获**：费率不该让用户手填 —— 官方目录里本来就有，于是直接读目录（`BerriAI/litellm` 的价格表与 models.dev 同源，目录已随内核打包，不必联网取）。
     - 上下文策略参考 `stainless-code/lossless`（近期内容原样留着、老的换成可导航的摘要）与 `penfieldlabs/PENpi`（FIFO 窗口代替一刀切压缩）—— 对应内核的 `keepRecentTokens`；工具结果裁剪与 token 预算分配器属于内核上下文组装的活，本轮不做。
+    - **把上下文做大这轮查的是官方口径**（2026-11）：Anthropic 的 1M 已是 **默认**（Sonnet 5 / Sonnet 4.6 / Opus 4.6+ 等，不需要 beta 头，标准定价），其它模型 200K；**服务端压缩**（beta）让对话能**越过上下文窗口限制**继续；**上下文感知**会自动把 `<budget:token_budget>N</budget:token_budget>` 与剩余额度注入系统提示；**context editing** 负责清理旧工具结果与思考块；「context rot」说明 token 越多准确率与召回率越低（所以大窗口不等于更好的结果）。Gemini 侧是 1M+（Gemini 4 的 1M 由输入/思考/输出共享），官方也明确「不需要的 token 就别传」。
+    - GitHub 上的可借鉴项目：`xhluca/session-migrate`（18 个 harness 的会话迁移）、`Meirtz/Awesome-Context-Engineering`（上下文工程综述）、`Windy3f3f3f3f/how-claude-code-works`（Claude Code 上下文工程剖析）、`Don-Works/pi-context-budget`（Pi 扩展：裁掉旧思考块与过期工具输出）、`gordonbrander/pi-memory-blocks` 与 `joshuadavidthomas/opencode-agent-memory`（Letta 风格记忆块）、`HiAgent2024/HiAgent` 与 `TiMEM-AI/TiMEM`（长程任务的层级记忆）、`ACE`（自演化的上下文 playbook）。共同结论：**超过模型窗口靠分层与召回，不靠把数字调大**。
     - 检查点与侧边栏 Git 参考 OpenHands 的 MicroGit（影子仓库）与 aider 的 `/undo`：**共同点是「不污染用户历史」**，所以检查点继续挂在独立 ref 上；统一到一处的是「一个 git 面板看全貌」与「验证失败标出坏快照」。
     - 执行-验证-迭代参考 SWE-agent / OpenHands 的验证回路：验证必须独立于模型自己说的「改好了」，失败要带机器可读的结果交回模型。
     - 清除缓存参考各类缓存清理器的做法：**先说清清掉会失去什么，再让用户点**；于是按类目（界面缓存 / 崩溃日志 / 仓库索引）列出占用与说明，每类能单独清，也能一次全清。

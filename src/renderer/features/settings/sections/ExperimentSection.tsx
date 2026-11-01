@@ -2,7 +2,12 @@
 // 子项只在总开关开启时生效；每个子项都能单独关掉，不影响别的。
 import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
-import type { ContextCompactionPrefs, ExperimentKey } from '../../../../shared/api';
+import type {
+  ContextBudgetTier,
+  ContextCompactionPrefs,
+  ExperimentKey,
+} from '../../../../shared/api';
+import { CONTEXT_BUDGET_TIERS } from '../../../../shared/api';
 import { useExperimental } from '../experimental';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
@@ -20,7 +25,8 @@ const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description
   {
     key: 'context-strategy',
     title: '上下文策略',
-    description: '会话内可直接压缩上下文，压缩前自动刷新仓库索引。',
+    description:
+      '会话内可直接压缩上下文，压缩前自动刷新仓库索引；可调上下文预算，并给模型挂上召回工具，让被压缩掉的历史随时找得回来。',
   },
   {
     key: 'checkpoint',
@@ -36,7 +42,7 @@ const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description
     key: 'verifier',
     title: '执行-验证-迭代',
     description:
-      '一轮改完代码后自动跑一遍项目自带的验证（测试 / 类型检查）；没过就把结果交回模型改，最多两轮。默认关闭。',
+      '一轮改完代码后自动跑一遍项目自带的验证（测试 / 类型检查）；没过就把结果交回模型改，最多两轮。',
   },
 ];
 
@@ -102,12 +108,14 @@ export function ExperimentSection() {
 }
 
 /**
- * 上下文策略：自动压缩的余量（留多少 token 给模型）与保留量（最近多少 token 原样留着）。
+ * 上下文策略：上下文预算档位 + 自动压缩的余量（留多少 token 给模型）与保留量
+ * （最近多少 token 原样留着）。
  *
  * 余量越大越早压缩，省 token 但丢历史；保留量越大近期的对话越完整，摘要越短。
  */
 function ContextStrategyEditor() {
   const [prefs, setPrefs] = useState<ContextCompactionPrefs | null>(null);
+  const [budget, setBudget] = useState<ContextBudgetTier | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -115,6 +123,10 @@ function ContextStrategyEditor() {
       .getContextCompaction()
       .then(setPrefs)
       .catch(() => setPrefs(null));
+    void window.tiAgent?.settings
+      .getContextBudget()
+      .then(setBudget)
+      .catch(() => setBudget(null));
   }, []);
 
   const update = async (next: Partial<ContextCompactionPrefs>) => {
@@ -123,6 +135,17 @@ function ContextStrategyEditor() {
     setBusy(true);
     try {
       setPrefs(await window.tiAgent!.settings.setContextCompaction(merged));
+    } catch (cause) {
+      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateBudget = async (tier: ContextBudgetTier) => {
+    setBusy(true);
+    try {
+      setBudget(await window.tiAgent!.settings.setContextBudget(tier));
     } catch (cause) {
       showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
     } finally {
@@ -140,6 +163,27 @@ function ContextStrategyEditor() {
         </p>
       </div>
       <div className="grid gap-3">
+        <label className="grid gap-1 text-13">
+          上下文预算
+          <select
+            aria-label="上下文预算"
+            className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            disabled={busy || budget === null}
+            onChange={(event) => void updateBudget(event.target.value as ContextBudgetTier)}
+            value={budget ?? 'auto'}
+          >
+            {CONTEXT_BUDGET_TIERS.map((tier) => (
+              <option key={tier.id} value={tier.id}>
+                {tier.label}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs leading-relaxed text-ink-3">
+            这一轮能带多少历史，以及会话能记住多少历史。跟随模型＝按模型真实窗口（1M 的模型就用
+            1M）； 512K 与 1M 需要模型真支持，超出模型的会被自动回落。6M 与 12M
+            指会话记忆总量：超出窗口的历史仍完整留着， 模型可以用召回工具找回来。
+          </span>
+        </label>
         <label className="grid gap-1 text-13">
           自动压缩余量（token）
           <input
