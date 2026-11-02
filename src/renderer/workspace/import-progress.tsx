@@ -49,8 +49,11 @@ export function ImportProgressCard() {
       className="pointer-events-auto fixed bottom-4 right-4 z-[70] flex items-center gap-3 rounded-window bg-surface px-4 py-3 text-13 text-ink shadow-overlay"
     >
       <span className="max-w-64 truncate">
-        正在导入 {state.done}/{state.total}
-        {state.name ? `：${state.name}` : ''}
+        {t('auto.ee00a0ad', '正在导入 {{0}}/{{1}}{{2}}', {
+          0: state.done,
+          1: state.total,
+          2: state.name ? `：${state.name}` : '',
+        })}
       </span>
       <Button
         onClick={() => void window.tiAgent?.workspace.cancelImport()}

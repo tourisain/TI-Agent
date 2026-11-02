@@ -259,7 +259,9 @@ export function ProjectSessionNav({
                   <DropdownMenuLabel className="break-words text-13 text-ink">
                     {label}
                   </DropdownMenuLabel>
-                  <DropdownMenuLabel>{sessions.length} 个对话</DropdownMenuLabel>
+                  <DropdownMenuLabel>
+                    {t('auto.5ceae441', '{{0}} 个对话', { 0: sessions.length })}
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => onOpenProject(key)}>
                     <FolderOpen />
@@ -320,7 +322,8 @@ export function ProjectSessionNav({
                       )
                     }
                   >
-                    <FolderOpen />在 {fileManagerName()} 中显示
+                    <FolderOpen />
+                    {t('auto.fe866ed8', '在 {{0}} 中显示', { 0: fileManagerName() })}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {/* 「新建对话」由悬停按钮承担，不进菜单；行点击用于展开/折叠会话组。 */}

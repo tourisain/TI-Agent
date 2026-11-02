@@ -34,7 +34,9 @@ export function StepModelImportDialog({
             {t('auto.c710bb53', '导入模型')}
           </Dialog.Title>
           <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-ink-3">
-            勾选要加入配置的模型，最多保留 {LLM_MODEL_LIMIT} 个。
+            {t('auto.2af71176', '勾选要加入配置的模型，最多保留 {{0}} 个。', {
+              0: LLM_MODEL_LIMIT,
+            })}
           </Dialog.Description>
           <Picker onConfirm={onConfirm} options={options} preselected={preselected} />
         </Dialog.Content>
@@ -101,8 +103,10 @@ function Picker({
         )}
       </div>
       <p className="text-xs text-ink-3" role="status">
-        已选 {picked.length} 个
-        {dropped > 0 ? t('auto.6973bfb6', '，超出的 {{0}} 个不会被导入', { 0: dropped }) : ''}
+        {t('auto.df3c8d18', '已选 {{0}} 个{{1}}', {
+          0: picked.length,
+          1: dropped > 0 ? t('auto.6973bfb6', '，超出的 {{0}} 个不会被导入', { 0: dropped }) : '',
+        })}
       </p>
       <div className="flex items-center justify-end gap-2">
         <Dialog.Close asChild>
@@ -111,7 +115,7 @@ function Picker({
           </Button>
         </Dialog.Close>
         <Button disabled={picked.length === 0} onClick={() => onConfirm(picked)} size="sm">
-          导入所选 {picked.length} 个
+          {t('auto.bd9fc0e4', '导入所选 {{0}} 个', { 0: picked.length })}
         </Button>
       </div>
     </div>

@@ -150,7 +150,7 @@ export function EventDetailDialog({
                 {detail.lesson.credits != null ? (
                   <div className="flex items-start gap-2">
                     <GraduationCap className="mt-0.5 size-4 shrink-0 text-ink-3" />
-                    <span>{detail.lesson.credits} 学分</span>
+                    <span>{t('auto.c51cade4', '{{0}} 学分', { 0: detail.lesson.credits })}</span>
                   </div>
                 ) : null}
               </>
@@ -202,7 +202,8 @@ export function EventDetailDialog({
                 size="sm"
                 variant="outline"
               >
-                <CircleCheckBig className="size-3.5" />在 TODO 中查看
+                <CircleCheckBig className="size-3.5" />
+                {t('auto.af61e123', '在 TODO 中查看')}
               </Button>
             </div>
           ) : null}

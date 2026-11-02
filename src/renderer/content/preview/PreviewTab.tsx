@@ -129,7 +129,7 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
   if (!parsePreviewTabId(tabId))
     return (
       <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6 text-13 text-ink-3">
-        无效的预览标签：{tabId}
+        {t('auto.05a8c0a5', '无效的预览标签：{{0}}', { 0: tabId })}
       </div>
     );
   if (!doc || !content)

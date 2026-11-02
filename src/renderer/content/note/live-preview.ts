@@ -93,7 +93,9 @@ class MermaidWidget extends WidgetType {
       },
       (error: unknown) => {
         element.classList.add('cm-md-mermaid-error');
-        element.textContent = `mermaid 语法错误：${error instanceof Error ? error.message : String(error)}`;
+        element.textContent = t('auto.d323da41', 'mermaid 语法错误：{{0}}', {
+          0: error instanceof Error ? error.message : String(error),
+        });
       },
     );
     return element;

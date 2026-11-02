@@ -170,17 +170,19 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                   {[
                     scheduleText(task.schedule),
                     t('auto.a983ad72', '上次 {{0}}', { 0: formatMoment(task.lastRunAt) }),
-                    `下次 ${
-                      !task.enabled
+                    t('auto.77783695', '下次 {{0}}', {
+                      0: !task.enabled
                         ? t('auto.a8c3698b', '已停用')
                         : task.nextRunAt
                           ? formatMoment(task.nextRunAt)
-                          : t('auto.d79b1d0e', '已结束')
-                    }`,
+                          : t('auto.d79b1d0e', '已结束'),
+                    }),
                   ].join(' · ')}
                 </p>
                 {task.lastError ? (
-                  <p className="text-2xs text-red">上次执行失败：{task.lastError}</p>
+                  <p className="text-2xs text-red">
+                    {t('auto.9a53515b', '上次执行失败：{{0}}', { 0: task.lastError })}
+                  </p>
                 ) : null}
               </li>
             ))}

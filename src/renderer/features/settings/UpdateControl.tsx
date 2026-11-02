@@ -24,7 +24,7 @@ export function UpdateControl() {
         // 第二行才是当前进展，role=status 让读屏在检查与下载途中播报变化。
         description={
           <span className="grid gap-0.5">
-            <span>当前版本 {state.currentVersion}</span>
+            <span>{t('auto.8882754f', '当前版本 {{0}}', { 0: state.currentVersion })}</span>
             {view.status ? <span role="status">{view.status}</span> : null}
           </span>
         }
@@ -56,7 +56,9 @@ export function UpdateControl() {
         ) : null}
         {/* 强制更新：自动下载中也要让用户知道进度条不是卡住。 */}
         {state.backup?.status === 'saved' && state.backup.path ? (
-          <span className="text-2xs text-ink-3">已备份到 {state.backup.path}</span>
+          <span className="text-2xs text-ink-3">
+            {t('auto.3110d3cc', '已备份到 {{0}}', { 0: state.backup.path })}
+          </span>
         ) : null}
       </SettingRow>
     </SettingsGroup>

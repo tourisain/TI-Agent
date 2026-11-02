@@ -100,7 +100,7 @@ export function DocxPreview({ url }: { url: string }) {
             role="alert"
             className="absolute inset-x-0 top-0 break-words bg-surface p-3 text-13 text-red"
           >
-            文档打开失败：{error}
+            {t('auto.432a9b43', '文档打开失败：{{0}}', { 0: error })}
             <button className="ml-2 underline" onClick={() => setAttempt((value) => value + 1)}>
               {t('auto.b8784c8d', '重试')}
             </button>

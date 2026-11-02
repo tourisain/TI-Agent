@@ -64,7 +64,9 @@ export function DocumentToolbar({
           title={t('auto.f58a2706', '截止 {{0}}', { 0: new Date(dueAt).toLocaleString('zh-CN') })}
         >
           <Clock className="size-3 shrink-0" />
-          <span className="max-w-40 truncate">截止 {new Date(dueAt).toLocaleString('zh-CN')}</span>
+          <span className="max-w-40 truncate">
+            {t('auto.f58a2706', '截止 {{0}}', { 0: new Date(dueAt).toLocaleString('zh-CN') })}
+          </span>
         </span>
       )}
       <span

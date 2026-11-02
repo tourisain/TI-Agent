@@ -185,7 +185,10 @@ export function WeekCalendar({
                 <span>{day}</span>
                 {date ? (
                   <span className="text-xs font-normal text-ink-3">
-                    {date.getMonth() + 1}月{date.getDate()}日
+                    {t('auto.c117f71e', '{{0}}月{{1}}日', {
+                      0: date.getMonth() + 1,
+                      1: date.getDate(),
+                    })}
                   </span>
                 ) : null}
               </h2>
@@ -274,9 +277,15 @@ function LessonBlock({
       {/* 原生 title 不支持富文本与可靠换行，改用共享的 Radix Tooltip 展示完整信息。 */}
       <TooltipContent className="grid gap-0.5 px-3 py-2 text-left font-normal">
         <strong className="font-semibold">{lesson.courseName}</strong>
-        {lesson.teacher ? <span>教师：{lesson.teacher}</span> : null}
-        <span>教室：{lesson.classroom || t('auto.dcca89cc', '地点未定')}</span>
-        <span>周次：{lesson.weeksText}</span>
+        {lesson.teacher ? (
+          <span>{t('auto.5fb71c12', '教师：{{0}}', { 0: lesson.teacher })}</span>
+        ) : null}
+        <span>
+          {t('auto.d84e631f', '教室：{{0}}', {
+            0: lesson.classroom || t('auto.dcca89cc', '地点未定'),
+          })}
+        </span>
+        <span>{t('auto.af4265ee', '周次：{{0}}', { 0: lesson.weeksText })}</span>
       </TooltipContent>
     </Tooltip>
   );
@@ -369,7 +378,9 @@ function LocalEventBlock({
       <TooltipContent className="grid gap-0.5 px-3 py-2 text-left font-normal">
         <strong className="font-semibold">{event.title}</strong>
         <span>{formatEventRange(event)}</span>
-        {event.location ? <span>地点：{event.location}</span> : null}
+        {event.location ? (
+          <span>{t('auto.412dc499', '地点：{{0}}', { 0: event.location })}</span>
+        ) : null}
       </TooltipContent>
     </Tooltip>
   );
@@ -404,7 +415,7 @@ function MobileLesson({
         <strong className="block font-semibold text-inherit">
           {`${Math.floor(start / 60)}`.padStart(2, '0')}:{`${start % 60}`.padStart(2, '0')}
         </strong>
-        {lesson.startPeriod}–{lesson.endPeriod}节
+        {t('auto.1542ec43', '{{0}}–{{1}}节', { 0: lesson.startPeriod, 1: lesson.endPeriod })}
       </div>
       <div className="min-w-0 pl-3">
         <strong className="block break-words">{lesson.courseName}</strong>

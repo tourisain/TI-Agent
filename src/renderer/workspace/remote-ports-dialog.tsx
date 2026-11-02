@@ -130,7 +130,7 @@ export function RemotePortsDialog({
                           ) : (
                             <Square />
                           )}
-                          停止
+                          {t('auto.ca4d973c', '停止')}
                         </Button>
                       </>
                     ) : (
@@ -145,7 +145,7 @@ export function RemotePortsDialog({
                         ) : (
                           <ExternalLink />
                         )}
-                        打开
+                        {t('auto.c771248e', '打开')}
                       </Button>
                     )}
                   </div>
@@ -166,7 +166,7 @@ export function RemotePortsDialog({
                 >
                   <Globe className="size-4 shrink-0 text-ink-3" strokeWidth={1.8} />
                   <span className="min-w-0 flex-1 truncate text-ink-3">
-                    端口 {tunnel.remotePort}（进程已退出）
+                    {t('auto.430e6d6d', '端口 {{0}}（进程已退出）', { 0: tunnel.remotePort })}
                   </span>
                   <span className="shrink-0 font-mono text-2xs text-green tabular-nums">
                     → 127.0.0.1:{tunnel.localPort}
@@ -182,7 +182,7 @@ export function RemotePortsDialog({
                     ) : (
                       <Square />
                     )}
-                    停止
+                    {t('auto.ca4d973c', '停止')}
                   </Button>
                 </div>
               ))}
@@ -195,7 +195,7 @@ export function RemotePortsDialog({
           <div className="mt-4 flex items-center justify-end gap-2">
             <Button disabled={working} onClick={() => void reload()} size="sm" variant="ghost">
               {working ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              刷新
+              {t('auto.aee88743', '刷新')}
             </Button>
             <Button disabled={busyPort !== null} onClick={onClose} size="sm" variant="secondary">
               {t('auto.3fd47edc', '关闭')}

@@ -282,7 +282,7 @@ export function PdfReader({
             role="alert"
             className="absolute inset-x-0 top-0 break-words bg-surface p-3 text-13 text-red"
           >
-            PDF 打开失败：{error}
+            {t('auto.f1cd6c60', 'PDF 打开失败：{{0}}', { 0: error })}
             <button
               className="ml-2 underline"
               onClick={() => {

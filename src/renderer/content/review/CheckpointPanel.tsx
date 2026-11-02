@@ -122,7 +122,9 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
               )}
               {pending && pending.view.kept.length > 0 && (
                 <p className="mt-1 text-ink-3">
-                  另有 {pending.view.kept.length} 个检查点之后新建的文件保持不动。
+                  {t('auto.a1102e9c', '另有 {{0}} 个检查点之后新建的文件保持不动。', {
+                    0: pending.view.kept.length,
+                  })}
                 </p>
               )}
             </div>

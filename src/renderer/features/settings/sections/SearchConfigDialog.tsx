@@ -514,7 +514,9 @@ function EntryForm({
                 value={url}
               />
               <span className="text-xs leading-relaxed text-ink-3">
-                需返回 {'{ results: [{ title, url, content }] }'} 形状的 JSON（SearXNG 兼容）。
+                {t('auto.c6dc212d', '需返回 {{0}} 形状的 JSON（SearXNG 兼容）。', {
+                  0: '{ results: [{ title, url, content }] }',
+                })}
               </span>
             </label>
             <label className="grid gap-2 text-13">

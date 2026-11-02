@@ -143,9 +143,13 @@ export function TodoCalendar({
           const today = key === todayKey;
           return (
             <div
-              aria-label={`${date.getMonth() + 1}月${date.getDate()}日${
-                dayItems.length ? t('auto.1f91ee37', '，{{0}} 个待办', { 0: dayItems.length }) : ''
-              }`}
+              aria-label={t('auto.83f31a2d', '{{0}}月{{1}}日{{2}}', {
+                0: date.getMonth() + 1,
+                1: date.getDate(),
+                2: dayItems.length
+                  ? t('auto.1f91ee37', '，{{0}} 个待办', { 0: dayItems.length })
+                  : '',
+              })}
               className={cn(
                 'flex min-h-24 flex-col border-b border-line p-1.5 text-left @max-[320px]:min-h-16 @max-[320px]:p-1',
                 !currentMonth && 'bg-inset text-ink-3',

@@ -32,11 +32,13 @@ export function TodoDetail({
       <div className="mt-3 shrink-0 space-y-1.5 text-13 text-ink-3">
         <p className="flex items-start gap-1.5">
           <BookOpen className="mt-0.5 size-3.5 shrink-0" />
-          <span className="break-words">个人待办 · {todoStatusLabels[item.status]}</span>
+          <span className="break-words">
+            {t('auto.e68c0a22', '个人待办 · {{0}}', { 0: todoStatusLabels[item.status] })}
+          </span>
         </p>
         <p className={cn('flex items-center gap-1.5', overdue && 'text-red')}>
           <CalendarClock className="size-3.5 shrink-0" />
-          截止：{dateLabel(item.dueAt)}
+          {t('auto.1b29cab5', '截止：{{0}}', { 0: dateLabel(item.dueAt) })}
         </p>
         {item.calendar && (
           <p className="flex items-center gap-1.5">

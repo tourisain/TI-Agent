@@ -82,7 +82,9 @@ export function PackageCommandGroups() {
                     )}
                   </strong>
                   <span className="truncate text-xs text-ink-3">
-                    提示模板{prompt.description && ` · ${prompt.description}`}
+                    {t('auto.c90e5365', '提示模板{{0}}', {
+                      0: prompt.description && ` · ${prompt.description}`,
+                    })}
                   </span>
                 </div>
               </div>
@@ -105,7 +107,9 @@ export function PackageCommandGroups() {
               <div className="grid min-w-0 gap-0.5">
                 <strong className="truncate text-13">/{command.name}</strong>
                 <span className="truncate text-xs text-ink-3">
-                  扩展命令{command.description && ` · ${command.description}`}
+                  {t('auto.57f25f99', '扩展命令{{0}}', {
+                    0: command.description && ` · ${command.description}`,
+                  })}
                 </span>
               </div>
             </li>

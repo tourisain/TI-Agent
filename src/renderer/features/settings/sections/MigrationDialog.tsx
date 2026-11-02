@@ -100,8 +100,10 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
             {t('auto.c13122fa', '从其它 Agent 迁移')}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-            把本机其它 agent 软件的全局指令、技能、MCP 配置与会话历史导入 TI Agent。
-            同名内容一律跳过，不覆盖已有配置；会话历史会转成 Markdown 文档放进资料页。
+            {t(
+              'auto.3b761d67',
+              '把本机其它 agent 软件的全局指令、技能、MCP 配置与会话历史导入 TI Agent。 同名内容一律跳过，不覆盖已有配置；会话历史会转成 Markdown 文档放进资料页。',
+            )}
           </Dialog.Description>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -132,7 +134,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
               ) : (
                 <RefreshCw className="size-4" />
               )}
-              重新扫描
+              {t('auto.daf5103f', '重新扫描')}
             </Button>
           </div>
 
@@ -198,7 +200,10 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
                   <span className="text-ink-2">
                     {result.sourceLabel} · {categoryLabels()[result.category]}
                   </span>
-                  ：导入 {result.imported}，跳过 {result.skipped}
+                  {t('auto.f5fd683e', '：导入 {{0}}，跳过 {{1}}', {
+                    0: result.imported,
+                    1: result.skipped,
+                  })}
                   {result.warnings.map((warning) => (
                     <span className="block" key={warning}>
                       {warning}
@@ -225,7 +230,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
               size="sm"
             >
               {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-              开始迁移
+              {t('auto.9440e06b', '开始迁移')}
             </Button>
           </div>
         </Dialog.Content>

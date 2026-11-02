@@ -831,8 +831,10 @@ function ProviderDetail({
             />
           </label>
           <p className="text-xs leading-relaxed text-ink-3">
-            只支持 OpenAI 兼容的对话接口：地址填 OpenAI 兼容端点（一般带 /v1）；原生 Anthropic /
-            Gemini 端点不直连，需要经兼容网关接入。
+            {t(
+              'auto.7cbee82f',
+              '只支持 OpenAI 兼容的对话接口：地址填 OpenAI 兼容端点（一般带 /v1）；原生 Anthropic / Gemini 端点不直连，需要经兼容网关接入。',
+            )}
           </p>
         </div>
         <div className="grid gap-2 text-13">
@@ -870,7 +872,7 @@ function ProviderDetail({
         <div className="grid gap-2 text-13">
           <div className="flex items-center justify-between gap-2">
             <span>
-              模型列表{' '}
+              {t('auto.c411369b', '模型列表{{0}}', { 0: ' ' })}
               <span className="text-xs text-ink-3">
                 {models.length} / {LLM_MODEL_LIMIT}
               </span>
@@ -979,7 +981,7 @@ function ProviderDetail({
                   </div>
                   {settings?.effortLevels?.length ? (
                     <span className="text-xs text-ink-3">
-                      思考：{settings.effortLevels.join(' · ')}
+                      {t('auto.8595f32f', '思考：{{0}}', { 0: settings.effortLevels.join(' · ') })}
                     </span>
                   ) : null}
                   {result && result !== 'pending' && (

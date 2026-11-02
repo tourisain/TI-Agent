@@ -106,7 +106,9 @@ export function NotificationsView({
         <div className="flex items-baseline gap-2">
           <h1 className="text-xl font-semibold tracking-tight">{t('auto.4b6ded8a', '通知')}</h1>
           {state?.unreadCount ? (
-            <span className="text-13 tabular-nums text-ink-3">{state.unreadCount} 未读</span>
+            <span className="text-13 tabular-nums text-ink-3">
+              {t('auto.63f91864', '{{0}} 未读', { 0: state.unreadCount })}
+            </span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -197,7 +199,11 @@ export function NotificationsView({
       {snoozed ? (
         <div className="mt-4 flex items-start gap-2 rounded-card border border-line bg-inset px-4 py-3 text-13 text-ink-3">
           <BellOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <p>已暂停至 {new Date(state!.snoozedUntil!).toLocaleString('zh-CN')}；仍会收集新通知。</p>
+          <p>
+            {t('auto.0adf4b72', '已暂停至 {{0}}；仍会收集新通知。', {
+              0: new Date(state!.snoozedUntil!).toLocaleString('zh-CN'),
+            })}
+          </p>
         </div>
       ) : null}
 
@@ -262,7 +268,10 @@ export function NotificationsView({
       >
         {state && state.totalCount > state.items.length && (
           <p className="text-xs text-ink-3">
-            显示最近 {state.items.length} 条，共 {state.totalCount} 条通知。
+            {t('auto.7aca0776', '显示最近 {{0}} 条，共 {{1}} 条通知。', {
+              0: state.items.length,
+              1: state.totalCount,
+            })}
           </p>
         )}
         {items.map((item) => (

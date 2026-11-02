@@ -241,7 +241,9 @@ export function SkillsTab() {
             options={['all', ...origins]}
             value={filter}
           />
-          <span className="text-xs tabular-nums text-ink-3">{visible.length} 项</span>
+          <span className="text-xs tabular-nums text-ink-3">
+            {t('auto.b8ec6866', '{{0}} 项', { 0: visible.length })}
+          </span>
         </div>
       )}
       <SettingsGroup title={t('auto.60ca90a2', 'Python 运行时')}>
@@ -283,9 +285,10 @@ export function SkillsTab() {
               {t('auto.83c58a82', '还没有发现 Skill')}
             </span>
             <span className="text-xs leading-relaxed text-ink-3">
-              在用户主目录的 .ti-agent/skills 或 .agents/skills，或项目里的
-              .agents/skills、.agent/skills 放入包含 SKILL.md 的子文件夹（frontmatter 带 name 与
-              description），回到此页刷新。
+              {t(
+                'auto.8b9dee9a',
+                '在用户主目录的 .ti-agent/skills 或 .agents/skills，或项目里的 .agents/skills、.agent/skills 放入包含 SKILL.md 的子文件夹（frontmatter 带 name 与 description），回到此页刷新。',
+              )}
             </span>
           </div>
         </SettingsGroup>
@@ -546,12 +549,18 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
             {t('auto.9495198b', '上传到远端项目')}
           </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-relaxed text-ink-3">
-            把技能 {skill.name} 的目录（含附属文件）上传到远端项目的 .ti-agent/skills/{skill.name}
-            /，远端会话即可使用。
+            {t(
+              'auto.c514c6e2',
+              '把技能 {{0}} 的目录（含附属文件）上传到远端项目的 .ti-agent/skills/{{1}}/，远端会话即可使用。',
+              { 0: skill.name, 1: skill.name },
+            )}
           </Dialog.Description>
           {uploaded ? (
             <p className="mt-4 text-xs [overflow-wrap:anywhere] text-ink-2" role="status">
-              已上传 {uploaded.files} 个文件到 {uploaded.path}
+              {t('auto.640b5fd4', '已上传 {{0}} 个文件到 {{1}}', {
+                0: uploaded.files,
+                1: uploaded.path,
+              })}
             </p>
           ) : projects.length === 0 ? (
             <p className="mt-4 text-xs text-ink-3">{t('auto.0ece6612', '还没有远端项目。')}</p>

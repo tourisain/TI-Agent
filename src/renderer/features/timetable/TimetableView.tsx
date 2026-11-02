@@ -327,7 +327,7 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
               <SelectContent>
                 {weeks.map((week) => (
                   <SelectItem key={week} value={String(week)}>
-                    第 {week} 周
+                    {t('auto.c229bf38', '第 {{0}} 周', { 0: week })}
                   </SelectItem>
                 ))}
               </SelectContent>

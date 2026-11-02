@@ -1,4 +1,5 @@
 import type { TaskSchedule } from '../../../shared/api';
+import { t } from '../../app/i18n';
 
 const momentFormat = new Intl.DateTimeFormat('zh-CN', {
   month: '2-digit',
@@ -16,9 +17,12 @@ export function formatMoment(value: string | null): string {
 
 /** 调度说明：一次、每天某时刻，或每隔多久。 */
 export function scheduleText(schedule: TaskSchedule): string {
-  if (schedule.kind === 'once') return `一次 · ${formatMoment(schedule.at)}`;
-  if (schedule.kind === 'daily') return `每天 ${schedule.time}`;
-  return schedule.unit === 'hour' ? `每隔 ${schedule.every} 小时` : `每隔 ${schedule.every} 分钟`;
+  if (schedule.kind === 'once')
+    return t('auto.b50446cd', '一次 · {{0}}', { 0: formatMoment(schedule.at) });
+  if (schedule.kind === 'daily') return t('auto.51e95cda', '每天 {{0}}', { 0: schedule.time });
+  return schedule.unit === 'hour'
+    ? t('auto.363d7c00', '每隔 {{0}} 小时', { 0: schedule.every })
+    : t('auto.8bfec8d5', '每隔 {{0}} 分钟', { 0: schedule.every });
 }
 
 /** datetime-local 输入框要的是本地时间字符串（不带时区）。 */

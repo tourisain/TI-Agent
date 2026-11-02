@@ -275,7 +275,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                         type="button"
                       >
                         <ListPlus className="size-3.5" aria-hidden="true" />
-                        导入模型（{detected.length}）
+                        {t('auto.0700d488', '导入模型（{{0}}）', { 0: detected.length })}
                       </button>
                     )}
                   </div>

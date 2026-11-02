@@ -141,7 +141,7 @@ export function SheetPreview({ url }: { url: string }) {
             <div style={{ zoom }} className="inline-block min-w-full p-4 text-xs">
               {current.truncated && (
                 <p role="status" className="mb-2 text-ink-3">
-                  表格较大，仅显示前 {SHEET_ROW_LIMIT} 行。
+                  {t('auto.844c59e1', '表格较大，仅显示前 {{0}} 行。', { 0: SHEET_ROW_LIMIT })}
                 </p>
               )}
               <div
@@ -156,7 +156,7 @@ export function SheetPreview({ url }: { url: string }) {
             role="alert"
             className="absolute inset-x-0 top-0 break-words bg-surface p-3 text-13 text-red"
           >
-            表格打开失败：{error}
+            {t('auto.5c76079e', '表格打开失败：{{0}}', { 0: error })}
             <button className="ml-2 underline" onClick={() => setAttempt((value) => value + 1)}>
               {t('auto.b8784c8d', '重试')}
             </button>

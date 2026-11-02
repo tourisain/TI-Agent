@@ -424,7 +424,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
                       )}
                     </div>
                     <p className="mt-1 text-xs text-ink-3">
-                      个人待办 · {todoStatusLabels[item.status]}
+                      {t('auto.e68c0a22', '个人待办 · {{0}}', { 0: todoStatusLabels[item.status] })}
                     </p>
                     <p className={cn('mt-1 text-xs', overdue ? 'text-red' : 'text-ink-3')}>
                       {overdue ? t('auto.8fab86bf', '已过截止时间 ·') : ''}

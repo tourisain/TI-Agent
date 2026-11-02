@@ -9,6 +9,7 @@ import { errorText } from '../workspace/store';
 import { useRemoteActivity } from './remote-activity';
 import { remoteAccent } from './remote-color';
 import { useRemoteConnections } from './remote-connections';
+import { t } from '../app/i18n';
 
 /** 项目根的 path 可能带尾斜杠，远端子路径一律不带：统一后再作缓存与展开键。 */
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
@@ -228,7 +229,10 @@ export function useRemoteTree(
           },
           (cause) => {
             if (listed.current.get(node.key) !== marker) return;
-            const reason = `读取失败 ${node.path}：${errorText(cause)}`;
+            const reason = t('auto.c03500c1', '读取失败 {{0}}：{{1}}', {
+              0: node.path,
+              1: errorText(cause),
+            });
             if (root) setPhase(node.projectId, 'failed', reason);
             setFailed((prev) => ({ ...prev, [node.key]: reason }));
           },
@@ -278,9 +282,14 @@ export function useRemoteTree(
   const unavailable = visible.find((channel) => channel.state === 'unavailable');
   const reconnecting = visible.find((channel) => channel.state === 'reconnecting');
   const degradedText = unavailable
-    ? `${unavailable.destination} 的远程项目暂时不可用：${unavailable.reason}`
+    ? t('auto.75286cf3', '{{0}} 的远程项目暂时不可用：{{1}}', {
+        0: unavailable.destination,
+        1: unavailable.reason,
+      })
     : reconnecting
-      ? `与 ${reconnecting.destination} 的连接中断，正在重连；远端正在运行的命令不受影响`
+      ? t('auto.ad302ea3', '与 {{0}} 的连接中断，正在重连；远端正在运行的命令不受影响', {
+          0: reconnecting.destination,
+        })
       : null;
 
   // 首次连接这台服务器时整棵树还没有内容：面板给一个过渡，而不是空着让人以为没有文件。

@@ -96,7 +96,9 @@ export function AboutSection() {
         <h2 className="text-4xl font-script tracking-tight">TI Agent</h2>
         <p className="text-13 text-ink-3">The world keeps changing. TI Agent stays with you.</p>
         <p className="mt-5 text-xs text-ink-3">
-          版本 {window.tiAgent?.version ?? t('auto.3af37d30', '浏览器预览')}
+          {t('auto.7bbab5de', '版本 {{0}}', {
+            0: window.tiAgent?.version ?? t('auto.3af37d30', '浏览器预览'),
+          })}
         </p>
         <div className="mt-1 flex items-center justify-center gap-1.5">
           {projectLinks().map(({ icon, label, url }) => (

@@ -189,13 +189,15 @@ export function SandboxSection() {
               kernel === null
                 ? t('auto.86b6d0d6', '正在读取…')
                 : kernel.available
-                  ? `${kernel.platform}：命令以${
-                      kernel.backend === 'seatbelt'
-                        ? t('auto.96d2f912', 'Seatbelt 沙箱')
-                        : kernel.backend === 'appcontainer'
-                          ? t('auto.65589bfe', 'AppContainer 容器')
-                          : t('auto.e2b85f2a', 'Job Object 进程限额')
-                    }运行。`
+                  ? t('auto.b6306b2a', '{{0}}：命令以{{1}}运行。', {
+                      0: kernel.platform,
+                      1:
+                        kernel.backend === 'seatbelt'
+                          ? t('auto.96d2f912', 'Seatbelt 沙箱')
+                          : kernel.backend === 'appcontainer'
+                            ? t('auto.65589bfe', 'AppContainer 容器')
+                            : t('auto.e2b85f2a', 'Job Object 进程限额'),
+                    })
                   : t('auto.9af53e96', '{{0}}：未启用 —— {{1}}', {
                       0: kernel.platform,
                       1: kernel.reason ?? t('auto.460b3574', '不可用'),

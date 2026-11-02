@@ -19,7 +19,11 @@ export function parseEnvText(text: string): { env: Record<string, string>; error
     if (!line) continue;
     const separator = line.indexOf('=');
     const key = separator < 0 ? '' : line.slice(0, separator).trim();
-    if (!key) return { env, error: `环境变量第 ${index + 1} 行应为 KEY=VALUE 格式` };
+    if (!key)
+      return {
+        env,
+        error: t('auto.f5f2b66d', '环境变量第 {{0}} 行应为 KEY=VALUE 格式', { 0: index + 1 }),
+      };
     env[key] = line.slice(separator + 1).trim();
   }
   return { env, error: null };

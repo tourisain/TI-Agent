@@ -1,6 +1,7 @@
 // 条目树镜像。视图持久化在 workbench 布局，笔记草稿生命周期在 ./drafts.ts。
 import { create } from 'zustand';
 import { workspaceArchiveId, type WorkspaceEntry, type WorkspaceState } from '../../shared/api';
+import { t } from '../app/i18n';
 
 type Store = {
   workspace: WorkspaceState;
@@ -190,7 +191,8 @@ export const useWorkspaceStore = create<Store>((set, get) => ({
             const path =
               item?.path ??
               (id === workspaceArchiveId
-                ? (overview.archivePath ?? `${overview.directory}/workspace/归档`)
+                ? (overview.archivePath ??
+                  t('auto.be70447c', '{{0}}/workspace/归档', { 0: overview.directory }))
                 : id);
             if (all || changes.some((change) => affected(path, change))) {
               try {

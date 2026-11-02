@@ -344,7 +344,7 @@ export function ReplyTrace({
       ? formatDuration(finishedAt - startedAt)
       : null;
   const hasTools = blocks.some(({ part }) => part.type === 'tools');
-  const foldLabel = `${hasTools ? t('auto.59f6c836', '已处理') : t('auto.356e173b', '已思考')}${duration ? ` · 用时 ${duration}` : ''}`;
+  const foldLabel = `${hasTools ? t('auto.59f6c836', '已处理') : t('auto.356e173b', '已思考')}${duration ? t('auto.e3f8d074', ' · 用时 {{0}}', { 0: duration }) : ''}`;
   return (
     <div aria-label={t('auto.4a3120e8', '对话过程')} className="min-w-0">
       {foldable && (

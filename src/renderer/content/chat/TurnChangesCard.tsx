@@ -186,7 +186,9 @@ export const TurnChangesCard = memo(function TurnChangesCard({
           aria-hidden
           className={`size-3.5 shrink-0 text-ink-3 transition-transform duration-150 ${open ? '' : '-rotate-90'}`}
         />
-        <span className="shrink-0 text-xs text-ink-3">本轮改动 · {record.files.length} 个文件</span>
+        <span className="shrink-0 text-xs text-ink-3">
+          {t('auto.841cd336', '本轮改动 · {{0}} 个文件', { 0: record.files.length })}
+        </span>
         <span className="flex min-w-0 gap-1.5 font-mono text-2xs">
           {total.added > 0 && <span className="text-green">+{total.added}</span>}
           {total.deleted > 0 && <span className="text-red">-{total.deleted}</span>}
@@ -208,7 +210,7 @@ export const TurnChangesCard = memo(function TurnChangesCard({
           </ul>
           {record.state === 'partial' && record.warnings.length > 0 && (
             <p className="border-t border-line px-3 py-2 text-2xs leading-5 text-ink-3">
-              部分内容未能记录：
+              {t('auto.83e9125e', '部分内容未能记录：')}
               {record.warnings[0]}
               {record.warnings.length > 1 &&
                 t('auto.e030d2ca', ' 等 {{0}} 项', { 0: record.warnings.length })}

@@ -197,9 +197,10 @@ function ContextStrategyEditor() {
             ))}
           </select>
           <span className="text-xs leading-relaxed text-ink-3">
-            这一轮能带多少历史。默认 256K，最高 512K —— 没有哪家的公开端点稳定支持单次发 1M
-            以上，假装能只会换来服务端的 400。超出窗口的历史仍完整留在会话记录里，
-            模型可以用召回工具找回来。
+            {t(
+              'auto.20d03a77',
+              '这一轮能带多少历史。默认 256K，最高 512K —— 没有哪家的公开端点稳定支持单次发 1M 以上，假装能只会换来服务端的 400。超出窗口的历史仍完整留在会话记录里， 模型可以用召回工具找回来。',
+            )}
           </span>
         </label>
         <label className="grid gap-1 text-13">
@@ -285,8 +286,10 @@ function PricingEditor() {
       <div className="grid gap-1">
         <h3 className="text-13 font-medium text-ink">{t('auto.192f30d0', '模型价格')}</h3>
         <p className="text-xs leading-relaxed text-ink-3">
-          花费默认按模型目录里的官方费率自动算（美元费率按 1 美元 ≈ 7.2 元折算，显示为估算值）。
-          这里每行一个模型填人民币单价，填了以你填的为准（目录里没有的模型只能这样算）。
+          {t(
+            'auto.bb493566',
+            '花费默认按模型目录里的官方费率自动算（美元费率按 1 美元 ≈ 7.2 元折算，显示为估算值）。 这里每行一个模型填人民币单价，填了以你填的为准（目录里没有的模型只能这样算）。',
+          )}
           {models.length > 0 &&
             t('auto.2653b792', ' 本机已配置：{{0}}。', { 0: models.join('、') })}
         </p>

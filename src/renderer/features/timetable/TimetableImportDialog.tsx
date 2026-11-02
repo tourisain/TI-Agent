@@ -83,8 +83,10 @@ export function TimetableImportDialog({
             {t('auto.9fdc3412', '导入课表')}
           </Dialog.Title>
           <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-ink-3">
-            粘贴课表文本，或上传一张课表截图。已接入大模型时由模型识别，否则按「周几 +
-            第几节-第几节」的文本规则解析。
+            {t(
+              'auto.7ca94a13',
+              '粘贴课表文本，或上传一张课表截图。已接入大模型时由模型识别，否则按「周几 + 第几节-第几节」的文本规则解析。',
+            )}
           </Dialog.Description>
           <div className="mt-4 grid gap-3">
             <textarea

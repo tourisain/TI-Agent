@@ -419,7 +419,9 @@ export function TerminalTab({ tabId }: TabComponentProps) {
       )}
       {active?.exitCode !== null && active && (
         <p className="shrink-0 px-3 py-1 text-xs text-ink-3">
-          进程已结束，退出码 {active.exitCode}。可新建终端继续操作。
+          {t('auto.d4bafcc1', '进程已结束，退出码 {{0}}。可新建终端继续操作。', {
+            0: active.exitCode,
+          })}
         </p>
       )}
       {!activeId && !bashCard && (

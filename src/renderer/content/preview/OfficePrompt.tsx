@@ -165,7 +165,11 @@ export function OfficePromptCard({ title, officeRef, onExported }: OfficePromptP
         <div role="status" className="flex flex-col items-center gap-1 text-xs text-ink-3">
           <Loader2 aria-hidden className="size-5 animate-spin" />
           <span>{progressText(progress, opening)}</span>
-          {!opening && <span className="text-2xs">已进行 {elapsed} 秒</span>}
+          {!opening && (
+            <span className="text-2xs">
+              {t('auto.53e98420', '已进行 {{0}} 秒', { 0: elapsed })}
+            </span>
+          )}
         </div>
       ) : (
         <div className="flex items-center gap-2">
@@ -221,7 +225,7 @@ export function OfficeExportBanner({
       role="status"
       className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-2xs text-ink-3"
     >
-      <span>已打开导出的 {exported.title}</span>
+      <span>{t('auto.2d0414dc', '已打开导出的 {{0}}', { 0: exported.title })}</span>
       <span className="text-ink">{t('auto.127ffc4f', '源文件在导出后更新过，内容可能过期')}</span>
       {supported ? (
         <Button size="sm" variant="ghost" onClick={run} disabled={exporting}>

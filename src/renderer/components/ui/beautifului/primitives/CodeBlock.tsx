@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { t } from '../../../../app/i18n';
 
 const FILE = "churn.ts";
 
@@ -247,9 +248,7 @@ export default function CodeBlock({
                       className="py-0.5 text-left text-ink-3 hover:text-ink"
                       onClick={() => setShowAllContext(true)}
                       type="button"
-                    >
-                      ⋯ 未改动的 {r.count} 行（点开全部展开）
-                    </button>
+                    >{t('auto.bfc0af56', '⋯ 未改动的 {{0}} 行（点开全部展开）', { 0: r.count })}</button>
                   </div>
                 );
               const add = r.type === "add";

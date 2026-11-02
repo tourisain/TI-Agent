@@ -152,7 +152,7 @@ export function McpFormDialog({
               />
             </label>
             <label className="grid gap-2 text-13">
-              环境变量（每行 KEY=VALUE）
+              {t('auto.4c47bd79', '环境变量（每行 KEY=VALUE）')}
               <Textarea
                 className={codeAreaClass}
                 onChange={(event) => setEnvText(event.target.value)}

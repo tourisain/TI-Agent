@@ -94,7 +94,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             {t('auto.256af965', '上一处改动')}
           </Button>
           <span role="status">
-            第 {cursor + 1} / {hunks.length} 处
+            {t('auto.4ee6af92', '第 {{0}} / {{1}} 处', { 0: cursor + 1, 1: hunks.length })}
           </span>
           <Button
             disabled={cursor === hunks.length - 1}
@@ -125,7 +125,11 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             {t('auto.c9b9ae7a', '上一页')}
           </Button>
           <span role="status">
-            第 {page + 1} / {pages} 页 · 共 {rows.length} 行
+            {t('auto.4a29821d', '第 {{0}} / {{1}} 页 · 共 {{2}} 行', {
+              0: page + 1,
+              1: pages,
+              2: rows.length,
+            })}
           </span>
           <Button
             size="sm"
@@ -150,7 +154,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
               onClick={() => setExpanded((previous) => new Set(previous).add(item.hunk))}
               type="button"
             >
-              ⋯ 展开上下文（{item.count} 行）
+              {t('auto.ac879c08', '⋯ 展开上下文（{{0}} 行）', { 0: item.count })}
             </button>
           ) : (
             <DiffRowView hunk={item.hunk} key={`${item.hunk}-${index}`} row={item.row} />

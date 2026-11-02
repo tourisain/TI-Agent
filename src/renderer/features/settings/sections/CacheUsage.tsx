@@ -104,7 +104,7 @@ export function CacheUsage() {
         settingId="cache-usage"
         title={
           <span className="flex items-baseline gap-2">
-            缓存占用{' '}
+            {t('auto.b69a8907', '缓存占用{{0}}', { 0: ' ' })}
             <span className="text-xs font-normal tabular-nums text-ink-3">
               {total === null ? t('auto.e1fa1bf0', '正在计算…') : (formatBytes(total) ?? '0 B')}
             </span>

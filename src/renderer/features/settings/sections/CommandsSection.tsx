@@ -254,8 +254,11 @@ function CommandFormDialog({
               : t('auto.84c03f8c', '编辑 /{{0}}', { 0: editing.command.name })}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-            指令是可复用的提问模板。保存后在聊天输入框输入 /{name || t('auto.d44e9b3d', '名称')}{' '}
-            触发。
+            {t(
+              'auto.4246e982',
+              '指令是可复用的提问模板。保存后在聊天输入框输入 /{{0}}{{1}}触发。',
+              { 0: name || t('auto.d44e9b3d', '名称'), 1: ' ' },
+            )}
           </Dialog.Description>
           <form
             className="mt-4 grid gap-4"

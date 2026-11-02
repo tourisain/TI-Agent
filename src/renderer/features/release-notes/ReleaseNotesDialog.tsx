@@ -26,7 +26,7 @@ export function ReleaseNotesDialog() {
             {t('auto.6358957d', '已更新到最新版本')}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-13 leading-relaxed text-ink-3">
-            当前版本 {updated}，更新已完成。
+            {t('auto.2e1e0f9a', '当前版本 {{0}}，更新已完成。', { 0: updated })}
           </Dialog.Description>
           <div className="mt-5 flex justify-end">
             <Button autoFocus onClick={() => setOpen(false)}>

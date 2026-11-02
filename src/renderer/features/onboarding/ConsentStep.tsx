@@ -167,7 +167,10 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
         <header className="grid w-full max-w-[42rem] gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
           <p className="text-13 leading-relaxed text-ink-3">
-            第 {index + 1} 份，共 {docs.length} 份 · 阅读至底部后即可继续
+            {t('auto.1ceff7a8', '第 {{0}} 份，共 {{1}} 份 · 阅读至底部后即可继续', {
+              0: index + 1,
+              1: docs.length,
+            })}
           </p>
         </header>
         {/* key 让换条款时重建元素：滚动位置在提交前就归零，不必等 effect。 */}

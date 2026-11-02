@@ -213,7 +213,7 @@ export function McpTab() {
                       <AlertDialog.Overlay className={dialogOverlay} />
                       <AlertDialog.Content className={cn(dialogPanel, 'max-w-sm')}>
                         <AlertDialog.Title className="text-base font-semibold">
-                          删除 {server.name}？
+                          {t('auto.782daf07', '删除 {{0}}？', { 0: server.name })}
                         </AlertDialog.Title>
                         <AlertDialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
                           {t(

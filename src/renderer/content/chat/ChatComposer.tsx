@@ -902,8 +902,10 @@ export function ChatComposer({
                   {effortLevels.length === 0 ? (
                     <div className="grid gap-2 px-1.5 py-2">
                       <p className="text-xs text-ink-3">
-                        该模型没有可选的思考强度档位。若它支持思考强度，可在设置 › 模型供应商
-                        里勾选后保存。
+                        {t(
+                          'auto.67b0bf89',
+                          '该模型没有可选的思考强度档位。若它支持思考强度，可在设置 › 模型供应商 里勾选后保存。',
+                        )}
                       </p>
                       <Button
                         className="w-full justify-start [&_svg]:size-3.5"

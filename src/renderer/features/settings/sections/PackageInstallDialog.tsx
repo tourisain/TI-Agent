@@ -102,7 +102,10 @@ export function PackageInstallDialog({
                 </Button>
               </div>
               <span className="text-xs leading-relaxed text-ink-3">
-                npm:包名[@版本]、git:github.com/作者/仓库[@ref]、仓库网址，或本地目录。
+                {t(
+                  'auto.bc95a1a1',
+                  'npm:包名[@版本]、git:github.com/作者/仓库[@ref]、仓库网址，或本地目录。',
+                )}
                 {!runtimeReady &&
                   t('auto.b01b8653', ' npm 暂不可用，可先安装本地目录或 git 来源。')}
               </span>

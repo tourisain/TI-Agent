@@ -177,12 +177,16 @@ export function ArchivedSection() {
               </Button>
             </div>
             <p className="text-xs text-ink-3">
-              恢复后重新出现在历史列表；永久删除无法撤销。共 {sessions?.length ?? 0} 条。
+              {t('auto.3b53a7a7', '恢复后重新出现在历史列表；永久删除无法撤销。共 {{0}} 条。', {
+                0: sessions?.length ?? 0,
+              })}
             </p>
             {confirm?.kind === 'all' && (
               <div className="flex flex-wrap items-center gap-2 rounded-card border border-line border-destructive/40 bg-red-tint p-3">
                 <span className="text-xs">
-                  永久删除全部 {sessions?.length ?? 0} 条已归档对话？此操作无法撤销。
+                  {t('auto.fb5b7174', '永久删除全部 {{0}} 条已归档对话？此操作无法撤销。', {
+                    0: sessions?.length ?? 0,
+                  })}
                 </span>
                 <div className="ml-auto flex items-center gap-2">
                   <Button
@@ -226,7 +230,7 @@ export function ArchivedSection() {
                     <Folder aria-hidden="true" className="size-4 shrink-0 text-ink-3" />
                     <span className="truncate">{group.name}</span>
                     <span className="shrink-0 text-xs font-normal text-ink-3">
-                      {group.sessions.length} 条
+                      {t('auto.d4319e66', '{{0}} 条', { 0: group.sessions.length })}
                     </span>
                   </span>
                 }

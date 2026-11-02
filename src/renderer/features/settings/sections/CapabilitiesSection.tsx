@@ -136,7 +136,7 @@ export function CapabilitiesSection() {
                       lockedReason ? (
                         <span className="flex items-center gap-1.5">
                           <Lock aria-hidden="true" className="size-3 shrink-0" />
-                          常驻能力 · {lockedReason}
+                          {t('auto.84b1c481', '常驻能力 · {{0}}', { 0: lockedReason })}
                         </span>
                       ) : undefined
                     }

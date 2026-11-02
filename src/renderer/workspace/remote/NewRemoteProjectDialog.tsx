@@ -406,7 +406,7 @@ export function NewRemoteProjectDialog({
                   <p className="min-w-0 truncate text-xs text-ink-3" title={target ?? undefined}>
                     {target ? (
                       <>
-                        项目目录{' '}
+                        {t('auto.754da065', '项目目录{{0}}', { 0: ' ' })}
                         <code className="font-mono text-ink-2">{tildePath(target, home)}</code>
                         {existing && t('auto.ff57be3a', '（已是项目，将直接打开）')}
                       </>

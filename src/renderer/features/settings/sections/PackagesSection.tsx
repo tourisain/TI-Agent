@@ -280,7 +280,7 @@ export function PackagesSection() {
                       className="text-xs text-ink-3"
                       title={t('auto.c7fd739a', '终端主题在 TI Agent 中不生效')}
                     >
-                      主题 {item.counts.themes}（不适用）
+                      {t('auto.1a880e5a', '主题 {{0}}（不适用）', { 0: item.counts.themes })}
                     </span>
                   )}
                 </div>
@@ -305,13 +305,15 @@ export function PackagesSection() {
                     <AlertDialog.Overlay className={dialogOverlay} />
                     <AlertDialog.Content className={cn(dialogPanel, 'max-w-sm')}>
                       <AlertDialog.Title className="text-base font-semibold">
-                        卸载 {item.name}？
+                        {t('auto.f344b73d', '卸载 {{0}}？', { 0: item.name })}
                       </AlertDialog.Title>
                       <AlertDialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-                        {item.type === 'local'
-                          ? t('auto.e324a25d', '只取消登记，不删除本地目录。')
-                          : t('auto.5699fda2', '将删除这个包的安装目录。')}
-                        正在进行的对话结束本轮后不再加载它。
+                        {t('auto.2f863fe1', '{{0}}正在进行的对话结束本轮后不再加载它。', {
+                          0:
+                            item.type === 'local'
+                              ? t('auto.e324a25d', '只取消登记，不删除本地目录。')
+                              : t('auto.5699fda2', '将删除这个包的安装目录。'),
+                        })}
                       </AlertDialog.Description>
                       <div className="mt-4 flex items-center justify-end gap-2">
                         <Button disabled={busy} onClick={() => setConfirmId(null)} variant="ghost">

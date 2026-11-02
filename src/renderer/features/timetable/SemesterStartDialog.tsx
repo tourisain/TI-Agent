@@ -75,8 +75,11 @@ export function SemesterStartDialog({
               </div>
               {firstWeek ? (
                 <p className="text-xs text-ink-3">
-                  第 1 教学周：{formatMonthDay(firstWeek)} –{' '}
-                  {formatMonthDay(new Date(firstWeek.getTime() + 6 * dayMilliseconds))}
+                  {t('auto.8b82a79c', '第 1 教学周：{{0}} –{{1}}{{2}}', {
+                    0: formatMonthDay(firstWeek),
+                    1: ' ',
+                    2: formatMonthDay(new Date(firstWeek.getTime() + 6 * dayMilliseconds)),
+                  })}
                 </p>
               ) : null}
             </div>

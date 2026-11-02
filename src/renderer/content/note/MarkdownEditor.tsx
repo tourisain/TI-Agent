@@ -398,7 +398,7 @@ export function MarkdownEditor({
       <div ref={host} className="min-h-0 w-full flex-1 overflow-hidden" />
       {editorStateKey !== undefined && (
         <div className="flex h-6 shrink-0 items-center justify-end border-t px-3 text-xs text-ink-3">
-          行 {cursor.line}，列 {cursor.column}
+          {t('auto.adf1217f', '行 {{0}}，列 {{1}}', { 0: cursor.line, 1: cursor.column })}
         </div>
       )}
     </div>

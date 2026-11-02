@@ -68,7 +68,7 @@ export function updateView(state: UpdateSnapshot): UpdateView {
     case 'available':
       return {
         status: state.version
-          ? `必须更新到 ${state.version}，正在自动下载`
+          ? t('auto.ce256cb3', '必须更新到 {{0}}，正在自动下载', { 0: state.version })
           : t('auto.01057c80', '必须更新，正在自动下载'),
         action: null,
         label: null,
@@ -88,7 +88,9 @@ export function updateView(state: UpdateSnapshot): UpdateView {
       return {
         status:
           state.backup?.status === 'saved'
-            ? `更新已下载，安装前已备份到 ${state.backup.path}`
+            ? t('auto.d88dc45c', '更新已下载，安装前已备份到 {{0}}', {
+                0: String(state.backup.path),
+              })
             : t('auto.51f9fbf8', '更新已下载，安装时将退出 TI Agent 并打开安装向导'),
         action: 'install',
         label: t('auto.12487bef', '立即更新'),
@@ -153,7 +155,10 @@ export const useUpdateState = create<UpdateState>((set, get) => ({
     if (!api) return;
     attached = true;
     if (window.tiAgent?.updatedOnLaunch) {
-      showToast({ variant: 'success', title: `已更新至 TI Agent ${window.tiAgent.version}` });
+      showToast({
+        variant: 'success',
+        title: t('auto.785fec46', '已更新至 TI Agent {{0}}', { 0: window.tiAgent.version }),
+      });
     }
     const receive = (snapshot: UpdateSnapshot) => {
       const previous = get().snapshot;

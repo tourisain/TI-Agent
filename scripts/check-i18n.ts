@@ -133,9 +133,9 @@ const moduleLevel = walk(path.join(root, 'src/renderer')).flatMap((file) => {
  * 统计口径：源码里还写死的中文行（不含注释与 t() 的中文兜底）。这里面有一部分
  * 已经被别的机制接管（labelKey 的兜底、错误标题目录、检索关键词、主进程协议串），
  * 不是未翻译的界面文案。
- * shortcut: 258 → 目标 0；每次批量翻译后改小这个数。
+ * shortcut: 143 → 目标 0；每次批量翻译后改小这个数。
  */
-const MAX_HARDCODED_CJK_LINES = 258;
+const MAX_HARDCODED_CJK_LINES = 143;
 
 const { total: cjkLines, byDirectory } = hardcodedCjkLines();
 console.log(

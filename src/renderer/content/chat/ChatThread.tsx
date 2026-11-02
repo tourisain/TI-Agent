@@ -406,7 +406,7 @@ function ExtensionMessage({ content, customType }: { content: string; customType
     <div className="my-3 grid gap-1.5 rounded-card bg-inset px-3.5 py-2.5">
       <span className="flex items-center gap-1.5 text-2xs font-medium text-ink-3">
         <Package aria-hidden className="size-3" strokeWidth={1.8} />
-        扩展 · {customType}
+        {t('auto.a796216e', '扩展 · {{0}}', { 0: customType })}
       </span>
       <ChatMarkdown className="text-13" mode="static">
         {content}
