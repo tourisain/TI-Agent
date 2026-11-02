@@ -40,7 +40,7 @@ TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，Windows/mac
    - 读取失败（网络不通、文件还没上传、站点未启用）时**不要报错**，显示「暂时查不到最新版本」并保留手动下载入口。
    - 缓存 latest.yml（例如 10 分钟），别让每次刷新都打一次 CDN；CDN 上要带 Cache-Control。
    - 不要在官网另存一份版本号或写死「最新版本 2.15.0」；一切以 latest.yml 为准。确实需要举例时用下面这组真实值：
-       version 2.42.0 / size 174671650 字节 / sha512 fVqsZYWVwWHqiUljDtfR1kj5UwiRJdckZ7OOs/4BH2pHefvDBEUT3CRVbSxMAL94wZI+AglF/gmfU8yEF5XRhA==
+       version 2.43.0 / size 174669192 字节 / sha512 aTtj+uz+oBvxH9IcVq2w8vX7EF+wmW6+FD3hJA8GOvrufvCJDTXczY8oy5bZRduW3LFlGpxVr3KJac+Km2wZJA==
 
 2) 下载与安装说明（与软件实际行为一致，不要自创）
    - 安装向导的顺序：安装范围 → 安装位置（可改，带「浏览」按钮）→ 安装选项 → 安装 → 完成。
