@@ -3,6 +3,12 @@ import type { AuditEvent, KernelSandboxView, KernelTier, SandboxTier } from './p
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+/** 界面语言。中文是默认；英文包没收录的文案落回中文。 */
+export type Locale = 'zh-CN' | 'en';
+
+/** 界面字体与代码字体的档位 id（见 shared/fonts.ts 的清单）。 */
+export type FontId = string;
+
 /** 应用图标底色：white 对应 TI_Agent_white_bg.png，black 对应 TI_Agent_black_bg.png。 */
 export type IconPreference = 'white' | 'black';
 
@@ -76,6 +82,12 @@ export interface SettingsApi {
   /** 上下文预算档位：这一轮能带多少历史（单次请求的工作集上限）。 */
   getContextBudget(): Promise<ContextBudgetTier>;
   setContextBudget(tier: ContextBudgetTier): Promise<ContextBudgetTier>;
+  /** 界面语言。 */
+  getLocale(): Promise<Locale>;
+  setLocale(locale: Locale): Promise<Locale>;
+  /** 界面字体与代码字体档位。 */
+  getFonts(): Promise<{ ui: FontId; code: FontId }>;
+  setFonts(fonts: { ui: FontId; code: FontId }): Promise<{ ui: FontId; code: FontId }>;
   /** 模型价格表文本（每行「模型id 输入 输出 缓存读」，单位元/百万 token）。 */
   getPricing(): Promise<string>;
   setPricing(text: string): Promise<string>;

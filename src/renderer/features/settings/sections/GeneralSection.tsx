@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
-import { navEntries, useNavEntryAvailable, useNavEntryPrefs } from '../../../navigation/entries';
+import {
+  navEntries,
+  navEntryLabel,
+  useNavEntryAvailable,
+  useNavEntryPrefs,
+} from '../../../navigation/entries';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
@@ -67,12 +72,12 @@ export function GeneralSection() {
                 description={available ? undefined : '功能已关闭'}
                 key={entry.id}
                 settingId={`nav-entry-${entry.id}`}
-                title={entry.label}
+                title={navEntryLabel(entry)}
               >
                 <Switch
                   checked={available && !hiddenEntries.includes(entry.id)}
                   disabled={!available}
-                  label={`在导航中显示${entry.label}`}
+                  label={`在导航中显示${navEntryLabel(entry)}`}
                   onChange={(next) => setEntryVisible(entry.id, next)}
                 />
               </SettingRow>

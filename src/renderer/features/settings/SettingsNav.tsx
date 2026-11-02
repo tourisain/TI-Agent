@@ -19,7 +19,8 @@ import {
 import type { SettingsSectionId } from '../../../shared/settings';
 import { cn } from '../../lib/utils';
 import { useHorizontalWheel } from '../../lib/use-horizontal-wheel';
-import { settingsSectionLabels } from './search-index';
+import { settingsGroupLabel, settingsSectionLabel } from './search-index';
+import { useLocaleStore } from '../../app/i18n';
 
 export type { SettingsSectionId };
 
@@ -60,6 +61,8 @@ type SettingsNavProps = {
 
 /** 宽屏为左侧纵列（带分组标题），窄屏为顶部横向分区行（分组退化为分隔线）。 */
 export function SettingsNav({ value, onSectionChange }: SettingsNavProps) {
+  // 订阅语言：切换界面语言时目录标题跟着变。
+  const locale = useLocaleStore((state) => state.locale);
   // 窄屏那排横向分区行靠滚轮横滚；宽屏是纵列，不横向溢出，钩子自动放行。
   const navRef = useHorizontalWheel<HTMLElement>();
 
@@ -70,14 +73,16 @@ export function SettingsNav({ value, onSectionChange }: SettingsNavProps) {
       ref={navRef}
     >
       {/* 壳层锚点：分区目录以「设置」标题开头（窄屏横向分区行不放标题）。 */}
-      <span className="hidden px-2 pb-1 text-13 font-semibold text-ink md:block">设置</span>
+      <span className="hidden px-2 pb-1 text-13 font-semibold text-ink md:block">
+        {locale === 'en' ? 'Settings' : '设置'}
+      </span>
       {sectionGroups.map((group, index) => (
         <div className="flex shrink-0 gap-1 md:grid md:gap-1" key={group.title}>
           {index > 0 && (
             <span aria-hidden="true" className="mx-1 w-px shrink-0 bg-line md:hidden" />
           )}
           <span className="hidden h-6 items-center px-2 text-xs font-medium text-ink-3 md:flex">
-            {group.title}
+            {settingsGroupLabel(group.title)}
           </span>
           {group.items.map(({ id, icon: Icon }) => {
             const active = value === id;
@@ -98,7 +103,7 @@ export function SettingsNav({ value, onSectionChange }: SettingsNavProps) {
                   className={cn('size-4 shrink-0', active ? 'text-ink' : 'text-ink-3')}
                   strokeWidth={1.8}
                 />
-                <span className="truncate">{settingsSectionLabels[id]}</span>
+                <span className="truncate">{settingsSectionLabel(id)}</span>
               </button>
             );
           })}

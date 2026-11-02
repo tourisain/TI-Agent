@@ -101,6 +101,8 @@ export type {
   ZoomPreference,
   ExperimentKey,
   ContextBudgetTier,
+  FontId,
+  Locale,
   ContextCompactionPrefs,
   ExperimentState,
   TaskNotificationPrefs,

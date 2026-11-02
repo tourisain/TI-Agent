@@ -56,7 +56,16 @@ import {
 } from './agent';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { applyPythonEnvironment } from './python';
-import { applyTheme, registerSettingsIpc, savedIcon, savedTheme, savedZoom } from './settings';
+import {
+  applyTheme,
+  registerSettingsIpc,
+  savedIcon,
+  savedLocale,
+  savedTheme,
+  savedZoom,
+} from './settings';
+import { headlessArgsFrom, headlessMain } from './headless';
+import { menuLabels } from '../shared/i18n';
 import { registerUpdateIpc, startBackgroundUpdateCheck } from './update';
 
 import Database from 'better-sqlite3';
@@ -69,9 +78,17 @@ const installShortcuts = process.argv
   ?.slice('--install-shortcuts='.length)
   .split(',')
   .filter(Boolean);
+// 无头模式：不起窗口、不抢单实例锁（评测会并发跑很多个），跑完按退出码退出。
+const headless = process.argv.includes('--headless');
+// 无头模式的参数从 --headless 之后取：开发态 argv[1] 是入口脚本路径，
+// 打包态才是用户参数，混着取会把脚本路径当成指令的一部分。
+const headlessArgs = headless ? headlessArgsFrom(process.argv) : [];
+// 版本号：给脚本与评测框架一个不依赖窗口的查询方式。
+const showVersion = process.argv.includes('--version');
 // 在数据库、窗口和托盘初始化前抢占锁，重复启动只唤起已有实例。
 // 写快捷方式的子进程不抢锁：装到已在运行的版本上时也要能写进去。
-const hasSingleInstanceLock = installShortcuts !== undefined || app.requestSingleInstanceLock();
+const hasSingleInstanceLock =
+  headless || installShortcuts !== undefined || app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 
 /** Windows 上应用的身份标识：系统通知、任务栏归并与固定都靠它，与 electron-builder.yml 的 appId 一致。 */
@@ -174,6 +191,11 @@ app
       app.exit(0);
       return;
     }
+    // 版本号：脚本与评测框架用，不起窗口、不碰数据库。
+    if (showVersion) {
+      process.stdout.write(`${app.getVersion()}\n`, () => app.exit(0));
+      return;
+    }
     // Windows 系统通知按 AppUserModelID 识别应用；与 electron-builder.yml 的 appId 一致，
     // 开发运行（未走安装器）也需要显式设置才能弹通知。
     if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID);
@@ -183,13 +205,14 @@ app
         showMainWindow(mainWindow);
         mainWindow.webContents.send('window:tray-action', value);
       };
+      const labels = menuLabels(savedLocale());
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
           {
             label: 'TI Agent',
             submenu: [
               { role: 'about' },
-              { label: '设置…', click: action('open-settings') },
+              { label: labels.settings, click: action('open-settings') },
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -203,15 +226,15 @@ app
           {
             label: '文件',
             submenu: [
-              { label: '新建对话', click: action('new-chat') },
-              { label: '新建项目', click: action('new-project') },
+              { label: labels.newChat, click: action('new-chat') },
+              { label: labels.newProject, click: action('new-project') },
               // ⌘W 留给可配置的工作台关标签动作，原生菜单不抢同一组合。
-              { label: '关闭窗口', click: (_item, window) => window?.close() },
+              { label: labels.close, click: (_item, window) => window?.close() },
             ],
           },
-          { role: 'editMenu', label: '编辑' },
-          { label: '视图', submenu: [{ role: 'togglefullscreen' }] },
-          { role: 'windowMenu', label: '窗口' },
+          { role: 'editMenu', label: labels.edit },
+          { label: labels.view, submenu: [{ role: 'togglefullscreen' }] },
+          { role: 'windowMenu', label: labels.window },
         ]),
       );
       if (app.isPackaged && !smokeTest) startHidden ||= app.getLoginItemSettings().wasOpenedAtLogin;
@@ -233,6 +256,11 @@ app
     applyPythonEnvironment();
     // 模型目录（models.dev 生成物）：思考强度档位按里面记的真实能力给，装不上也不影响其它功能。
     await loadModelCatalog();
+    // 无头模式：跑一轮就退出（CI、脚本、评测框架用），不进窗口与主流程。
+    if (headless) {
+      app.exit(await headlessMain(headlessArgs));
+      return;
+    }
     registerPreviewProtocol();
     applyTheme(savedTheme());
     if (process.platform === 'darwin') {

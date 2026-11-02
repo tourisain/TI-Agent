@@ -13,12 +13,23 @@ import {
   type ContextCompactionPrefs,
   type ExperimentKey,
   type ExperimentState,
+  type FontId,
+  type Locale,
   type TaskNotificationPrefs,
 } from '../../shared/settings';
+import { CODE_FONTS, DEFAULT_CODE_FONT, DEFAULT_UI_FONT, UI_FONTS } from '../../shared/fonts';
 import { getDatabase } from '../database';
 import type { SandboxTier } from '../../shared/permissions';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
+export const localeSchema = z.enum(['zh-CN', 'en']);
+const uiFontSchema = z
+  .string()
+  .refine((id) => UI_FONTS.some((font) => font.id === id), '不认识的界面字体');
+const codeFontSchema = z
+  .string()
+  .refine((id) => CODE_FONTS.some((font) => font.id === id), '不认识的代码字体');
+const fontsSchema = z.object({ ui: uiFontSchema, code: codeFontSchema });
 export const iconSchema = z.enum(['white', 'black']);
 export const zoomSchema = z
   .number()
@@ -105,6 +116,32 @@ export function experimentEnabled(key: ExperimentKey): boolean {
 
 export function savedTheme(): ThemePreference {
   return themeSchema.catch('system').parse(readSetting('theme'));
+}
+
+/** 界面语言：认不到就中文（英文包的缺项在渲染层落回中文原文）。 */
+export function savedLocale(): Locale {
+  return localeSchema.catch('zh-CN').parse(readSetting('locale'));
+}
+
+export function setLocale(input: unknown): Locale {
+  const locale = localeSchema.parse(input);
+  writeSetting('locale', locale);
+  return locale;
+}
+
+/** 界面字体与代码字体：认不到的 id 落回默认档。 */
+export function savedFonts(): { ui: FontId; code: FontId } {
+  return {
+    ui: readSetting('ui-font') ?? DEFAULT_UI_FONT,
+    code: readSetting('code-font') ?? DEFAULT_CODE_FONT,
+  };
+}
+
+export function setFonts(input: unknown): { ui: FontId; code: FontId } {
+  const fonts = fontsSchema.parse(input);
+  writeSetting('ui-font', fonts.ui);
+  writeSetting('code-font', fonts.code);
+  return fonts;
 }
 
 export function savedIcon(): IconPreference {

@@ -1,10 +1,14 @@
-// 主题/缩放/字号的应用与 localStorage 镜像。
+// 主题/缩放/字号/字体/语言的应用与 localStorage 镜像。
 import { useEffect, useState } from 'react';
-import type { ThemePreference, ZoomPreference } from '../../shared/api';
+import type { FontId, Locale, ThemePreference, ZoomPreference } from '../../shared/api';
 import { fontSizeDefault, fontSizeMax, fontSizeMin } from '../../shared/api';
+import { fontStack } from '../../shared/fonts';
+import { useLocaleStore } from './i18n';
 
 const themeStorageKey = 'ti-agent.theme';
 const fontSizeStorageKey = 'ti-agent.font-size';
+const uiFontStorageKey = 'ti-agent.ui-font';
+const codeFontStorageKey = 'ti-agent.code-font';
 function clampFontSize(value: number): number {
   return Math.min(fontSizeMax, Math.max(fontSizeMin, Math.round(value)));
 }
@@ -21,11 +25,33 @@ function initialFontSize(): number {
   return fontSizeDefault;
 }
 
+/** 界面字体与代码字体：认不到的 id 落回默认档（字体没装就自动降到下一档）。 */
+function initialUiFont(): FontId {
+  return localStorage.getItem(uiFontStorageKey) ?? 'system';
+}
+
+function initialCodeFont(): FontId {
+  return localStorage.getItem(codeFontStorageKey) ?? 'system';
+}
+
+/**
+ * 应用字体栈到根元素：界面读 --font-ui，代码区（font-mono 工具类）读 --font-code。
+ *
+ * 设置里改字体与启动时恢复走同一处 —— 两处各写一遍 CSS 变量迟早会漂。
+ */
+export function applyFonts(ui: FontId, code: FontId): void {
+  const root = document.documentElement;
+  root.style.setProperty('--font-ui', fontStack('ui', ui));
+  root.style.setProperty('--font-code', fontStack('code', code));
+}
+
 /** 桌面端主题/缩放事实在主进程 DB；这里持视图状态、应用 CSS 效果并镜像到 localStorage。 */
 export function useAppearance() {
   const [theme, setTheme] = useState<ThemePreference>(initialTheme);
   const [zoom, setZoom] = useState<ZoomPreference>(1);
   const [fontSize, setFontSize] = useState<number>(initialFontSize);
+  const [uiFont, setUiFont] = useState<FontId>(initialUiFont);
+  const [codeFont, setCodeFont] = useState<FontId>(initialCodeFont);
 
   // 生效主题只由 .dark / .light 表达：跟随系统时按媒体查询解析，让所有 token（含 beautiful-ui
   // 只认 .dark 的那套）走同一条路径。
@@ -50,6 +76,13 @@ export function useAppearance() {
     localStorage.setItem(fontSizeStorageKey, String(fontSize));
   }, [fontSize]);
 
+  // 字体走 CSS 变量：界面读 --font-ui，代码区（font-mono 工具类）读 --font-code。
+  useEffect(() => {
+    applyFonts(uiFont, codeFont);
+    localStorage.setItem(uiFontStorageKey, uiFont);
+    localStorage.setItem(codeFontStorageKey, codeFont);
+  }, [uiFont, codeFont]);
+
   // 浏览器预览没有主进程缩放，用 CSS zoom 降级；桌面端由主进程 setZoomFactor 生效。
   useEffect(() => {
     if (!window.tiAgent) document.documentElement.style.zoom = String(zoom);
@@ -67,6 +100,17 @@ export function useAppearance() {
     void window.tiAgent?.settings
       .getFontSize()
       .then(setFontSize)
+      .catch(() => {});
+    void window.tiAgent?.settings
+      .getFonts()
+      .then((fonts) => {
+        setUiFont(fonts.ui);
+        setCodeFont(fonts.code);
+      })
+      .catch(() => {});
+    void window.tiAgent?.settings
+      .getLocale()
+      .then((locale) => useLocaleStore.getState().setLocale(locale))
       .catch(() => {});
   }, []);
 
@@ -94,5 +138,44 @@ export function useAppearance() {
     setFontSize(await window.tiAgent.settings.setFontSize(next));
   };
 
-  return { theme, zoom, fontSize, changeTheme, changeZoom, changeFontSize };
+  const changeUiFont = async (next: FontId) => {
+    if (!window.tiAgent) {
+      setUiFont(next);
+      return;
+    }
+    const saved = await window.tiAgent.settings.setFonts({ ui: next, code: codeFont });
+    setUiFont(saved.ui);
+  };
+
+  const changeCodeFont = async (next: FontId) => {
+    if (!window.tiAgent) {
+      setCodeFont(next);
+      return;
+    }
+    const saved = await window.tiAgent.settings.setFonts({ ui: uiFont, code: next });
+    setCodeFont(saved.code);
+  };
+
+  const changeLocale = async (next: Locale) => {
+    if (!window.tiAgent) {
+      useLocaleStore.getState().setLocale(next);
+      return;
+    }
+    const saved = await window.tiAgent.settings.setLocale(next);
+    useLocaleStore.getState().setLocale(saved);
+  };
+
+  return {
+    theme,
+    zoom,
+    fontSize,
+    uiFont,
+    codeFont,
+    changeTheme,
+    changeZoom,
+    changeFontSize,
+    changeUiFont,
+    changeCodeFont,
+    changeLocale,
+  };
 }

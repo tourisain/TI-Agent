@@ -1,0 +1,74 @@
+// i18n 一致性检查：英文包与调用点对得上，占位符不漂，没有孤儿条目。
+//
+// 跑法：node scripts/check-i18n.ts（进本地门禁）。退出码非零＝有问题。
+//
+// 查三件事：
+// 1. 占位符集合必须一致 —— 中文里的 {{count}} 英文里写成 {{coutn}} 会原样渲染出来。
+// 2. 语言包里的每个键都要有人在用 —— 没人用的条目是死重量。
+// 3. 调用点用了但包里没有的键：不算错（没翻的落回中文），只报数量。
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { en } from '../src/shared/locales/en.ts';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** 渲染层与主进程都要扫：原生菜单的文案也在语言包里。 */
+const sources = [path.join(root, 'src/renderer'), path.join(root, 'src/main')];
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(target, out);
+    else if (/\.tsx?$/.test(entry.name)) out.push(target);
+  }
+  return out;
+}
+
+/** t('key', '中文') 的调用点：只有这里能逐字比对占位符。 */
+const usage = /(?<![A-Za-z0-9_])t\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*'((?:[^'\\]|\\.)*)'/g;
+
+function placeholders(text: string): string[] {
+  return [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]!).sort();
+}
+
+const literal = new Map<string, string>();
+let all = '';
+for (const dir of sources) {
+  for (const file of walk(dir)) {
+    const text = fs.readFileSync(file, 'utf8');
+    all += `\n${text}`;
+    for (const match of text.matchAll(usage)) literal.set(match[1]!, match[2]!);
+  }
+}
+
+const problems: string[] = [];
+for (const [key, zh] of literal) {
+  const translation = en[key];
+  if (!translation) continue;
+  const zhSlots = placeholders(zh);
+  const enSlots = placeholders(translation);
+  if (zhSlots.join(',') !== enSlots.join(','))
+    problems.push(
+      `${key}：占位符不一致（中文 ${zhSlots.join('/') || '无'}，英文 ${enSlots.join('/') || '无'}）`,
+    );
+}
+
+// 键可能以字面量出现在定义处（labelKey），也可能由模板拼出（settings.section.${id}）——
+// 两种都算「有人在用」，按源码里出现过这个键（或它的前缀）判断。
+for (const key of Object.keys(en)) {
+  if (all.includes(key)) continue;
+  const prefix = key.slice(0, key.lastIndexOf('.') + 1);
+  if (prefix && all.includes(prefix)) continue;
+  problems.push(`${key}：语言包里有，源码里没人用`);
+}
+
+const untranslated = [...literal.keys()].filter((key) => !(key in en));
+console.log(
+  `字面量调用点 ${literal.size} 个键，语言包 ${Object.keys(en).length} 条，未翻译 ${untranslated.length} 条`,
+);
+if (problems.length) {
+  console.error('i18n 检查没过：');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+console.log('i18n 检查通过');

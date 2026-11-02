@@ -210,9 +210,17 @@
   src: url('../../../assets/fonts/Italianno.woff2') format('woff2');
 }
 
+/* 字体：界面与代码各一个变量，用户在 设置 › 外观 里改（见 renderer/app/theme.ts）。
+   没装选中的字体时按栈里的下一档回落，界面不会因此变成默认字体。 */
+:root {
+  --font-ui: Inter, 'Segoe UI Variable', 'Microsoft YaHei UI', sans-serif;
+  --font-code: 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+}
+
 @theme inline {
   --color-code: var(--syntax-bg);
-  --font-sans: Inter, 'Segoe UI Variable', 'Microsoft YaHei UI', sans-serif;
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
   --font-script: Italianno, cursive;
   /* 字号 token：数值即默认根字号（16px）下的像素，值一律由 rem 派生——设置 › 外观 › 字号
      改的是根元素 font-size，这一组与全部 rem 间距、图标一起缩放。

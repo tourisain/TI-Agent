@@ -49,7 +49,7 @@ import {
 import { dialogOverlay, dialogPanel, drawerFromLeft, overlayFade } from './ui/motion';
 import { chromeIconButton, navIcon, navRow } from '../navigation/nav-styles';
 import { UpdateBadge } from '../features/settings/UpdateBadge';
-import { useVisibleNavEntries } from '../navigation/entries';
+import { navEntryLabel, useVisibleNavEntries } from '../navigation/entries';
 
 /** 侧栏文字随折叠状态淡入/淡出,与宽度过渡同步(参照 Chrome 垂直标签页)。 */
 const labelFade = 'transition-opacity duration-200 ease-out';
@@ -460,13 +460,13 @@ export function AppShell({
                 return (
                   <button
                     aria-current={active ? 'page' : undefined}
-                    aria-label={item.label}
+                    aria-label={navEntryLabel(item)}
                     className={chromeIconButton}
                     key={item.id}
                     onClick={() =>
                       item.id === 'sources' ? onOpenSources() : onNavigateBusiness(item.id)
                     }
-                    title={item.label}
+                    title={navEntryLabel(item)}
                     type="button"
                   >
                     <Icon className="size-4" strokeWidth={1.8} />

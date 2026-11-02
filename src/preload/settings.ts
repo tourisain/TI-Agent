@@ -1,5 +1,7 @@
 import type {
   ContextBudgetTier,
+  FontId,
+  Locale,
   ContextCompactionPrefs,
   ExperimentKey,
   IconPreference,
@@ -29,6 +31,11 @@ export const settings = {
   getContextBudget: () => invoke('settings:get-context-budget') as Promise<ContextBudgetTier>,
   setContextBudget: (tier: ContextBudgetTier) =>
     invoke('settings:set-context-budget', tier) as Promise<ContextBudgetTier>,
+  getLocale: () => invoke('settings:get-locale') as Promise<Locale>,
+  setLocale: (locale: Locale) => invoke('settings:set-locale', locale) as Promise<Locale>,
+  getFonts: () => invoke('settings:get-fonts') as Promise<{ ui: FontId; code: FontId }>,
+  setFonts: (fonts: { ui: FontId; code: FontId }) =>
+    invoke('settings:set-fonts', fonts) as Promise<{ ui: FontId; code: FontId }>,
   getTheme: () => invoke('settings:get-theme'),
   setTheme: (theme: ThemePreference) => invoke('settings:set-theme', theme),
   getIcon: () => invoke('settings:get-icon'),

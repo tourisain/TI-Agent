@@ -6,6 +6,8 @@ import {
   getAgentInstruction,
   getContextCompaction,
   getContextBudget,
+  savedFonts,
+  savedLocale,
   getKeybindingOverrides,
   getTaskNotificationPrefs,
   iconSchema,
@@ -23,6 +25,8 @@ import {
   savedZoom,
   setAgentInstruction,
   setContextBudget,
+  setFonts,
+  setLocale,
   setContextCompaction,
   setKernelTier,
   setSandboxTier,
@@ -76,6 +80,23 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-context-budget', (event, value) => {
     checkWorkspaceSender(event);
     return setContextBudget(value);
+  });
+  // 界面语言与字体。
+  ipcMain.handle('settings:get-locale', (event) => {
+    checkWorkspaceSender(event);
+    return savedLocale();
+  });
+  ipcMain.handle('settings:set-locale', (event, value) => {
+    checkWorkspaceSender(event);
+    return setLocale(value);
+  });
+  ipcMain.handle('settings:get-fonts', (event) => {
+    checkWorkspaceSender(event);
+    return savedFonts();
+  });
+  ipcMain.handle('settings:set-fonts', (event, value) => {
+    checkWorkspaceSender(event);
+    return setFonts(value);
   });
   // 模型价格表（试验功能）：手填每百万 token 单价，把用量换算成钱。
   ipcMain.handle('settings:get-pricing', (event) => {

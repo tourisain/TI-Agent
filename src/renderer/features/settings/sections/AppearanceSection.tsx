@@ -4,10 +4,23 @@ import {
   fontSizeMax,
   fontSizeMin,
   zoomLevels,
+  type FontId,
   type IconPreference,
+  type Locale,
   type ThemePreference,
   type ZoomPreference,
 } from '../../../../shared/api';
+import { LOCALES } from '../../../../shared/i18n';
+import { CODE_FONTS, UI_FONTS } from '../../../../shared/fonts';
+import { useI18n, useLocaleStore } from '../../../app/i18n';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../../components/ui/select';
+import { applyFonts } from '../../../app/theme';
 import { cn } from '../../../lib/utils';
 import { StepperControl } from '../../../components/ui/stepper';
 import blackLogo from '../../../../../assets/TI_Agent_black_bg.svg';
@@ -18,15 +31,15 @@ import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { showToast } from '../../../app/toasts';
 
-const themes: Array<{ id: ThemePreference; label: string }> = [
-  { id: 'light', label: '浅色' },
-  { id: 'system', label: '跟随系统' },
-  { id: 'dark', label: '深色' },
+const themes: Array<{ id: ThemePreference; label: string; labelKey: string }> = [
+  { id: 'light', label: '浅色', labelKey: 'appearance.theme.light' },
+  { id: 'system', label: '跟随系统', labelKey: 'appearance.theme.system' },
+  { id: 'dark', label: '深色', labelKey: 'appearance.theme.dark' },
 ];
 
-const icons: Array<{ id: IconPreference; label: string; src: string }> = [
-  { id: 'white', label: '白底', src: whiteLogo },
-  { id: 'black', label: '黑底', src: blackLogo },
+const icons: Array<{ id: IconPreference; label: string; labelKey: string; src: string }> = [
+  { id: 'white', label: '白底', labelKey: 'appearance.icon.white', src: whiteLogo },
+  { id: 'black', label: '黑底', labelKey: 'appearance.icon.black', src: blackLogo },
 ];
 
 // 缩放档位标签直接由档位值换算为百分比，与系统显示缩放的写法一致。
@@ -97,6 +110,10 @@ export function AppearanceSection({
   zoom: ZoomPreference;
 }) {
   const [icon, setIcon] = useState<IconPreference>('white');
+  const [locale, setLocale] = useState<Locale>('zh-CN');
+  const [uiFont, setUiFont] = useState<FontId>('system');
+  const [codeFont, setCodeFont] = useState<FontId>('system');
+  const { t } = useI18n();
   const themeSave = useOptionSave();
   const iconSave = useOptionSave();
   const zoomSave = useOptionSave();
@@ -106,6 +123,17 @@ export function AppearanceSection({
     void window.tiAgent?.settings
       .getIcon()
       .then(setIcon)
+      .catch(() => {});
+    void window.tiAgent?.settings
+      .getLocale()
+      .then(setLocale)
+      .catch(() => {});
+    void window.tiAgent?.settings
+      .getFonts()
+      .then((fonts) => {
+        setUiFont(fonts.ui);
+        setCodeFont(fonts.code);
+      })
       .catch(() => {});
   }, []);
 
@@ -132,9 +160,41 @@ export function AppearanceSection({
     void fontSave.save(() => onFontSizeChange(next));
   };
 
+  // 字体与语言：设置改完立刻生效（CSS 变量与语言 store 都是即时生效的）。
+  const selectLocale = (next: Locale) => {
+    if (next === locale || fontSave.busy) return;
+    void fontSave.save(async () => {
+      const saved = window.tiAgent ? await window.tiAgent.settings.setLocale(next) : next;
+      setLocale(saved);
+      useLocaleStore.getState().setLocale(saved);
+    });
+  };
+
+  const selectUiFont = (next: FontId) => {
+    if (next === uiFont || fontSave.busy) return;
+    void fontSave.save(async () => {
+      const saved = window.tiAgent
+        ? await window.tiAgent.settings.setFonts({ ui: next, code: codeFont })
+        : { ui: next, code: codeFont };
+      setUiFont(saved.ui);
+      applyFonts(saved.ui, saved.code);
+    });
+  };
+
+  const selectCodeFont = (next: FontId) => {
+    if (next === codeFont || fontSave.busy) return;
+    void fontSave.save(async () => {
+      const saved = window.tiAgent
+        ? await window.tiAgent.settings.setFonts({ ui: uiFont, code: next })
+        : { ui: uiFont, code: next };
+      setCodeFont(saved.code);
+      applyFonts(saved.ui, saved.code);
+    });
+  };
+
   return (
     <div className="grid gap-10">
-      <SectionHeader title="外观" />
+      <SectionHeader title={t('appearance.title', '外观')} />
       {/* 四个设置项一行一项：标签贴左、控件右对齐同一竖线，分组容器承担边界。 */}
       <SettingsGroup>
         {/* 主题三选一占满整行：缩略图卡片比色块更能说明「切过去长什么样」。 */}
@@ -142,7 +202,7 @@ export function AppearanceSection({
           <h3 className="text-13 font-medium text-ink">主题</h3>
           {/* 恒三列：窗口最小宽 600px，三张卡片各约 180px 仍是可读缩略图，比堆成三行更好分辨。 */}
           <div aria-label="主题" className="grid grid-cols-3 gap-2" role="group">
-            {themes.map(({ id, label }) => (
+            {themes.map(({ id, label, labelKey }) => (
               <button
                 aria-pressed={theme === id}
                 className={cn(
@@ -167,13 +227,13 @@ export function AppearanceSection({
                     theme === id ? 'font-medium text-ink' : 'text-ink-3',
                   )}
                 >
-                  {label}
+                  {t(labelKey, label)}
                 </span>
               </button>
             ))}
           </div>
         </div>
-        <SettingRow settingId="zoom" title="页面缩放">
+        <SettingRow settingId="zoom" title={t('appearance.zoom', '页面缩放')}>
           <StepperControl
             canDecrease={zoom > zoomLevels[0]}
             canIncrease={zoom < zoomLevels.at(-1)!}
@@ -186,7 +246,7 @@ export function AppearanceSection({
           />
         </SettingRow>
         {/* 字号是全局基准：改它等于改根元素 font-size，文字、图标与间距一起缩放。 */}
-        <SettingRow settingId="font-size" title="字号">
+        <SettingRow settingId="font-size" title={t('appearance.fontSize', '字号')}>
           <StepperControl
             canDecrease={fontSize > fontSizeMin}
             canIncrease={fontSize < fontSizeMax}
@@ -202,11 +262,65 @@ export function AppearanceSection({
             onStep={(delta) => selectFontSize(fontSize + delta)}
           />
         </SettingRow>
-        <SettingRow description="重启应用后生效。" settingId="icon" title="应用图标">
+        <SettingRow settingId="language" title={t('appearance.language', '界面语言')}>
+          <Select onValueChange={(value) => selectLocale(value as Locale)} value={locale}>
+            <SelectTrigger aria-label="界面语言" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LOCALES.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingRow>
+        <SettingRow
+          description={t('appearance.uiFont.hint', '选中的字体没装时自动落到系统默认。')}
+          settingId="ui-font"
+          title={t('appearance.uiFont', '界面字体')}
+        >
+          <Select onValueChange={(value) => selectUiFont(value)} value={uiFont}>
+            <SelectTrigger aria-label="界面字体" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {UI_FONTS.map((font) => (
+                <SelectItem key={font.id} value={font.id}>
+                  {font.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingRow>
+        <SettingRow
+          description={t('appearance.codeFont.hint', '用于代码块、终端与差异视图。')}
+          settingId="code-font"
+          title={t('appearance.codeFont', '代码字体')}
+        >
+          <Select onValueChange={(value) => selectCodeFont(value)} value={codeFont}>
+            <SelectTrigger aria-label="代码字体" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CODE_FONTS.map((font) => (
+                <SelectItem key={font.id} value={font.id}>
+                  {font.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingRow>
+        <SettingRow
+          description={t('appearance.icon.restart', '重启应用后生效。')}
+          settingId="icon"
+          title={t('appearance.icon', '应用图标')}
+        >
           <div aria-label="应用图标" className="flex flex-wrap items-center gap-2" role="group">
-            {icons.map(({ id, label, src }) => (
+            {icons.map(({ id, label, labelKey, src }) => (
               <button
-                aria-label={label}
+                aria-label={t(labelKey, label)}
                 aria-pressed={icon === id}
                 className={cn(
                   'relative rounded-card border border-line p-2 transition-colors',
@@ -215,7 +329,7 @@ export function AppearanceSection({
                 disabled={iconSave.busy}
                 key={id}
                 onClick={() => selectIcon(id)}
-                title={label}
+                title={t(labelKey, label)}
                 type="button"
               >
                 <img alt="" className="size-12 rounded-control border border-line" src={src} />

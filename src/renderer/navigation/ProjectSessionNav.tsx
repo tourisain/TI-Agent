@@ -35,7 +35,7 @@ import type { WorkspaceEntry } from '../../shared/api';
 import { remoteAccent } from './remote-color';
 import { useExperimental } from '../features/settings/experimental';
 import { GitStatusChip } from './GitStatusChip';
-import { useVisibleNavEntries, type NavEntryId } from './entries';
+import { navEntryLabel, useVisibleNavEntries, type NavEntryId } from './entries';
 import { errorText, useWorkspaceStore } from '../workspace/store';
 import { showToast } from '../app/toasts';
 import { SessionRow, type NavSessionSummary, type SessionRunBadge } from './SessionRow';
@@ -437,7 +437,7 @@ export function ProjectSessionNav({
               type="button"
             >
               <Icon className={navIcon(active)} strokeWidth={1.8} />
-              <span className={hidden}>{item.label}</span>
+              <span className={hidden}>{navEntryLabel(item)}</span>
             </button>
           );
         })}

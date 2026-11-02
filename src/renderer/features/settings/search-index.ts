@@ -2,6 +2,8 @@
 // 覆盖同义词与英文），按 section 聚合后供 GlobalSearchDialog 匹配展示。
 import type { GlobalSearchResult } from '../../../shared/search';
 import type { SettingsSectionId } from '../../../shared/settings';
+import { translate } from '../../../shared/i18n';
+import { useLocaleStore } from '../../app/i18n';
 
 export interface SettingsSearchItem {
   /** 索引项 id（稳定键）。 */
@@ -210,6 +212,21 @@ export const settingsSearchItems: SettingsSearchItem[] = [
   },
 ];
 
+/** 分区标题的当前语言版本：英文包里没有就用中文原文。 */
+export function settingsSectionLabel(section: SettingsSectionId): string {
+  return translate(
+    useLocaleStore.getState().locale,
+    `settings.section.${section}`,
+    settingsSectionLabels[section],
+  );
+}
+
+/** 分组标题（基本 / 数据 / 模型 / 关于）的当前语言版本。 */
+export function settingsGroupLabel(group: string): string {
+  const key = `settings.group.${group}`;
+  return translate(useLocaleStore.getState().locale, key, SETTINGS_GROUP_LABELS[group] ?? group);
+}
+
 export const settingsSectionLabels: Record<SettingsSectionId, string> = {
   general: '通用',
   appearance: '外观',
@@ -227,6 +244,13 @@ export const settingsSectionLabels: Record<SettingsSectionId, string> = {
   about: '关于',
   privacy: '隐私条款',
   terms: '使用条款',
+};
+
+const SETTINGS_GROUP_LABELS: Record<string, string> = {
+  基本: 'settings.group.basic',
+  数据: 'settings.group.data',
+  模型: 'settings.group.model',
+  关于: 'settings.group.about',
 };
 
 /** 全局搜索 setting 入口的分组摘要（与设置内搜索共用同一份关键词）。 */
