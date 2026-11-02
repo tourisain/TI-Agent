@@ -11,6 +11,8 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { locateBash } from '../terminal';
+import { auditWrite } from './audit';
+import type { SandboxTier } from '../../shared/permissions';
 
 /** 一条命令的验证结果。 */
 export interface VerifyStep {
@@ -112,8 +114,10 @@ function runCommand(
   cwd: string,
   command: string,
   timeoutMs: number,
+  sessionId: string | null,
 ): Promise<VerifyStep> {
   return new Promise((resolve) => {
+    const started = Date.now();
     execFile(
       shell,
       ['-lc', command],
@@ -131,14 +135,40 @@ function runCommand(
               ? 1
               : 0;
         const output = `${stdout ?? ''}\n${stderr ?? ''}`.trim().slice(-MAX_OUTPUT);
+        // 验证也是执行：记一条审计，用户在执行记录里看得见「自动验过一遍」。
+        auditWrite({
+          sessionId,
+          tool: 'verify',
+          target: command,
+          allowed: true,
+          exitCode: code,
+          durationMs: Date.now() - started,
+        });
         resolve({ command, code, passed: code === 0, output });
       },
     );
   });
 }
 
-/** 跑一遍验证：命令并行执行，全过才算通过；认不出命令就不做这个回路。 */
-export async function runVerifier(cwd: string, timeoutMs = 180_000): Promise<VerifyResult | null> {
+/**
+ * 跑一遍验证：命令并行执行，全过才算通过；认不出命令就不做这个回路。
+ *
+ * 验证回路自己也要守规矩：
+ * - 只读档直接不做 —— 测试与类型检查都会写缓存、覆盖率与快照，
+ *   用户选了只读，这条回路不该从后门写文件。
+ * - 执行本身记一条审计，用户在执行记录里看得见「自动验过一遍」。
+ *
+ * 已知没做到：命令本身是 `npm test` 这类包装，真正的脚本体在 package.json 里，
+ * 路径判定看不见它 —— 所以工作区档下脚本仍可能写到项目外。
+ * 真正兜底的是内核沙箱（低完整性 / Seatbelt），那条路要另接。
+ */
+export async function runVerifier(
+  cwd: string,
+  timeoutMs = 180_000,
+  options: { tier?: SandboxTier; sessionId?: string | null } = {},
+): Promise<VerifyResult | null> {
+  const tier = options.tier ?? 'workspace';
+  if (tier === 'read-only') return null;
   const commands = detectVerifyCommands(cwd);
   if (!commands.length) return null;
   let shell: string;
@@ -148,8 +178,9 @@ export async function runVerifier(cwd: string, timeoutMs = 180_000): Promise<Ver
     // 没有 bash 就跑不了验证：不做这个回路，别把整轮对话带崩。
     return null;
   }
+  const sessionId = options.sessionId ?? null;
   const steps = await Promise.all(
-    commands.map((command) => runCommand(shell, cwd, command, timeoutMs)),
+    commands.map((command) => runCommand(shell, cwd, command, timeoutMs, sessionId)),
   );
   const failed = steps.filter((step) => !step.passed);
   return {

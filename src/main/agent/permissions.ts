@@ -16,6 +16,7 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { SandboxTier } from '../../shared/permissions';
 import { pathCandidates, shellWords } from './shell-lex';
+import { publicUrl } from './url-guard';
 
 /** 只读档禁掉的命令：写、删、装、改配置。 */
 const WRITE_COMMANDS = [
@@ -65,6 +66,8 @@ const DESTRUCTIVE_COMMANDS: { pattern: RegExp; reason: string }[] = [
 export interface PathDecision {
   allowed: boolean;
   reason?: string;
+  /** 给模型的下一步提示；不填就用默认的「允许的目录在哪」。 */
+  hint?: string;
 }
 
 /** 路径是否落在允许的根内。access=write 时只读档一律拒绝（项目目录内也不行）。 */
@@ -88,6 +91,36 @@ export function checkPath(
     allowed: false,
     reason: `路径不在允许的目录内（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
   };
+}
+
+/** 命令里出现的 http(s) 地址（引号与空白之外的部分）。 */
+const URL_PATTERN = /https?:\/\/[^\s'"`<>|]+/gi;
+
+/**
+ * 命令里能不能访问外网：地址必须是公网的 http/https。
+ *
+ * 为什么命令也要查：web_fetch 有自己的出网边界，但 bash 没有 —— `curl http://169.254.169.254/…`
+ * 这类内网与云元数据地址能直接问到。判定复用 web_fetch 那套（解析后全是公网地址才放行）。
+ *
+ * 完全档不加限制（用户自己选的），其它档一律走公网判定。
+ */
+export async function checkCommandUrls(tier: SandboxTier, command: string): Promise<PathDecision> {
+  if (tier === 'full') return { allowed: true };
+  for (const match of command.matchAll(URL_PATTERN)) {
+    const raw = match[0];
+    try {
+      await publicUrl(raw);
+    } catch (error) {
+      return {
+        allowed: false,
+        reason: `命令里的地址不在允许访问的公网范围：${raw}（${
+          error instanceof Error ? error.message : String(error)
+        }）。只允许访问公网的 http/https 地址；本机与内网地址请改用应用内已配置的接口。`,
+        hint: '换用公网地址，或说明这个地址为什么必须访问、需要用户先放行。',
+      };
+    }
+  }
+  return { allowed: true };
 }
 
 /** 命令是否放行。 */

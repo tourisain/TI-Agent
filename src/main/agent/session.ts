@@ -49,7 +49,12 @@ import {
   restoreCheckpoint as restoreInRepo,
 } from './checkpoint';
 import { VERIFY_MAX_ROUNDS, runVerifier } from './verifier';
-import { contextCompactionSettings, experimentEnabled, getContextBudget } from '../settings/prefs';
+import {
+  contextCompactionSettings,
+  experimentEnabled,
+  getContextBudget,
+  savedSandboxTier,
+} from '../settings/prefs';
 import { savedPricing, sessionCost } from '../settings/pricing';
 import { readChatAttachment, readChatMediaBytes, releaseChatAttachments } from './media';
 import { notifyRunFinished } from '../settings/task-notify';
@@ -1237,7 +1242,10 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
     if (status === 'completed' && experimentEnabled('verifier')) {
       try {
         for (let round = 0; round < VERIFY_MAX_ROUNDS; round += 1) {
-          const result = await runVerifier(entry.cwd);
+          const result = await runVerifier(entry.cwd, 180_000, {
+            tier: savedSandboxTier(),
+            sessionId: id,
+          });
           if (!result || result.passed) break;
           verifyFailed = true;
           // 交给模型的是「只给模型看」的消息：不冒充用户发言，界面上也不多一条气泡。

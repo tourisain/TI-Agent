@@ -1,13 +1,21 @@
 // 用本地 echo 服务器（stdio JSON-RPC，无网络）走真实 database.ts（electron app.getPath
 // 指向临时目录），覆盖 MCP 连接、工具发现、断连与配置持久化。
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const state = vi.hoisted(() => ({ root: '' }));
-vi.mock('electron', () => ({ app: { getPath: () => state.root } }));
+// MCP 配置（含 env 里的 token）存加密文件：要 electron 的 safeStorage 与 userData 路径。
+vi.mock('electron', () => ({
+  app: { getPath: () => state.root },
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (text: string) => Buffer.from(text, 'utf8'),
+    decryptString: (data: Buffer) => data.toString('utf8'),
+  },
+}));
 import { closeDatabase, getDatabase } from '../../database';
 import {
   addMcpServer,
@@ -168,13 +176,28 @@ describe('MCP 连接与工具发现', () => {
   }, 20000);
 });
 
+/** 读加密存储：测试里的 safeStorage 是「原样加密」，文件内容就是 JSON 文本。 */
+function storedMcpConfigs(): {
+  id: string;
+  name: string;
+  enabled: boolean;
+  args: string[];
+  env: Record<string, string>;
+}[] {
+  const path = join(state.root, 'mcp-servers.bin');
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+
 describe('MCP 配置管理与持久化', () => {
-  it('update 禁用即断开、重新启用重连；配置持久化于 workspace_settings', async () => {
+  it('update 禁用即断开、重新启用重连；配置存在加密文件里，不在数据库里', async () => {
     const [created] = await addMcpServer(echoConfig);
+    // 配置不进 SQLite：env 里常带 token，明文躺在库里等于跟着备份走了一遍。
     const row = getDatabase()
       .prepare("SELECT value FROM workspace_settings WHERE key='mcp-servers'")
-      .get() as { value: string };
-    const stored = JSON.parse(row.value) as { id: string; name: string; enabled: boolean }[];
+      .get() as { value: string } | undefined;
+    expect(row).toBeUndefined();
+    const stored = storedMcpConfigs();
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ id: created!.id, name: 'echo-srv', enabled: true });
     // patch 先经 IPC 同款 zod 校验：仅启停不得改写 args/env（zod partial 默认值陷阱回归）。
@@ -183,17 +206,7 @@ describe('MCP 配置管理与持久化', () => {
       mcpServerPatchSchema.parse({ enabled: false }),
     );
     expect(disabled[0]).toMatchObject({ enabled: false, status: 'disconnected', toolCount: null });
-    expect(
-      (
-        JSON.parse(
-          (
-            getDatabase()
-              .prepare("SELECT value FROM workspace_settings WHERE key='mcp-servers'")
-              .get() as { value: string }
-          ).value,
-        ) as { args: string[]; env: Record<string, string> }[]
-      )[0]!,
-    ).toMatchObject({ args: [echoServer], env: {} });
+    expect(storedMcpConfigs()[0]).toMatchObject({ args: [echoServer], env: {} });
     expect(mcpToolDefinitions()).toHaveLength(0);
     await expect(executeMcpTool('mcp_echo_srv_echo', { message: 'x' })).resolves.toMatchObject({
       ok: false,
@@ -213,10 +226,7 @@ describe('MCP 配置管理与持久化', () => {
     const [created] = await addMcpServer(echoConfig);
     const views = await removeMcpServer(created!.id);
     expect(views).toHaveLength(0);
-    const row = getDatabase()
-      .prepare("SELECT value FROM workspace_settings WHERE key='mcp-servers'")
-      .get() as { value: string } | undefined;
-    expect(JSON.parse(row?.value ?? '[]')).toHaveLength(0);
+    expect(storedMcpConfigs()).toHaveLength(0);
     await expect(removeMcpServer(created!.id)).rejects.toThrow('MCP 服务器不存在');
   }, 20000);
 });

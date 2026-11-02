@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
@@ -13,7 +13,7 @@ import {
 import { Textarea } from '../../../components/ui/textarea';
 import type {
   WebSearchEntry,
-  WebSearchEntryInput,
+  WebSearchEntryView,
   WebSearchKeySource,
 } from '../../../../shared/api';
 import { errorText } from '../../../workspace/store';
@@ -31,6 +31,21 @@ const webSearchProviderLabels: Record<WebSearchEntry['provider'], string> = {
 
 const providers = Object.keys(webSearchProviderLabels) as WebSearchEntry['provider'][];
 
+/**
+ * 表单里的一份草稿：**密钥与自定义请求头不在里面** —— 它们存在主进程，界面拿不到真值。
+ * hasKey / hasHeaders 只回答「配没配」，留空表示不改。
+ */
+interface EntryDraft {
+  id?: string;
+  name: string;
+  provider: WebSearchEntry['provider'];
+  cx?: string;
+  url?: string;
+  useForFetch?: boolean;
+  hasKey?: boolean;
+  hasHeaders?: boolean;
+}
+
 function parseHeaders(
   text: string,
 ): { ok: true; headers: Record<string, string> } | { ok: false; error: string } {
@@ -45,20 +60,17 @@ function parseHeaders(
   return { ok: true, headers };
 }
 
-const headersText = (headers: Record<string, string> | undefined) =>
-  Object.entries(headers ?? {})
-    .map(([key, value]) => `${key}: ${value}`)
-    .join('\n');
-
 const headerAreaClass = 'min-h-20 resize-y py-2 font-mono text-xs';
 
 /** 列表与新增/编辑表单两态；当前使用哪一条在聊天输入框左下角选择。 */
 export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
-  const [entries, setEntries] = useState<WebSearchEntry[] | null>(null);
+  const [entries, setEntries] = useState<WebSearchEntryView[] | null>(null);
   /** null = 列表态；有值为表单态（无 id = 新建）。 */
-  const [draft, setDraft] = useState<WebSearchEntryInput | null>(null);
+  const [draft, setDraft] = useState<EntryDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 可导入密钥的 DeepSeek 供应商；多于一个时展开选择。 */
+  const [keySources, setKeySources] = useState<WebSearchKeySource[] | null>(null);
   /** 两步删除防误触：待确认的条目 id，删除键先变「确认删除」。 */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -78,12 +90,44 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
     if (!tiAgent || busy) return;
     setBusy(true);
     try {
-      setEntries(await tiAgent.capability.removeWebSearchEntry(id));
+      const list = await tiAgent.capability.removeWebSearchEntry(id);
+      setEntries(list);
+      setConfirmDeleteId(null);
+      setError(null);
     } catch (cause) {
       setError(errorText(cause));
     } finally {
       setBusy(false);
-      setConfirmDeleteId(null);
+    }
+  };
+
+  /**
+   * 从「模型供应商」复制一份 DeepSeek 搜索配置。
+   *
+   * 密钥在主进程内部搬 —— 界面拿不到真值，也就不存在「复制到剪贴板 / 截屏泄出去」这类事。
+   */
+  const importFromProvider = async (providerId?: string) => {
+    const tiAgent = window.tiAgent;
+    if (!tiAgent || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const sources = keySources ?? (await tiAgent.capability.listWebSearchKeySources());
+      setKeySources(sources);
+      if (sources.length === 0) {
+        setError('没有找到已配置密钥的 DeepSeek 模型供应商，请先在「模型供应商」中添加');
+        return;
+      }
+      const list = await tiAgent.capability.importWebSearchKey(providerId ?? sources[0]!.id);
+      if (!list) {
+        setError('导入失败：该供应商没有可用的密钥');
+        return;
+      }
+      setEntries(list);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -113,7 +157,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
             <>
               <Dialog.Title className="text-base font-semibold">搜索服务</Dialog.Title>
               <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-                管理搜索服务配置；当前使用哪一条在聊天输入框左下角选择。
+                管理搜索服务配置；当前使用哪一条在聊天输入框左下角选择。密钥加密存在本机，界面不显示原文。
               </Dialog.Description>
               <ul className="mt-4 flex flex-col gap-2">
                 {(entries ?? []).map((entry) => (
@@ -172,19 +216,44 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                   </li>
                 )}
               </ul>
-              <Button
-                className="mt-3 w-full"
-                disabled={busy}
-                onClick={() =>
-                  setDraft({ name: '', provider: 'deepseek', apiKey: '', useForFetch: false })
-                }
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                <Plus />
-                添加搜索服务
-              </Button>
+              <div className="mt-3 grid gap-2">
+                <Button
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => setDraft({ name: '', provider: 'deepseek', useForFetch: false })}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <Plus />
+                  添加搜索服务
+                </Button>
+                {keySources && keySources.length > 1 ? (
+                  <Select onValueChange={(value) => void importFromProvider(value)} value="">
+                    <SelectTrigger aria-label="选择要导入密钥的 DeepSeek 供应商" className="w-full">
+                      <SelectValue placeholder="从模型供应商导入…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {keySources.map((source) => (
+                        <SelectItem key={source.id} value={source.id}>
+                          {source.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Button
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void importFromProvider()}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    从模型供应商导入
+                  </Button>
+                )}
+              </div>
             </>
           )}
           {error && !draft && (
@@ -208,29 +277,24 @@ function EntryForm({
   onSaved,
 }: {
   busy: boolean;
-  draft: WebSearchEntryInput;
+  draft: EntryDraft;
   error: string | null;
   onBusy: (value: boolean) => void;
   onCancel: () => void;
   onError: (message: string | null) => void;
-  onSaved: (entries: WebSearchEntry[]) => void;
+  onSaved: (entries: WebSearchEntryView[]) => void;
 }) {
   const [provider, setProvider] = useState<WebSearchEntry['provider']>(draft.provider);
   const [name, setName] = useState(draft.name);
-  const [apiKey, setApiKey] = useState('apiKey' in draft ? draft.apiKey : '');
-  const [cx, setCx] = useState(draft.provider === 'google' ? draft.cx : '');
-  const [url, setUrl] = useState(draft.provider === 'custom' ? draft.url : '');
-  const [headers, setHeaders] = useState(
-    draft.provider === 'custom' ? headersText(draft.headers) : '',
-  );
-  const [useForFetch, setUseForFetch] = useState(
-    draft.provider === 'deepseek' ? draft.useForFetch : false,
-  );
-  /** DeepSeek 密钥的导入来源；多于一个时在 Key 下展开选择。 */
-  const [keySources, setKeySources] = useState<WebSearchKeySource[] | null>(null);
-  const [sourceId, setSourceId] = useState('');
-  /** 与 sourceId 同步的最新请求目标：导入返回时据此丢弃过期结果。 */
-  const sourceIdRef = useRef('');
+  // 密钥与请求头不预填：界面拿不到真值。留空 = 沿用已存的那一份。
+  const [apiKey, setApiKey] = useState('');
+  const [cx, setCx] = useState(draft.cx ?? '');
+  const [url, setUrl] = useState(draft.url ?? '');
+  const [headers, setHeaders] = useState('');
+  const [useForFetch, setUseForFetch] = useState(draft.useForFetch ?? false);
+  /** 密钥提示：已配置时说明「留空则不修改」。 */
+  const keyPlaceholder = draft.hasKey ? '已配置，留空则不修改' : '';
+  const keyRequired = !draft.id;
 
   const save = async () => {
     const tiAgent = window.tiAgent;
@@ -265,7 +329,10 @@ function EntryForm({
           }),
         );
       else {
-        const parsed = parseHeaders(headers);
+        // 请求头留空 = 不改（沿用已存的那份）；填了才覆盖。
+        const parsed = headers.trim()
+          ? parseHeaders(headers)
+          : { ok: true as const, headers: undefined };
         if (!parsed.ok) {
           onError(parsed.error);
           return;
@@ -275,40 +342,10 @@ function EntryForm({
             ...base,
             provider: 'custom',
             url: url.trim(),
-            ...(Object.keys(parsed.headers).length > 0 ? { headers: parsed.headers } : {}),
+            ...(parsed.headers ? { headers: parsed.headers } : {}),
           }),
         );
       }
-    } catch (cause) {
-      onError(errorText(cause));
-    } finally {
-      onBusy(false);
-    }
-  };
-
-  /** 从「模型供应商」预填 DeepSeek 密钥；命中多个时展开选择，默认第一个（启用的排在前面）。 */
-  const importKey = async (id?: string) => {
-    const tiAgent = window.tiAgent;
-    if (!tiAgent || busy) return;
-    onBusy(true);
-    onError(null);
-    try {
-      const sources = keySources ?? (await tiAgent.capability.listWebSearchKeySources());
-      setKeySources(sources);
-      if (sources.length === 0) {
-        onError('没有找到已配置密钥的 DeepSeek 模型供应商，请先在「模型供应商」中添加');
-        return;
-      }
-      const target = id ?? sources[0]!.id;
-      sourceIdRef.current = target;
-      setSourceId(target);
-      const key = await tiAgent.capability.readWebSearchKey(target);
-      if (sourceIdRef.current !== target) return;
-      if (!key) {
-        onError('导入失败：该供应商没有可用的密钥');
-        return;
-      }
-      setApiKey(key);
     } catch (cause) {
       onError(errorText(cause));
     } finally {
@@ -336,10 +373,8 @@ function EntryForm({
               onClick={() => {
                 if (provider === id) return;
                 setProvider(id);
+                // 换了类型就是另一条配置，密钥要重填（主进程不会拿旧的那份顶替）。
                 setApiKey('');
-                setSourceId('');
-                sourceIdRef.current = '';
-                setKeySources(null);
               }}
               size="sm"
               type="button"
@@ -365,8 +400,8 @@ function EntryForm({
             <Input
               autoComplete="off"
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder="BSA…"
-              required
+              placeholder={keyPlaceholder || 'BSA…'}
+              required={keyRequired}
               spellCheck={false}
               type="password"
               value={apiKey}
@@ -383,8 +418,8 @@ function EntryForm({
               <Input
                 autoComplete="off"
                 onChange={(event) => setApiKey(event.target.value)}
-                placeholder="AIza…"
-                required
+                placeholder={keyPlaceholder || 'AIza…'}
+                required={keyRequired}
                 spellCheck={false}
                 type="password"
                 value={apiKey}
@@ -410,8 +445,8 @@ function EntryForm({
               <Input
                 autoComplete="off"
                 onChange={(event) => setApiKey(event.target.value)}
-                placeholder="sk-…"
-                required
+                placeholder={keyPlaceholder || 'sk-…'}
+                required={keyRequired}
                 spellCheck={false}
                 type="password"
                 value={apiKey}
@@ -420,33 +455,6 @@ function EntryForm({
                 按成功请求计费：5 元 / 千次。
               </span>
             </label>
-            {keySources && keySources.length > 1 ? (
-              <Select value={sourceId} onValueChange={(value) => void importKey(value)}>
-                <SelectTrigger aria-label="选择要导入密钥的 DeepSeek 供应商" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {keySources.map((source) => (
-                    <SelectItem key={source.id} value={source.id}>
-                      {source.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-ink-3">已配置过 DeepSeek 模型？</span>
-                <Button
-                  disabled={busy}
-                  onClick={() => void importKey()}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  导入已有 API
-                </Button>
-              </div>
-            )}
             <div className="flex items-start justify-between gap-3 rounded-card border p-3">
               <div className="grid gap-0.5">
                 <span className="text-13 font-medium">网页读取也使用 DeepSeek</span>
@@ -484,7 +492,11 @@ function EntryForm({
               <Textarea
                 className={headerAreaClass}
                 onChange={(event) => setHeaders(event.target.value)}
-                placeholder={'Authorization: Bearer …\nX-API-Key: …'}
+                placeholder={
+                  draft.hasHeaders
+                    ? '已配置请求头；留空则不修改，填写则覆盖'
+                    : 'Authorization: Bearer …\nX-API-Key: …'
+                }
                 rows={3}
                 spellCheck={false}
                 value={headers}

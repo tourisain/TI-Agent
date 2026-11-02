@@ -204,7 +204,7 @@ export function agentEnvironment() {
           ...(memoryTool ? [memoryTool] : []),
           // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。
           createEnvProbeTool(),
-          createScreenCaptureTool(),
+          createScreenCaptureTool(sessionId ?? null),
           // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
           // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
           ...(recallTool ? [recallTool] : []),

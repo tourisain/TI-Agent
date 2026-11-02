@@ -31,7 +31,7 @@ export const capabilityApi: CapabilityApi = {
   removeWebSearchEntry: (id) => invoke('capabilities:remove-web-search-entry', id),
   selectWebSearchEntry: (id) => invoke('capabilities:select-web-search-entry', id),
   listWebSearchKeySources: () => invoke('capabilities:list-web-search-key-sources'),
-  readWebSearchKey: (providerId) => invoke('capabilities:read-web-search-key', providerId),
+  importWebSearchKey: (providerId) => invoke('capabilities:import-web-search-key', providerId),
   scanMigrationSources: () => invoke('capabilities:scan-migration-sources'),
   runMigration: (input) => invoke('capabilities:run-migration', input),
 };

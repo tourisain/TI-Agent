@@ -91,10 +91,10 @@ import { resolveApproval } from './approval';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { loadPi } from './pi';
 import {
+  importWebSearchKey,
   listWebSearchEntries,
   listWebSearchKeySources,
   listWebSearchOptions,
-  readWebSearchKey,
   removeWebSearchEntry,
   saveWebSearchEntry,
   selectWebSearchEntry,
@@ -413,8 +413,9 @@ export function registerAgentIpc() {
     changingWebSearch(() => selectWebSearchEntry(id === null ? null : uuid.parse(id))),
   );
   handle('capabilities:list-web-search-key-sources', () => listWebSearchKeySources());
-  handle('capabilities:read-web-search-key', (providerId) =>
-    readWebSearchKey(uuid.parse(providerId)),
+  // 从模型供应商复制一份搜索配置：密钥在主进程内部搬，界面拿不到真值。
+  handle('capabilities:import-web-search-key', (providerId) =>
+    changingWebSearch(() => importWebSearchKey(uuid.parse(providerId))),
   );
   // 从其它 agent 迁移：只读扫描 + 执行导入。MCP 与技能变了要重建会话工具表。
   const migrationInputSchema = z.object({

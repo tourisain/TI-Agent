@@ -6,7 +6,6 @@ export type ShortcutActionId =
   | 'import-files'
   | 'global-search'
   | 'open-home'
-  | 'open-mail'
   | 'open-timetable'
   | 'open-settings'
   | 'zoom-in'
@@ -56,8 +55,8 @@ export const shortcutActions: readonly ShortcutAction[] = [
   },
   { id: 'global-search', scope: 'global', group: '文件', label: '全局搜索', defaultKeys: 'Mod+K' },
   { id: 'open-home', scope: 'global', group: '导航', label: '首页', defaultKeys: 'Mod+1' },
-  { id: 'open-mail', scope: 'global', group: '导航', label: '邮箱', defaultKeys: 'Mod+2' },
-  { id: 'open-timetable', scope: 'global', group: '导航', label: '课表', defaultKeys: 'Mod+3' },
+  // 落到任务页（课表与定时两个页签都在那儿）：id 沿用旧名，用户存过的自定义键位不至于失效。
+  { id: 'open-timetable', scope: 'global', group: '导航', label: '任务页', defaultKeys: 'Mod+3' },
   { id: 'open-settings', scope: 'global', group: '导航', label: '设置', defaultKeys: 'Mod+,' },
   { id: 'zoom-in', scope: 'global', group: '视图', label: '放大', defaultKeys: 'Mod+=' },
   { id: 'zoom-out', scope: 'global', group: '视图', label: '缩小', defaultKeys: 'Mod+-' },

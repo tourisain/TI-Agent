@@ -140,7 +140,6 @@ export type SettingsSectionId =
   | 'shortcuts'
   | 'workspace'
   | 'archived'
-  | 'connections'
   | 'providers'
   | 'capabilities'
   | 'commands'

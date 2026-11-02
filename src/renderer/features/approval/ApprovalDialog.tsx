@@ -11,6 +11,7 @@ import type { ApprovalRequest } from '../../../shared/permissions';
 function titleOf(kind: ApprovalRequest['kind']): string {
   if (kind === 'bash') return 'AI 要执行一条命令';
   if (kind === 'write') return 'AI 要写入一个文件';
+  if (kind === 'screen') return 'AI 要截取屏幕';
   return 'AI 要修改一个文件';
 }
 

@@ -177,7 +177,8 @@ describe('keybinding overrides', () => {
     insert(
       `INSERT INTO workspace_settings VALUES ('keybindings', '{"not-an-action":"Mod+K","zoom-in":"Nope","open-mail":"Mod+2","close-tab":null}')`,
     );
-    expect(getKeybindingOverrides()).toEqual({ 'open-mail': 'Mod+2', 'close-tab': null });
+    // open-mail 的动作已删（邮箱功能下线），存着的旧覆盖项跟着丢掉，用户其它快捷键不受影响。
+    expect(getKeybindingOverrides()).toEqual({ 'close-tab': null });
   });
 
   it('rejects unknown action ids and invalid accelerators instead of persisting them', () => {

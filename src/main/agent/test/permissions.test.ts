@@ -1,6 +1,6 @@
 // 权限判定：带空格的路径不能被误判越界，越界时要说清允许哪些目录。
 import { describe, expect, it } from 'vitest';
-import { checkCommand, checkPath } from '../permissions';
+import { checkCommand, checkCommandUrls, checkPath } from '../permissions';
 
 const roots = ['D:\\work\\项目', 'D:\\work\\资料 库'];
 
@@ -71,5 +71,25 @@ describe('命令里的路径', () => {
 
   it('完全档不查路径', () => {
     expect(checkCommand('full', roots, 'type "C:\\anywhere\\a.txt"').allowed).toBe(true);
+  });
+});
+
+describe('命令里的地址', () => {
+  it('云元数据与内网地址拦下', async () => {
+    const metadata = await checkCommandUrls('workspace', 'curl http://169.254.169.254/latest/');
+    expect(metadata.allowed).toBe(false);
+    expect(metadata.reason).toContain('公网范围');
+    expect((await checkCommandUrls('workspace', 'curl http://127.0.0.1:8080/')).allowed).toBe(
+      false,
+    );
+    expect((await checkCommandUrls('workspace', 'curl http://10.0.0.5/admin')).allowed).toBe(false);
+  });
+
+  it('没有地址的命令放行', async () => {
+    expect((await checkCommandUrls('workspace', 'npm test')).allowed).toBe(true);
+  });
+
+  it('完全档不查地址', async () => {
+    expect((await checkCommandUrls('full', 'curl http://127.0.0.1:8080/')).allowed).toBe(true);
   });
 });

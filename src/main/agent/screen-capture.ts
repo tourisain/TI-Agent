@@ -11,10 +11,11 @@
  * 只读：截图不抢焦点、不发送任何内容；文件落在会话的工作目录里。
  */
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
+import { confirmAction } from './approval';
 
 export interface CaptureRegion {
   x: number;
@@ -93,7 +94,7 @@ export async function captureScreen(outputDir: string, region?: CaptureRegion): 
 }
 
 /** 截图工具：给模型一双眼睛。 */
-export function createScreenCaptureTool(): ToolDefinition {
+export function createScreenCaptureTool(sessionId?: string | null): ToolDefinition {
   return {
     name: 'screen_capture',
     label: 'screen_capture',
@@ -135,6 +136,13 @@ export function createScreenCaptureTool(): ToolDefinition {
         };
       const dir = mkdtempSync(join(tmpdir(), 'ti-agent-screen-'));
       try {
+        // 授权闸门：画面会随请求发给模型服务商，屏幕上有什么用户得能决定。
+        await confirmAction(sessionId, {
+          kind: 'screen',
+          target: region
+            ? `局部区域（${Math.round(region.x)}, ${Math.round(region.y)} 起 ${Math.round(region.width)}×${Math.round(region.height)}）`
+            : '整屏',
+        });
         const file = await captureScreen(dir, region as CaptureRegion | undefined);
         // 画面直接进工具结果（内核的工具结果支持图片块）：模型这一轮就看见了，
         // 不用再 read 一次，也就不必把图片落在用户的工作目录里。
@@ -156,6 +164,9 @@ export function createScreenCaptureTool(): ToolDefinition {
           ],
           details: undefined,
         };
+      } finally {
+        // 临时目录用完即删：截图留在 %TEMP% 里就是一份谁都能翻的屏幕快照。
+        rmSync(dir, { recursive: true, force: true });
       }
     },
   };

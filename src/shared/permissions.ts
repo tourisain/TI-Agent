@@ -63,8 +63,8 @@ export const APPROVAL_MODE_DESCRIPTION: Record<ApprovalMode, string> = {
 export interface ApprovalRequest {
   id: string;
   sessionId: string | null;
-  /** 动作类型：跑命令 / 写文件。 */
-  kind: 'bash' | 'write' | 'edit';
+  /** 动作类型：跑命令 / 写文件 / 改文件 / 截屏。 */
+  kind: 'bash' | 'write' | 'edit' | 'screen';
   /** 一句话说清要做什么。 */
   summary: string;
   /** 命令全文或文件路径（可能很长，界面要能滚动）。 */

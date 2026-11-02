@@ -160,10 +160,10 @@ describe('findShortcutConflicts', () => {
 
   it('digit 族按展开后的键位判定冲突', () => {
     const conflicts = findShortcutConflicts(mergeKeybindings({ 'focus-group': 'Mod+1' }));
-    // Mod+1…9 全部归 focus-group，其中前三档与「首页」「邮箱」「课表」的默认键位重叠。
-    expect(conflicts.map((conflict) => conflict.accelerator)).toEqual(['Mod+1', 'Mod+2', 'Mod+3']);
+    // Mod+1…9 全部归 focus-group，其中两档与「首页」「任务页」的默认键位重叠。
+    expect(conflicts.map((conflict) => conflict.accelerator)).toEqual(['Mod+1', 'Mod+3']);
     expect(conflicts[0]!.actionIds).toEqual(['open-home', 'focus-group']);
-    expect(conflicts[2]!.actionIds).toEqual(['open-timetable', 'focus-group']);
+    expect(conflicts[1]!.actionIds).toEqual(['open-timetable', 'focus-group']);
   });
 
   it('默认键位表本身无冲突', () => {

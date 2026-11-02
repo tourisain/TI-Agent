@@ -100,6 +100,18 @@ export type WebSearchEntry =
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type WebSearchEntryInput = DistributiveOmit<WebSearchEntry, 'id'> & { id?: string };
 
+/**
+ * 设置页看到的条目：**密钥与自定义请求头脱敏**，真值不出主进程。
+ *
+ * 隐私条款承诺的是「API Key 与令牌只在主进程内使用」—— 界面只拿到「配没配」。
+ * hasKey / hasHeaders 就是「配没配」；表单里留空表示不改，动过就覆盖。
+ */
+export type WebSearchEntryView =
+  | { id: string; name: string; provider: 'brave'; hasKey: boolean }
+  | { id: string; name: string; provider: 'google'; hasKey: boolean; cx: string }
+  | { id: string; name: string; provider: 'custom'; url: string; hasHeaders: boolean }
+  | { id: string; name: string; provider: 'deepseek'; hasKey: boolean; useForFetch: boolean };
+
 /** 聊天侧选择器用的脱敏条目：只有标识与类型，不含密钥与自定义请求头。 */
 export interface WebSearchEntrySummary {
   id: string;
@@ -207,24 +219,23 @@ export interface CapabilityApi {
   setBuiltinCapability(name: string, enabled: boolean): Promise<AgentCapabilityView[]>;
   /** 按领域批量启停（跳过常驻能力）；返回最新清单。 */
   setBuiltinDomain(domain: string, enabled: boolean): Promise<AgentCapabilityView[]>;
-  /** 已保存的全部搜索服务配置；增删改在设置弹窗，选择在聊天侧。 */
-  listWebSearchEntries(): Promise<WebSearchEntry[]>;
+  /** 已保存的全部搜索服务配置（脱敏：密钥不出主进程）；增删改在设置弹窗，选择在聊天侧。 */
+  listWebSearchEntries(): Promise<WebSearchEntryView[]>;
   /** 聊天侧选择器的数据：脱敏条目与当前选中（工具停用或悬空 id 视为未选）。 */
   listWebSearchOptions(): Promise<{ entries: WebSearchEntrySummary[]; selectedId: string | null }>;
   /** 搜索配置或内置工具开关变化后通知，返回退订函数。 */
   onWebSearchChanged(listener: () => void): () => void;
-  /** 新建（省略 id，新建即选中）或更新一条配置；返回最新列表。 */
-  saveWebSearchEntry(entry: WebSearchEntryInput): Promise<WebSearchEntry[]>;
-  /** 删除一条配置；删的是选中项时自动回落到剩余第一条；返回最新列表。 */
-  removeWebSearchEntry(id: string): Promise<WebSearchEntry[]>;
+  /** 新建（省略 id，新建即选中）或更新一条配置；返回最新列表（脱敏）。 */
+  saveWebSearchEntry(entry: WebSearchEntryInput): Promise<WebSearchEntryView[]>;
+  /** 删除一条配置；删的是选中项时自动回落到剩余第一条；返回最新列表（脱敏）。 */
+  removeWebSearchEntry(id: string): Promise<WebSearchEntryView[]>;
   /** 聊天侧选择当前使用的配置；选择即视为要用搜索，顺带启用 web_search 工具；
    *  传 null 表示关闭联网搜索。 */
   selectWebSearchEntry(id: string | null): Promise<void>;
   /** 可导入密钥的 DeepSeek 模型供应商（不含密钥）；使用中的排最前。 */
   listWebSearchKeySources(): Promise<WebSearchKeySource[]>;
-  /** 读指定 DeepSeek 模型供应商的密钥给表单预填（不落库）；供应商不可用时返回 null。
-   *  导入的是静态副本，不随供应商换 Key 更新。 */
-  readWebSearchKey(providerId: string): Promise<string | null>;
+  /** 从指定 DeepSeek 模型供应商复制一份搜索配置（密钥在主进程内部搬）；不可用时返回 null。 */
+  importWebSearchKey(providerId: string): Promise<WebSearchEntryView[] | null>;
   /** 扫描本机已装的其它 agent 软件，列出可迁移的指令/技能/MCP/会话（只读，不读会话正文）。 */
   scanMigrationSources(): Promise<MigrationSourceView[]>;
   /** 执行迁移：把选中的来源与类别的资产导入 TI Agent；同名跳过，不覆盖已有配置。 */

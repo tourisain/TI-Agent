@@ -1,10 +1,27 @@
-// 搜索服务多条目存储：新建即选中、删除回落与选择联动工具开关。
+// 搜索服务多条目存储：新建即选中、删除回落、选择联动工具开关，以及「密钥不出主进程」。
+import { existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 let database: DatabaseSync;
+const sealedRoot = join(tmpdir(), 'ti-agent-web-search-test');
 const capabilityCalls: { names: string[]; enabled: boolean }[] = [];
 vi.mock('../../database', () => ({ getDatabase: () => database }));
+// 加密存储要 electron 的 safeStorage 与 userData 路径；这里用「原样加密」的假实现。
+vi.mock('electron', async () => {
+  const { join: joinPath } = await import('node:path');
+  const { tmpdir: tmp } = await import('node:os');
+  return {
+    app: { getPath: () => joinPath(tmp(), 'ti-agent-web-search-test') },
+    safeStorage: {
+      isEncryptionAvailable: () => true,
+      encryptString: (text: string) => Buffer.from(text, 'utf8'),
+      decryptString: (data: Buffer) => data.toString('utf8'),
+    },
+  };
+});
 vi.mock('../tools', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../tools')>();
   return {
@@ -36,11 +53,11 @@ vi.mock('../../credentials', () => ({
   }),
 }));
 import {
+  importWebSearchKey,
   listWebSearchEntries,
   listWebSearchKeySources,
   listWebSearchOptions,
   readWebSearchConfig,
-  readWebSearchKey,
   removeWebSearchEntry,
   saveWebSearchEntry,
   selectWebSearchEntry,
@@ -50,6 +67,7 @@ beforeEach(() => {
   database = new DatabaseSync(':memory:');
   database.exec('CREATE TABLE workspace_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   capabilityCalls.length = 0;
+  rmSync(join(sealedRoot, 'web-search.bin'), { force: true });
 });
 
 it('新建即选中，更新已有条目不改选中', () => {
@@ -72,7 +90,7 @@ it('新建即选中，更新已有条目不改选中', () => {
   });
   expect(readWebSearchConfig()?.id).toBe(brave.id);
   expect(listWebSearchEntries().find(({ id }) => id === deep.id)).toMatchObject({
-    apiKey: 'sk-2',
+    hasKey: true,
     useForFetch: true,
   });
 });
@@ -168,6 +186,68 @@ it('设置中禁用搜索工具后，聊天选择器应显示关闭', async () =
 it('密钥导入只认官方端点且中转网关不算 DeepSeek', () => {
   const sources = listWebSearchKeySources();
   expect(sources).toEqual([{ id: 'p1', name: 'DeepSeek 官方' }]);
-  expect(readWebSearchKey('p1')).toBe('sk-school');
-  expect(readWebSearchKey('p2')).toBeNull();
+  // 导入在主进程内部完成：界面拿到的是脱敏条目，密钥不出主进程。
+  const imported = importWebSearchKey('p1');
+  expect(imported?.[0]).toMatchObject({ provider: 'deepseek', hasKey: true });
+  expect(JSON.stringify(imported)).not.toContain('sk-school');
+  expect(importWebSearchKey('p2')).toBeNull();
+});
+
+it('密钥不进数据库：SQLite 里查不到，配置在加密文件里', () => {
+  saveWebSearchEntry({ name: 'A', provider: 'brave', apiKey: 'BSA-secret' });
+  const row = database
+    .prepare('SELECT value FROM workspace_settings WHERE key=?')
+    .get('web-search-api') as { value: string } | undefined;
+  expect(row).toBeUndefined();
+  expect(existsSync(join(sealedRoot, 'web-search.bin'))).toBe(true);
+});
+
+it('界面拿到的条目不含密钥，只说配没配', () => {
+  saveWebSearchEntry({ name: 'A', provider: 'brave', apiKey: 'BSA-secret' });
+  const list = listWebSearchEntries();
+  expect(JSON.stringify(list)).not.toContain('BSA-secret');
+  expect(list[0]).toMatchObject({ provider: 'brave', hasKey: true });
+});
+
+/** 读当前选中条目的密钥（只有主进程内部用得到）。 */
+function selectedKey(): string {
+  const entry = readWebSearchConfig();
+  return entry && 'apiKey' in entry ? entry.apiKey : '';
+}
+
+it('保存时密钥留空表示沿用已存的那一份', () => {
+  const entry = saveWebSearchEntry({ name: 'A', provider: 'brave', apiKey: 'BSA-secret' })[0]!;
+  saveWebSearchEntry({ id: entry.id, name: 'A 改名', provider: 'brave', apiKey: '' });
+  expect(selectedKey()).toBe('BSA-secret');
+  expect(readWebSearchConfig()?.name).toBe('A 改名');
+});
+
+it('换了搜索服务必须重填密钥，不能沿用旧的', () => {
+  const entry = saveWebSearchEntry({ name: 'A', provider: 'brave', apiKey: 'BSA-secret' })[0]!;
+  expect(() =>
+    saveWebSearchEntry({ id: entry.id, name: 'A', provider: 'google', apiKey: '', cx: 'cx-1' }),
+  ).toThrow(/重新填/);
+});
+
+it('旧版本的明文配置会被搬进加密文件并删掉旧行', () => {
+  database.prepare('INSERT INTO workspace_settings VALUES (?, ?)').run(
+    'web-search-api',
+    JSON.stringify({
+      providers: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: '旧配置',
+          provider: 'brave',
+          apiKey: 'BSA-old',
+        },
+      ],
+      selectedId: '11111111-1111-4111-8111-111111111111',
+    }),
+  );
+  expect(selectedKey()).toBe('BSA-old');
+  const row = database
+    .prepare('SELECT value FROM workspace_settings WHERE key=?')
+    .get('web-search-api') as { value: string } | undefined;
+  expect(row).toBeUndefined();
+  expect(existsSync(join(sealedRoot, 'web-search.bin'))).toBe(true);
 });

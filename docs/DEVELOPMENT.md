@@ -392,7 +392,8 @@ preamble → tools → rules → docs → addendum → project_context → skill
 权限分级是应用层规则，内核沙箱是操作系统强制的隔离，两层都在，但不要混为一谈。
 
 - 数据保存在本机 SQLite，凭据经 Electron `safeStorage` 加密。
-- renderer 不接触文件系统、数据库与凭据，一切经受控 IPC 通信。
+- **凭据一律不进数据库**（`src/main/sealed-store.ts`）：模型服务商配置、搜索服务配置（含 API Key 与自定义请求头）、MCP 服务器配置（含 env 里的 token）各存一个加密文件。明文躺在库里，导一次备份就跟着备份走了一遍。旧版本写在 `workspace_settings` 里的配置，第一次读到就搬进加密文件并删掉旧行（搬成功才删，搬失败留在原处，不丢配置）。
+- **密钥不出主进程**（`src/main/agent/web-search.ts`）：界面拿到的搜索服务条目只有「配没配」（`hasKey` / `hasHeaders`），没有密钥原文；保存时密钥留空表示沿用已存的那一份。从模型供应商复制一份搜索配置也在主进程内部完成（`importWebSearchKey`），界面不接触密钥。
 - **打包层的加固**（`electron-builder.yml` 的 `electronFuses`）：打包时翻掉 Electron 二进制里的开关，翻完的二进制由操作系统签名校验兜底 —— 改了 fuse 的包签名即失效，攻击者改不回去。
   - `onlyLoadAppFromAsar` + `enableEmbeddedAsarIntegrityValidation`：**只从 app.asar 加载代码，且加载前校验 asar 内容**。往 app 目录里塞松散文件替换入口、或直接改 asar，都跑不起来（校验不过即终止运行）。electron-builder 会自动把 asar 头的哈希写进 exe 资源（Windows 的 `ElectronAsar` 资源 / macOS 的 `ElectronAsarIntegrity`）。
   - `runAsNode: false`：不让别人拿 `TI Agent.exe` 当通用 Node 跑脚本（`ELECTRON_RUN_AS_NODE` 是常见的「借壳执行」入口）。
@@ -417,6 +418,11 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **执行审计**（`src/main/agent/audit.ts`）：每次命令与文件读写留一条（放行还是被拦、退出码、耗时），写在本机 `userData/audit/按天一个 JSONL`，不上传；写文件时连改前的原文一起记（≤64 KB），能在设置页回滚。文件此后又被改过就不回滚，免得覆盖新改动。审计写失败不抛 —— 审计不该把 Agent 的正常操作带崩。
 - **第三方 MCP 工具与管控的关系**：MCP 服务器是主进程直接拉起的子进程，**不在 bash 的权限分级、授权闸门与执行审计之内**（那三层只管 bash/read/write/edit）。所以内置的第三方工具技能必须自己划边界：以 context-mode 为例，技能里写死「有副作用的动作一律走 bash」，ctx_* 只用于只读与查询 —— 省上下文是收益，绕开管控是风险。
 - **命令守卫是护栏，不是沙箱**：应用层的模式判定能被绕过（编码、变量、别名、子进程都能绕），只防手滑与模型误操作。真正的兜底是内核层。远端会话的 bash 走远端 helper，本地管控管不着。
+- **命令的出网边界**（`permissions.ts` 的 `checkCommandUrls`）：bash 里的 http(s) 地址复用 `web_fetch` 那套判定（解析后必须全是公网地址）—— `curl http://169.254.169.254/…` 这类内网与云元数据地址直接拦下。完全档不加限制。
+- **grep / find / ls 也走路径判定**（`sandbox.ts` 的 `guardPathTool`）：内核这三个工具只把路径解析到会话目录、不查允许根，工作区档下 read 越界被拦而 grep 越界不拦。现在这三个工具的 path 参数过一遍与 read/write 同一套判定。
+- **Agent 写文件是原子的**（`src/main/agent/atomic-write.ts`）：先写同目录的临时文件再改名，断电不会留下半截文件（半截文件会让下一轮模型读到残缺内容、edit 的 oldText 对不上，一轮轮空转）。符号链接按真实路径写（写穿链接，链接关系不丢），权限跟着原文件走（脚本改完仍能执行）；代价是硬链接会断。
+- **截屏要过授权闸门**（`screen-capture.ts`）：画面会随请求发给模型服务商，屏幕上的密钥与私密文档都跟着走，所以智能授权下也要问一句；临时目录用完即删（截图留在 `%TEMP%` 里就是一份谁都能翻的屏幕快照）。
+- **验证回路也守规矩**（`verifier.ts`）：只读档不做自动验证 —— 测试与类型检查都会写缓存、覆盖率与快照，用户选了只读，这条回路不该从后门写文件；执行本身记一条审计。已知没做到：命令本身是 `npm test` 这类包装，真正的脚本体在 package.json 里，路径判定看不见它 —— 工作区档下脚本仍可能写到项目外，兜底得靠内核沙箱（另一次改动）。
 - 进程级隔离在 Windows 桌面版没有更完整的低成本方案：Job Object 只管生命周期与资源，不管文件与网络；限路径要 AppContainer，而 Git Bash / node / npm 生态在 AppContainer 里基本跑不起来。**真要做容器隔离，应该加在远程后端**（那边本来就是 Linux helper），而不是在 Windows 进程内硬啃。
 - 长会话的流式推送只投影**最后一轮**（`projectMessages(..., tailOnly)`）：长会话里每 100ms 把全部历史重新展开一遍是纯浪费，起点取最后一条用户消息即可。
 - **流式帧的预算**：主进程每 100ms 推一帧，帧里只带这次要显示的部分；凡是每帧都会重复做的重活都不许进这条路径（价格表曾每帧查一次库并解析一次 JSON，改成 1 秒内存缓存后这一帧只剩内存里的算术）。

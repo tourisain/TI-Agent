@@ -2,7 +2,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// 验证器现在会写执行审计（audit.ts 读 app.getPath）。
+vi.mock('electron', () => ({ app: { getPath: () => tmpdir() } }));
+
 import {
   detectVerifyCommand,
   detectVerifyCommands,
@@ -76,5 +80,13 @@ describe('验证器', () => {
 
   it('没有验证命令时返回 null', async () => {
     expect(await runVerifier(cwd)).toBeNull();
+  });
+
+  it('只读档不做这个回路：测试会写缓存与覆盖率', async () => {
+    writeFileSync(
+      join(cwd, 'package.json'),
+      JSON.stringify({ scripts: { test: 'node -e "process.exit(0)"' } }),
+    );
+    expect(await runVerifier(cwd, 30_000, { tier: 'read-only' })).toBeNull();
   });
 });

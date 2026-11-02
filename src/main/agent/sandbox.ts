@@ -10,11 +10,13 @@
  * 每一次执行都留一条审计（audit.ts）：放行的、被拦下的、改文件前的原文都记。
  */
 import { spawn } from 'node:child_process';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import type { BashOperations, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { loadPi } from './pi';
 import { auditWrite, hashOf } from './audit';
-import { checkCommand, checkPath } from './permissions';
+import { writeFileAtomic } from './atomic-write';
+import { checkCommand, checkCommandUrls, checkPath } from './permissions';
 import { confirmAction } from './approval';
 import type { SandboxTier } from '../../shared/permissions';
 import { describePathProblems, precheck as precheckFile } from './syntax-check';
@@ -129,7 +131,9 @@ export function sandboxBashOperations(
       // Pi 在调用 exec 之前会把命令桥前缀拼到命令前面（里面带 bridge token）。
       // 判定与审计只看用户真正写的那一段，别把 token 写进日志。
       const target = userCommand(context, command);
-      const decision = checkCommand(context.tier, roots, target);
+      // 出网边界：命令里的地址也得是公网的（web_fetch 有自己的判定，bash 原来没有）。
+      let decision = checkCommand(context.tier, roots, target);
+      if (decision.allowed) decision = await checkCommandUrls(context.tier, target);
       const started = Date.now();
       if (!decision.allowed) {
         // 同一个错不犯第二次：重试预算只有一次，原样重试会被换成「换路子」的提示。
@@ -146,7 +150,7 @@ export function sandboxBashOperations(
           reason,
           durationMs: Date.now() - started,
         });
-        throw new Error(`命令已被 TI Agent 拦截：${reason}。${rootsHint(roots)}`);
+        throw new Error(`命令已被 TI Agent 拦截：${reason}。${decision.hint ?? rootsHint(roots)}`);
       }
       rejectedCommands.delete(target);
       // 授权闸门：按会话的授权档位决定要不要用户点头（越界与破坏性命令已在上面拦下）。
@@ -378,7 +382,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
     } catch {
       // 新文件没有原文。
     }
-    await writeFile(absolutePath, content, 'utf8');
+    await writeFileAtomic(absolutePath, content);
     auditWrite({
       sessionId: context.sessionId ?? null,
       tool: 'write',
@@ -413,6 +417,47 @@ export function sandboxWriteOperations(context: SandboxContext) {
 }
 
 /**
+ * 给 grep / find / ls 加上路径判定。
+ *
+ * 内核这三个工具只把路径解析到会话目录，不查允许根 —— 工作区档下 read 越界被拦，
+ * grep 越界却不拦。判定与 read/write 同一套，允许目录之外就说清楚。
+ */
+export function guardPathTool(tool: ToolDefinition, context: SandboxContext): ToolDefinition {
+  const roots = rootsOf(context);
+  return {
+    ...tool,
+    execute: async (toolCallId, params, signal, onUpdate, ctx) => {
+      const requested = (params as { path?: unknown } | undefined)?.path;
+      if (typeof requested === 'string' && requested.length > 0) {
+        // resolve 从右往左拼参数：cwd 必须在最后，否则相对路径会被丢掉。
+        const resolved = resolve(context.cwd, requested);
+        const decision = checkPath(context.tier, roots, resolved);
+        if (!decision.allowed) {
+          auditWrite({
+            sessionId: context.sessionId ?? null,
+            tool: tool.name,
+            target: resolved,
+            path: resolved,
+            allowed: false,
+            reason: decision.reason,
+          });
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: `路径已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`,
+              },
+            ],
+            details: undefined,
+          };
+        }
+      }
+      return tool.execute(toolCallId, params, signal, onUpdate, ctx);
+    },
+  };
+}
+
+/**
  * 宿主自带的四个工具：内核的默认实现（schema、输出、渲染都一样），
  * 只把执行换成带权限与审计的版本。自定义工具按名字覆盖内置工具，
  * 所以模型看到的工具描述不变。
@@ -441,5 +486,18 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
   const edit = pi.createEditToolDefinition(context.cwd, {
     operations: sandboxWriteOperations(context),
   });
-  return [bash, read, write, edit] as unknown as ToolDefinition[];
+  // grep / find / ls 也走一遍路径判定：内核默认实现只解析路径、不查允许根。
+  const grep = guardPathTool(
+    pi.createGrepToolDefinition(context.cwd) as unknown as ToolDefinition,
+    context,
+  );
+  const find = guardPathTool(
+    pi.createFindToolDefinition(context.cwd) as unknown as ToolDefinition,
+    context,
+  );
+  const ls = guardPathTool(
+    pi.createLsToolDefinition(context.cwd) as unknown as ToolDefinition,
+    context,
+  );
+  return [bash, read, write, edit, grep, find, ls] as unknown as ToolDefinition[];
 }

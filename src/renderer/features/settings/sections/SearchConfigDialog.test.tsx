@@ -30,50 +30,68 @@ function button(text: string): HTMLButtonElement {
   return found;
 }
 
-it('导入 DeepSeek 密钥后切换到 Brave，不应把 DeepSeek 密钥保存给 Brave', async () => {
-  const importedKey = 'sk-deepseek-regression-test-only';
+/** 图标按钮只有 aria-label，没有文字。 */
+function buttonByLabel(label: string): HTMLButtonElement {
+  const found = document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (!found) throw new Error(`Missing button: ${label}`);
+  return found;
+}
+
+it('从模型供应商导入：密钥在主进程内部搬，界面拿不到真值', async () => {
+  const importWebSearchKey = vi.fn(async () => [
+    {
+      id: 'e-1',
+      name: 'DeepSeek（学校账号）',
+      provider: 'deepseek' as const,
+      hasKey: true,
+      useForFetch: false,
+    },
+  ]);
   const saveWebSearchEntry = vi.fn(async (_entry: WebSearchEntryInput) => []);
-  const readWebSearchKey = vi.fn(async () => importedKey);
   window.tiAgent = {
     capability: {
       listWebSearchEntries: async () => [],
       listWebSearchKeySources: async () => [{ id: 'deepseek-model', name: '学校账号' }],
-      readWebSearchKey,
+      importWebSearchKey,
       saveWebSearchEntry,
     },
   } as unknown as TiAgentApi;
 
   await act(async () => root.render(<SearchConfigDialog onClose={() => {}} />));
-  await act(async () => button('添加搜索服务').click());
-  const name = document.querySelector<HTMLInputElement>('input[placeholder^="区分用途"]')!;
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-  await act(async () => {
-    setValue.call(name, '学校搜索');
-    name.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => button('导入已有 API').click());
-  expect(readWebSearchKey).toHaveBeenCalledExactlyOnceWith('deepseek-model');
-  expect(document.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe(
-    importedKey,
-  );
+  await act(async () => button('从模型供应商导入').click());
 
-  await act(async () => button('Brave Search API').click());
-  const braveKey = document.querySelector<HTMLInputElement>('input[type="password"]')!;
-  expect(braveKey.value).toBe('');
+  expect(importWebSearchKey).toHaveBeenCalledExactlyOnceWith('deepseek-model');
+  // 界面上只有脱敏条目：密钥既没进输入框，也没进 DOM。
+  expect(document.body.textContent).toContain('DeepSeek（学校账号）');
+  expect(document.body.textContent).not.toContain('sk-');
+  expect(document.querySelector<HTMLInputElement>('input[type="password"]')).toBeNull();
+});
+
+it('编辑已有条目：密钥框留空表示沿用已存的那一份', async () => {
+  const saveWebSearchEntry = vi.fn(async (_entry: WebSearchEntryInput) => []);
+  window.tiAgent = {
+    capability: {
+      listWebSearchEntries: async () => [
+        { id: 'e-1', name: '学校搜索', provider: 'brave' as const, hasKey: true },
+      ],
+      listWebSearchKeySources: async () => [],
+      importWebSearchKey: async () => null,
+      saveWebSearchEntry,
+    },
+  } as unknown as TiAgentApi;
+
+  await act(async () => root.render(<SearchConfigDialog onClose={() => {}} />));
+  await act(async () => buttonByLabel('编辑 学校搜索').click());
+
+  const key = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(key.value).toBe('');
+  expect(key.placeholder).toContain('留空则不修改');
   await act(async () => document.querySelector<HTMLFormElement>('form')!.requestSubmit());
 
-  expect(saveWebSearchEntry).not.toHaveBeenCalledWith(
-    expect.objectContaining({ provider: 'brave', apiKey: importedKey }),
-  );
-  await act(async () => {
-    setValue.call(braveKey, 'BSA-regression-test-only');
-    braveKey.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => document.querySelector<HTMLFormElement>('form')!.requestSubmit());
   expect(saveWebSearchEntry).toHaveBeenCalledExactlyOnceWith({
     name: '学校搜索',
-    id: undefined,
+    id: 'e-1',
     provider: 'brave',
-    apiKey: 'BSA-regression-test-only',
+    apiKey: '',
   });
 });

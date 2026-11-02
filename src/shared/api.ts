@@ -28,6 +28,7 @@ export type {
   WebSearchEntry,
   WebSearchEntryInput,
   WebSearchEntrySummary,
+  WebSearchEntryView,
   WebSearchKeySource,
 } from './capabilities';
 import type { TimetableApi } from './timetable';

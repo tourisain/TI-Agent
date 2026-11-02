@@ -5,6 +5,7 @@ import type { CallToolResult, Tool } from '@earendil-works/pi-mcp';
 import { z } from 'zod';
 import type { McpServerConfig, McpServerView } from '../../shared/capabilities';
 import { getDatabase } from '../database';
+import { loadSealedJson, saveSealedJson, sealedRoot } from '../sealed-store';
 
 /** environment.ts 转成 Pi 自定义工具。 */
 interface DynamicToolDefinition {
@@ -25,6 +26,7 @@ async function loadMcpSdk(): Promise<McpSdk> {
 }
 
 const SERVERS_KEY = 'mcp-servers';
+const SEALED_NAME = 'mcp-servers' as const;
 /** 连接（进程启动 + initialize 握手 + 首次工具发现）的超时上限。 */
 const CONNECT_TIMEOUT_MS = 10_000;
 /** 连接失败消息中附带的服务器 stderr 尾部长度。 */
@@ -77,14 +79,25 @@ const servers = new Map<string, ManagedServer>();
  *  不猜命名空间前缀（服务器 a 的 b_x 与服务器 a-b 的 x 归一化同名时，最长前缀会误配）。 */
 const toolOwner = new Map<string, string>();
 
+/**
+ * 读 MCP 服务器配置：加密文件优先。
+ *
+ * env 里常带 token（数据库密码、API Key），明文躺在库里，导一次备份就跟着走了一遍。
+ * 旧版本存在 workspace_settings 里 —— 第一次读到就搬进加密文件，再把旧行删掉。
+ */
 function readMcpConfigs(): McpServerConfig[] {
   try {
+    const sealed = loadSealedJson<McpServerConfig[]>(sealedRoot(), SEALED_NAME);
+    if (sealed) return sealed;
     const row = getDatabase()
       .prepare('SELECT value FROM workspace_settings WHERE key=?')
       .get(SERVERS_KEY) as { value: string } | undefined;
     if (!row) return [];
     const parsed = z.array(mcpConfigSchema).safeParse(JSON.parse(row.value));
-    return parsed.success ? parsed.data : [];
+    if (!parsed.success) return [];
+    saveSealedJson(sealedRoot(), SEALED_NAME, parsed.data);
+    getDatabase().prepare('DELETE FROM workspace_settings WHERE key=?').run(SERVERS_KEY);
+    return parsed.data;
   } catch {
     // 配置不可读（库不可用/损坏）视为无服务器：不阻断工具表组装。
     return [];
@@ -92,9 +105,7 @@ function readMcpConfigs(): McpServerConfig[] {
 }
 
 function writeMcpConfigs(configs: McpServerConfig[]): void {
-  getDatabase()
-    .prepare('INSERT OR REPLACE INTO workspace_settings VALUES (?, ?)')
-    .run(SERVERS_KEY, JSON.stringify(configs));
+  saveSealedJson(sealedRoot(), SEALED_NAME, configs);
 }
 
 function namespaceOf(name: string): string {

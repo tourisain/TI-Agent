@@ -15,7 +15,7 @@ import type { ApprovalMode, ApprovalRequest } from '../../shared/permissions';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { readSetting, writeSetting } from '../settings/prefs';
 
-export type ApprovalActionKind = 'bash' | 'write' | 'edit';
+export type ApprovalActionKind = 'bash' | 'write' | 'edit' | 'screen';
 
 /** 一次待确认的动作。 */
 export interface ApprovalAction {
@@ -70,6 +70,9 @@ const SIDE_EFFECT_COMMANDS = [
 
 /** 这个动作在智能授权下要不要问用户。 */
 export function needsConfirmation(action: ApprovalAction): boolean {
+  // 截屏的画面会随请求发给模型服务商：屏幕上的密钥、私密文档都跟着走，
+  // 所以智能授权下也要问一句。
+  if (action.kind === 'screen') return true;
   if (action.kind !== 'bash') return false;
   return SIDE_EFFECT_COMMANDS.some((pattern) => pattern.test(action.target));
 }
@@ -120,7 +123,12 @@ export async function confirmAction(
   const mode = readApprovalMode(sessionId);
   if (mode === 'always') return;
   if (mode === 'auto' && !needsConfirmation(action)) return;
-  const summary = action.kind === 'bash' ? 'AI 要在终端执行一条命令' : 'AI 要写入一个文件';
+  const summary =
+    action.kind === 'bash'
+      ? 'AI 要在终端执行一条命令'
+      : action.kind === 'screen'
+        ? '屏幕画面会随这一轮的请求发给模型服务商'
+        : 'AI 要写入一个文件';
   const approved = await requestApproval({
     sessionId,
     kind: action.kind,

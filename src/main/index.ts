@@ -255,9 +255,13 @@ app
     // 内置 Python：装过就把解释器放进 PATH，python 命令与 $TI_AGENT_PYTHON 立刻可用。
     applyPythonEnvironment();
     // 模型目录（models.dev 生成物）：思考强度档位按里面记的真实能力给，装不上也不影响其它功能。
-    await loadModelCatalog();
+    // 不 await：渲染层挂载后立刻发第一条 IPC（capabilities:needs-setup），在这里等它会让
+    // handler 还没注册 —— 慢机器上用户看到的是「能力拓展」错误页而不是应用。
+    const modelCatalog = loadModelCatalog();
     // 无头模式：跑一轮就退出（CI、脚本、评测框架用），不进窗口与主流程。
     if (headless) {
+      // 无头模式建会话时要用目录算思考档位，这一步得等它。
+      await modelCatalog;
       app.exit(await headlessMain(headlessArgs));
       return;
     }
