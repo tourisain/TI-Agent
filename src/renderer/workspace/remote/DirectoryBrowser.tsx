@@ -102,9 +102,9 @@ export function DirectoryBrowser({
     if (!remotes || !name) return;
     // 主进程同样会拦；这里先拦是为了给出人话，而不是 zod 的校验转储。
     const invalid = /[/\0]/.test(name)
-      ? '文件夹名不能包含 /，只能新建一层'
+      ? t('auto.0d7dfe80', '文件夹名不能包含 /，只能新建一层')
       : name === '.' || name === '..'
-        ? '文件夹名不能是 . 或 ..'
+        ? t('auto.69544573', '文件夹名不能是 . 或 ..')
         : null;
     if (invalid) {
       showToast({ variant: 'error', title: errorTitle.create, description: invalid });
@@ -198,7 +198,7 @@ export function DirectoryBrowser({
             aria-label={t('auto.4ae9a0fa', '编辑路径')}
             className="flex h-7 min-w-0 flex-1 items-center overflow-hidden rounded-chip px-1 text-left font-mono text-xs hover:bg-hover"
             onClick={() => setEditing(true)}
-            title={`${path}（点击输入路径）`}
+            title={t('auto.b4ebdd54', '{{0}}（点击输入路径）', { 0: path })}
             type="button"
           >
             <span className="flex min-w-0 items-center overflow-hidden whitespace-nowrap [direction:rtl]">
@@ -321,7 +321,7 @@ export function DirectoryBrowser({
               onClick={() => onSelect(entry.path === selected ? null : entry.path)}
               onDoubleClick={() => onNavigate(entry.path)}
               tabIndex={-1}
-              title={`${entry.path}（双击进入）`}
+              title={t('auto.07303d95', '{{0}}（双击进入）', { 0: entry.path })}
               type="button"
             >
               <Folder

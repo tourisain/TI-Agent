@@ -141,7 +141,9 @@ export function GlobalSearchDialog({
         .catch((reason: unknown) => {
           if (requestId.current !== id) return;
           setRefreshing(false);
-          setError(reason instanceof Error ? reason.message : '搜索失败，请重试。');
+          setError(
+            reason instanceof Error ? reason.message : t('auto.f4fd4e28', '搜索失败，请重试。'),
+          );
         });
     }, 180);
 

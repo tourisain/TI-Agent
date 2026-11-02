@@ -204,7 +204,10 @@ export function ProjectSessionNav({
         <div className={cn(navRow(rowActive), 'group group/nav relative pl-1.5')}>
           <button
             aria-expanded={expanded}
-            aria-label={`${expanded ? t('auto.afd4b783', '收起') : t('auto.00bd3960', '展开')} ${label} 的会话`}
+            aria-label={t('auto.8db57507', '{{0}} {{1}} 的会话', {
+              0: expanded ? t('auto.afd4b783', '收起') : t('auto.00bd3960', '展开'),
+              1: label,
+            })}
             className="grid size-4 shrink-0 place-items-center text-ink-3"
             onClick={() => toggleProject(key)}
             type="button"
@@ -244,7 +247,7 @@ export function ProjectSessionNav({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    aria-label={`${label} 的项目菜单`}
+                    aria-label={t('auto.3a9b93d6', '{{0}} 的项目菜单', { 0: label })}
                     title={t('auto.ef430e30', '项目菜单')}
                     className={rowIconButton}
                     type="button"
@@ -336,7 +339,7 @@ export function ProjectSessionNav({
               </DropdownMenu>
               {onNewChat && (
                 <button
-                  aria-label={`在 ${label} 中新建对话`}
+                  aria-label={t('auto.fdd2f549', '在 {{0}} 中新建对话', { 0: label })}
                   title={t('auto.ea4b29f5', '新对话')}
                   className={rowIconButton}
                   onClick={() => onNewChat(key)}
@@ -406,7 +409,9 @@ export function ProjectSessionNav({
               >
                 {full
                   ? t('auto.afd4b783', '收起')
-                  : `显示更多（${unpinned.length - RECENT_SESSIONS}）`}
+                  : t('auto.c507b246', '显示更多（{{0}}）', {
+                      0: unpinned.length - RECENT_SESSIONS,
+                    })}
               </button>
             )}
           </div>

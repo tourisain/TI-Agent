@@ -13,16 +13,16 @@ import type { ResourceRef } from '../../../shared/resources';
 import { t } from '../../app/i18n';
 
 function progressText(progress: OfficeExportProgress | null, opening = false): string {
-  if (opening) return '导出完成，正在打开…';
-  if (!progress) return '正在导出，可能需要几十秒…';
-  if (progress.phase === 'preparing') return '准备文件…';
-  if (progress.phase === 'converting') return '正在调用 PowerPoint 转换…';
+  if (opening) return t('auto.b71f56e2', '导出完成，正在打开…');
+  if (!progress) return t('auto.40c585cb', '正在导出，可能需要几十秒…');
+  if (progress.phase === 'preparing') return t('auto.ccc615d7', '准备文件…');
+  if (progress.phase === 'converting') return t('auto.9612de75', '正在调用 PowerPoint 转换…');
   const bytes = progress.bytes ?? 0;
   const size =
     bytes >= 1024 * 1024
       ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
       : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `正在写入 PDF（${size}）…`;
+  return t('auto.a5f1652a', '正在写入 PDF（{{0}}）…', { 0: size });
 }
 
 const exportKey = (ref: ResourceRef) => `${ref.type}:${ref.id}`;

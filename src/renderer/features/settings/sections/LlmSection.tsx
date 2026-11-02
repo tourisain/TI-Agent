@@ -158,7 +158,7 @@ function ModelSettingsDialog({
                 type="number"
                 min="1"
                 step="1"
-                placeholder={`默认 ${LLM_DEFAULT_CONTEXT_WINDOW}`}
+                placeholder={t('auto.ade5fc53', '默认 {{0}}', { 0: LLM_DEFAULT_CONTEXT_WINDOW })}
                 value={contextWindow}
                 onChange={(event) => setContextWindow(event.target.value)}
               />
@@ -183,7 +183,7 @@ function ModelSettingsDialog({
                 type="number"
                 min="1"
                 step="1"
-                placeholder={`默认 ${LLM_DEFAULT_OUTPUT_TOKENS}`}
+                placeholder={t('auto.ade5fc53', '默认 {{0}}', { 0: LLM_DEFAULT_OUTPUT_TOKENS })}
                 value={maxOutputTokens}
                 onChange={(event) => setMaxOutputTokens(event.target.value)}
               />
@@ -245,8 +245,8 @@ function ModelSettingsDialog({
               </div>
               <p className="text-xs text-ink-3">
                 {offered.length === reasoningEffortLevels.length
-                  ? '没有查到该模型支持的档位；若它支持思考强度，请勾选后保存。'
-                  : '已按模型目录填入该模型官方支持的档位，可按需增删。'}
+                  ? t('auto.1a005309', '没有查到该模型支持的档位；若它支持思考强度，请勾选后保存。')
+                  : t('auto.f6d7d73f', '已按模型目录填入该模型官方支持的档位，可按需增删。')}
               </p>
             </fieldset>
             {levels.length > 0 && (
@@ -356,7 +356,7 @@ export function LlmSection() {
       items: (providers ?? []).filter(({ presetId }) => findLlmPreset(presetId)),
     },
     {
-      label: '自定义',
+      label: t('auto.4eafa9e9', '自定义'),
       items: (providers ?? []).filter(({ presetId }) => !findLlmPreset(presetId)),
     },
   ];
@@ -530,11 +530,11 @@ function ProviderDetail({
     const value = id.trim();
     if (!value || models.includes(value)) return;
     if (value.length > 200) {
-      setImportNotice('模型 ID 不能超过 200 个字符');
+      setImportNotice(t('auto.26702f8d', '模型 ID 不能超过 200 个字符'));
       return;
     }
     if (models.length >= LLM_MODEL_LIMIT) {
-      setImportNotice('模型数量已达 64 个，请先移除部分模型');
+      setImportNotice(t('auto.8e35a5be', '模型数量已达 64 个，请先移除部分模型'));
       return;
     }
     const nextModels = [...models, value];
@@ -547,7 +547,7 @@ function ProviderDetail({
 
   const removeModel = (value: string) => {
     if (models.length <= 1) {
-      setImportNotice('至少保留一个模型');
+      setImportNotice(t('auto.81d66d8c', '至少保留一个模型'));
       return;
     }
     modelCheckVersion.current[value] = (modelCheckVersion.current[value] ?? 0) + 1;
@@ -573,8 +573,10 @@ function ProviderDetail({
     setModels(imported);
     setImportNotice(
       merged.length > LLM_MODEL_LIMIT
-        ? `模型数量过多，最多保留 64 个，${merged.length - LLM_MODEL_LIMIT} 个未导入`
-        : `已导入 ${imported.length - models.length} 个模型`,
+        ? t('auto.5a4acb03', '模型数量过多，最多保留 64 个，{{0}} 个未导入', {
+            0: merged.length - LLM_MODEL_LIMIT,
+          })
+        : t('auto.d0cff0a7', '已导入 {{0}} 个模型', { 0: imported.length - models.length }),
     );
     void persist();
   };
@@ -728,7 +730,11 @@ function ProviderDetail({
             <Switch
               checked={provider.enabled}
               disabled={busy}
-              label={provider.enabled ? `停用 ${provider.name}` : `启用 ${provider.name}`}
+              label={
+                provider.enabled
+                  ? t('auto.b2c73991', '停用 {{0}}', { 0: provider.name })
+                  : t('auto.fc8feec0', '启用 {{0}}', { 0: provider.name })
+              }
               onChange={(enabled) => onSetEnabled(provider.id, enabled)}
             />
             {confirmDelete ? (
@@ -752,7 +758,7 @@ function ProviderDetail({
               </>
             ) : (
               <Button
-                aria-label={`删除 ${provider.name}`}
+                aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: provider.name })}
                 disabled={busy}
                 onClick={() => setConfirmDelete(true)}
                 size="icon-sm"
@@ -938,7 +944,7 @@ function ProviderDetail({
                     )}
                     <div className="flex shrink-0 items-center">
                       <Button
-                        aria-label={`检测模型 ${id}`}
+                        aria-label={t('auto.6e3213ab', '检测模型 {{0}}', { 0: id })}
                         disabled={!baseUrl || result === 'pending'}
                         onClick={() => void verifyModel(id)}
                         size="icon-xs"
@@ -952,7 +958,7 @@ function ProviderDetail({
                         )}
                       </Button>
                       <Button
-                        aria-label={`编辑模型 ${id}`}
+                        aria-label={t('auto.ac838697', '编辑模型 {{0}}', { 0: id })}
                         onClick={() => setEditingModel(id)}
                         size="icon-xs"
                         title={t('auto.c7ea2c9b', '编辑模型')}
@@ -961,7 +967,7 @@ function ProviderDetail({
                         <Pencil />
                       </Button>
                       <Button
-                        aria-label={`移除模型 ${id}`}
+                        aria-label={t('auto.7f2344d9', '移除模型 {{0}}', { 0: id })}
                         onClick={() => removeModel(id)}
                         size="icon-xs"
                         title={t('auto.11c67ef2', '移除模型')}
@@ -1072,7 +1078,7 @@ function ProviderDetail({
                           {id}
                         </span>
                         <Button
-                          aria-label={`添加模型 ${id}`}
+                          aria-label={t('auto.7727d888', '添加模型 {{0}}', { 0: id })}
                           disabled={models.includes(id) || models.length >= LLM_MODEL_LIMIT}
                           onClick={() => addModel(id)}
                           size="icon-xs"

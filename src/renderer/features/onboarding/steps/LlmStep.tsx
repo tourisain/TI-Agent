@@ -129,7 +129,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
       <StepGuide
         steps={[
           {
-            title: '选择服务商',
+            title: t('auto.26c030f5', '选择服务商'),
             content: (
               <div className="grid gap-4">
                 <StepSelect
@@ -186,7 +186,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
             ),
           },
           {
-            title: '填写密钥并检测',
+            title: t('auto.72e0444e', '填写密钥并检测'),
             content: (
               <div className="grid gap-2.5">
                 {preset.keyUrl && (
@@ -289,7 +289,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
             ),
           },
           {
-            title: '选择模型',
+            title: t('auto.1afed6a8', '选择模型'),
             content: (
               <div className="grid gap-4">
                 <StepSelect

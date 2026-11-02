@@ -285,7 +285,7 @@ export function WorkbenchExplorer({
   const effectiveWidth = Math.min(width, Math.max(200, Math.round(viewportWidth * 0.28)));
   const sectionClass = 'flex h-8 items-center gap-1 px-3 text-xs font-medium text-ink-3';
   // 区块小标题：比组头浅一档的分层提示（同步 / 文件两区），纯展示不可交互；归档区靠底部
-  // 分隔线 + 自身组头分层，不另加小标题以免与"归档"组头文字重复。
+  // 分隔线 + 自身组头分层，不另加小标题以免与t('auto.5292ab1a', '归档')组头文字重复。
   const eyebrowClass = 'px-3 pt-3 pb-1 text-2xs font-medium tracking-wider text-ink-3';
   const chevron = (open: boolean) => (
     <ChevronRight
@@ -350,7 +350,11 @@ export function WorkbenchExplorer({
                   className="min-w-0 flex-1 truncate text-left text-xs font-medium text-ink-2 transition-colors duration-150 hover:text-ink"
                   onClick={() => useTreeState.getState().select(rootId)}
                   title={
-                    remoteRoot ? undefined : projectId ? (root?.name ?? '项目与文件夹') : '资料'
+                    remoteRoot
+                      ? undefined
+                      : projectId
+                        ? (root?.name ?? t('auto.95473576', '项目与文件夹'))
+                        : t('auto.cba1ec75', '资料')
                   }
                   type="button"
                 >

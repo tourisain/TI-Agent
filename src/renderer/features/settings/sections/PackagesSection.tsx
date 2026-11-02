@@ -18,17 +18,19 @@ import { PackageInstallDialog } from './PackageInstallDialog';
 import { RuntimeStatus } from './PackageRuntimeStatus';
 import { t } from '../../../app/i18n';
 
-const resourceLabels: Record<keyof PackageResourceToggles, string> = {
-  extensions: '扩展',
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const resourceLabels = (): Record<keyof PackageResourceToggles, string> => ({
+  extensions: t('auto.99a4e1e5', '扩展'),
   skills: 'Skills',
-  prompts: '提示模板',
-};
+  prompts: t('auto.b84fea4c', '提示模板'),
+});
 
-const typeLabels: Record<PiPackageView['type'], string> = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const typeLabels = (): Record<PiPackageView['type'], string> => ({
   npm: 'npm',
   git: 'git',
-  local: '本地',
-};
+  local: t('auto.bf4ad761', '本地'),
+});
 
 /** 设置 › Pi Packages：总开关（含 npm 运行时）、包的安装、启停、按类开关、更新与卸载。 */
 export function PackagesSection() {
@@ -179,7 +181,7 @@ export function PackagesSection() {
                       <strong className="truncate text-13">{item.name}</strong>
                       {item.version && <span className="text-xs text-ink-3">{item.version}</span>}
                       <span className="rounded-chip bg-hover px-1.5 py-0.5 text-2xs text-ink-2">
-                        {typeLabels[item.type]}
+                        {typeLabels()[item.type]}
                       </span>
                     </div>
                     <span className="truncate font-mono text-xs text-ink-3" title={item.source}>
@@ -193,7 +195,7 @@ export function PackagesSection() {
                     <Switch
                       checked={item.enabled}
                       disabled={busy}
-                      label={`启用 ${item.name}`}
+                      label={t('auto.fc8feec0', '启用 {{0}}', { 0: item.name })}
                       onChange={(next) =>
                         void run(errorTitle.save, () =>
                           window.tiAgent!.packages.setEnabled(item.id, next),
@@ -202,10 +204,12 @@ export function PackagesSection() {
                     />
                     {item.type !== 'local' && (
                       <Button
-                        aria-label={`更新 ${item.name}`}
+                        aria-label={t('auto.cbd09f72', '更新 {{0}}', { 0: item.name })}
                         disabled={busy}
                         onClick={() =>
-                          void run('更新失败', () => window.tiAgent!.packages.update(item.id))
+                          void run(t('auto.ec99e5c4', '更新失败'), () =>
+                            window.tiAgent!.packages.update(item.id),
+                          )
                         }
                         size="icon-sm"
                         variant="ghost"
@@ -214,7 +218,7 @@ export function PackagesSection() {
                       </Button>
                     )}
                     <Button
-                      aria-label={`打开 ${item.name} 所在目录`}
+                      aria-label={t('auto.ccf5e1d6', '打开 {{0}} 所在目录', { 0: item.name })}
                       disabled={!item.installedPath}
                       onClick={() =>
                         void window.tiAgent!.packages.reveal(item.id).catch((cause) =>
@@ -231,7 +235,7 @@ export function PackagesSection() {
                       <FolderOpen />
                     </Button>
                     <Button
-                      aria-label={`卸载 ${item.name}`}
+                      aria-label={t('auto.2f6be696', '卸载 {{0}}', { 0: item.name })}
                       disabled={busy}
                       onClick={() => setConfirmId(item.id)}
                       size="icon-sm"
@@ -243,7 +247,7 @@ export function PackagesSection() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  {(Object.keys(resourceLabels) as (keyof PackageResourceToggles)[]).map(
+                  {(Object.keys(resourceLabels()) as (keyof PackageResourceToggles)[]).map(
                     (kind) =>
                       item.counts[kind] > 0 && (
                         <label
@@ -267,7 +271,7 @@ export function PackagesSection() {
                             }
                             type="checkbox"
                           />
-                          {resourceLabels[kind]} {item.counts[kind]}
+                          {resourceLabels()[kind]} {item.counts[kind]}
                         </label>
                       ),
                   )}
@@ -305,8 +309,8 @@ export function PackagesSection() {
                       </AlertDialog.Title>
                       <AlertDialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
                         {item.type === 'local'
-                          ? '只取消登记，不删除本地目录。'
-                          : '将删除这个包的安装目录。'}
+                          ? t('auto.e324a25d', '只取消登记，不删除本地目录。')
+                          : t('auto.5699fda2', '将删除这个包的安装目录。')}
                         正在进行的对话结束本轮后不再加载它。
                       </AlertDialog.Description>
                       <div className="mt-4 flex items-center justify-end gap-2">
@@ -316,7 +320,7 @@ export function PackagesSection() {
                         <Button
                           disabled={busy}
                           onClick={() =>
-                            void run('卸载失败', () =>
+                            void run(t('auto.2eb73d2d', '卸载失败'), () =>
                               window.tiAgent!.packages.remove(item.id),
                             ).then(() => setConfirmId(null))
                           }
@@ -328,7 +332,7 @@ export function PackagesSection() {
                               {t('auto.ab6354c8', '卸载中…')}
                             </>
                           ) : (
-                            '卸载'
+                            t('auto.06bc14b6', '卸载')
                           )}
                         </Button>
                       </div>
@@ -363,9 +367,9 @@ function PackageProvidesList({ item }: { item: PiPackageView }) {
   const { provides } = item;
   const rows: [string, string[]][] = [
     ['Skills', provides.skills.map((skill) => skill.name)],
-    ['提示模板', provides.prompts.map((prompt) => `/${prompt.name}`)],
-    ['命令', provides.commands.map((command) => `/${command.name}`)],
-    ['工具', provides.tools],
+    [t('auto.b84fea4c', '提示模板'), provides.prompts.map((prompt) => `/${prompt.name}`)],
+    [t('auto.928f87d4', '命令'), provides.commands.map((command) => `/${command.name}`)],
+    [t('auto.5ca6730d', '工具'), provides.tools],
     ['MCP', provides.mcpServers.map((server) => server.name)],
   ];
   const visible = rows.filter(([, names]) => names.length > 0);
@@ -373,7 +377,7 @@ function PackageProvidesList({ item }: { item: PiPackageView }) {
   if (!visible.length && !pending) return null;
   return (
     <dl
-      aria-label={`${item.name} 提供的内容`}
+      aria-label={t('auto.a389ae28', '{{0}} 提供的内容', { 0: item.name })}
       className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs"
     >
       {visible.map(([label, names]) => (
@@ -387,8 +391,8 @@ function PackageProvidesList({ item }: { item: PiPackageView }) {
           <dt className="text-ink-3">{t('auto.99a4e1e5', '扩展')}</dt>
           <dd className="text-ink-3">
             {item.enabled && item.resources.extensions
-              ? '读取失败，见下方诊断'
-              : '启用后显示它注册的命令、工具与 MCP 服务器'}
+              ? t('auto.7f7f2d2a', '读取失败，见下方诊断')
+              : t('auto.46164c37', '启用后显示它注册的命令、工具与 MCP 服务器')}
           </dd>
         </div>
       )}

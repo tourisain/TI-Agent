@@ -46,8 +46,12 @@ export function CacheUsage() {
       const freed = formatBytes(result.freed);
       showToast({
         variant: 'success',
-        title: freed ? `已清除 ${freed}` : '没有可清除的缓存',
-        description: result.blocked ? '部分文件正被占用，重启应用后可再清除。' : undefined,
+        title: freed
+          ? t('auto.4d13dd89', '已清除 {{0}}', { 0: freed })
+          : t('auto.440cbcf0', '没有可清除的缓存'),
+        description: result.blocked
+          ? t('auto.24609eaf', '部分文件正被占用，重启应用后可再清除。')
+          : undefined,
       });
     } catch (cause) {
       showToast({
@@ -71,9 +75,13 @@ export function CacheUsage() {
       const freed = formatBytes(result.freed);
       showToast({
         variant: 'success',
-        title: freed ? `已清除 ${freed}` : '没有可清除的缓存',
+        title: freed
+          ? t('auto.4d13dd89', '已清除 {{0}}', { 0: freed })
+          : t('auto.440cbcf0', '没有可清除的缓存'),
         // 删不掉的文件是这台机器当时的状态，说明白比假装清干净好。
-        description: result.blocked ? '部分文件正被占用，重启应用后可再清除。' : undefined,
+        description: result.blocked
+          ? t('auto.24609eaf', '部分文件正被占用，重启应用后可再清除。')
+          : undefined,
       });
     } catch (cause) {
       showToast({
@@ -151,7 +159,7 @@ export function CacheUsage() {
           }
         >
           <Button
-            aria-label={`清除${entry.label}`}
+            aria-label={t('auto.5656f34d', '清除{{0}}', { 0: entry.label })}
             disabled={!!busy}
             onClick={() => void clearItem(entry)}
             size="sm"

@@ -16,34 +16,48 @@ import { errorTitle, showToast } from '../../../app/toasts';
 import { t } from '../../../app/i18n';
 
 /** 子项说明：写清它到底做什么，别让用户靠猜。 */
-const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description: string }[] = [
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const items = (): {
+  key: Exclude<ExperimentKey, 'master'>;
+  title: string;
+  description: string;
+}[] => [
   {
     key: 'usage-cost',
-    title: '用量与成本',
-    description:
+    title: t('auto.7b4ecbf0', '用量与成本'),
+    description: t(
+      'auto.9428a2a2',
       '按所选模型的官方费率自动把 token 换算成花费，并统计这一路的检索与缺页次数；需要精确价格时可手填价格表覆盖。',
+    ),
   },
   {
     key: 'context-strategy',
-    title: '上下文策略',
-    description:
+    title: t('auto.d0026fc4', '上下文策略'),
+    description: t(
+      'auto.a3bc45a4',
       '会话内可直接压缩上下文，压缩前自动刷新仓库索引；可调上下文预算，并给模型挂上召回工具，让被压缩掉的历史随时找得回来。',
+    ),
   },
   {
     key: 'checkpoint',
-    title: '自动检查点',
-    description: '每轮结束在独立 ref 上留一份代码快照，出错能回到某一轮；不碰你的分支与提交历史。',
+    title: t('auto.3db5907d', '自动检查点'),
+    description: t(
+      'auto.14ee1329',
+      '每轮结束在独立 ref 上留一份代码快照，出错能回到某一轮；不碰你的分支与提交历史。',
+    ),
   },
   {
     key: 'git-sidebar',
-    title: '侧边栏 Git',
-    description: '项目名旁显示当前分支与工作区改动数，点开看改动。默认关闭。',
+    title: t('auto.ee62e886', '侧边栏 Git'),
+    description: t('auto.4a9601dc', '项目名旁显示当前分支与工作区改动数，点开看改动。默认关闭。'),
   },
   {
     key: 'verifier',
-    title: '执行-验证-迭代',
-    description:
+    title: t('auto.5a8ea950', '执行-验证-迭代'),
+    description: t(
+      'auto.146a77b5',
       '一轮改完代码后自动跑一遍项目自带的验证（测试 / 类型检查）；没过就把结果交回模型改，最多两轮。',
+    ),
   },
 ];
 
@@ -85,7 +99,7 @@ export function ExperimentSection() {
           />
         </SettingRow>
         {master &&
-          items.map((item) => (
+          items().map((item) => (
             <SettingRow
               description={item.description}
               key={item.key}
@@ -273,7 +287,8 @@ function PricingEditor() {
         <p className="text-xs leading-relaxed text-ink-3">
           花费默认按模型目录里的官方费率自动算（美元费率按 1 美元 ≈ 7.2 元折算，显示为估算值）。
           这里每行一个模型填人民币单价，填了以你填的为准（目录里没有的模型只能这样算）。
-          {models.length > 0 && ` 本机已配置：${models.join('、')}。`}
+          {models.length > 0 &&
+            t('auto.2653b792', ' 本机已配置：{{0}}。', { 0: models.join('、') })}
         </p>
       </div>
       <textarea

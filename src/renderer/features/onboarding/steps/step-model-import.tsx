@@ -75,7 +75,7 @@ function Picker({
         aria-label={t('auto.17045a95', '搜索模型 ID')}
         autoFocus
         onChange={(event) => setQuery(event.target.value)}
-        placeholder={`搜索 ${options.length} 个模型…`}
+        placeholder={t('auto.0870a85d', '搜索 {{0}} 个模型…', { 0: options.length })}
         value={query}
       />
       <div className="max-h-64 overflow-y-auto rounded-card border border-line">
@@ -101,7 +101,8 @@ function Picker({
         )}
       </div>
       <p className="text-xs text-ink-3" role="status">
-        已选 {picked.length} 个{dropped > 0 ? `，超出的 ${dropped} 个不会被导入` : ''}
+        已选 {picked.length} 个
+        {dropped > 0 ? t('auto.6973bfb6', '，超出的 {{0}} 个不会被导入', { 0: dropped }) : ''}
       </p>
       <div className="flex items-center justify-end gap-2">
         <Dialog.Close asChild>

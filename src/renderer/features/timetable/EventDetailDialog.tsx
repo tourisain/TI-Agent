@@ -134,7 +134,7 @@ export function EventDetailDialog({
                   <MapPin className="mt-0.5 size-4 shrink-0 text-ink-3" />
                   <span className="break-words">
                     {[detail.lesson.classroom, detail.lesson.campus].filter(Boolean).join(' · ') ||
-                      '地点未定'}
+                      t('auto.dcca89cc', '地点未定')}
                   </span>
                 </div>
                 {detail.lesson.teacher ? (

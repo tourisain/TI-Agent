@@ -13,6 +13,7 @@ import {
 } from 'streamdown';
 import { cn } from '../../lib/utils';
 import { mermaidConfig, renderMermaid } from '../../lib/mermaid';
+import { t } from '../../app/i18n';
 
 // mermaid 本体体积大，这里只注册插件对象，首次渲染图表时才动态加载真正的库。
 const lazyMermaidPlugin: DiagramPlugin = {
@@ -79,16 +80,17 @@ function mermaidOptions() {
   return mermaidWrapper.options;
 }
 
-const chatTranslations = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const chatTranslations = () => ({
   ...defaultTranslations,
-  copyCode: '复制代码',
-  copied: '已复制',
-  viewFullscreen: '全屏查看',
-  exitFullscreen: '退出全屏',
-  zoomIn: '放大',
-  zoomOut: '缩小',
-  resetView: '重置视图',
-};
+  copyCode: t('auto.420c20dd', '复制代码'),
+  copied: t('auto.8f6f8d97', '已复制'),
+  viewFullscreen: t('auto.11423aad', '全屏查看'),
+  exitFullscreen: t('auto.0f1505b6', '退出全屏'),
+  zoomIn: t('auto.80f8fbcf', '放大'),
+  zoomOut: t('auto.290f6803', '缩小'),
+  resetView: t('auto.764aba1c', '重置视图'),
+});
 
 /** 表格不套 streamdown 默认的卡片容器与双层边框：原生表格，超宽时横向滚动。 */
 function ChatTable({
@@ -149,7 +151,7 @@ export function ChatMarkdown({
       mode={mode}
       plugins={chatStreamdownPlugins}
       skipHtml
-      translations={chatTranslations}
+      translations={chatTranslations()}
       {...props}
     >
       {children}

@@ -112,7 +112,8 @@ export function SystemNotifications() {
     } catch (cause) {
       showToast({
         variant: 'error',
-        title: until === null ? '恢复通知失败' : '暂停通知失败',
+        title:
+          until === null ? t('auto.eb309bc1', '恢复通知失败') : t('auto.daaaf2a2', '暂停通知失败'),
         description: errorText(cause),
       });
     } finally {
@@ -158,8 +159,10 @@ export function SystemNotifications() {
             snoozedUntil ? (
               <span className={snoozeActive ? undefined : 'sr-only'} role="status">
                 {snoozeActive
-                  ? `已暂停至 ${new Date(snoozedUntil).toLocaleString('zh-CN')}`
-                  : '上次的暂停已到期。'}
+                  ? t('auto.408b0213', '已暂停至 {{0}}', {
+                      0: new Date(snoozedUntil).toLocaleString('zh-CN'),
+                    })
+                  : t('auto.f3ae10d7', '上次的暂停已到期。')}
               </span>
             ) : undefined
           }

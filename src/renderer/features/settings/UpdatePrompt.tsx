@@ -53,11 +53,11 @@ export function UpdatePrompt() {
           <Dialog.Title className="text-base font-semibold">
             {busy
               ? installing
-                ? '正在打开安装向导'
-                : '正在备份并保存工作区'
+                ? t('auto.c4a6ce55', '正在打开安装向导')
+                : t('auto.086a8416', '正在备份并保存工作区')
               : state?.version
-                ? `必须更新到 ${state.version}`
-                : '必须更新'}
+                ? t('auto.251e50cc', '必须更新到 {{0}}', { 0: state.version })
+                : t('auto.af0d5067', '必须更新')}
           </Dialog.Title>
           {/* 进行中不再解释细节：这一步用户只需等，备份与退出已经发生在点按钮之前。 */}
           {!busy && (

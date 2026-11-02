@@ -78,7 +78,7 @@ function SessionList({
             </Button>
           ) : (
             <IconButton
-              aria-label={`归档对话 ${session.title}`}
+              aria-label={t('auto.60427f74', '归档对话 {{0}}', { 0: session.title })}
               className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
               onClick={() => setConfirmingId(session.id)}
               title={t('auto.8553ed76', '归档对话')}
@@ -170,7 +170,7 @@ export function ChatSessions({
   const sections = pools.map((pool) => ({
     pool,
     key: poolKey(pool),
-    label: pool === null && projectId !== null ? '通用对话' : null,
+    label: pool === null && projectId !== null ? t('auto.94671ed9', '通用对话') : null,
     list: results[poolKey(pool)] ?? null,
   }));
   const allLoaded = sections.every((section) => section.list !== null);

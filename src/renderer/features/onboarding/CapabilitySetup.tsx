@@ -109,7 +109,8 @@ export function CapabilitySetup({
           .map((skill) => {
             const dependency = skill.dependency!;
             // 面向用户的名字只在此处映射：设置页仍按目录名列出，与其他 Skill 一致。
-            const displayName = skill.name === 'document-reading' ? '文档组件' : skill.name;
+            const displayName =
+              skill.name === 'document-reading' ? t('auto.236249ce', '文档组件') : skill.name;
             const downloading =
               dependency.status === 'installing' ||
               (busy === skill.name && dependency.status !== 'ready');
@@ -124,7 +125,10 @@ export function CapabilitySetup({
                 title={displayName}
                 description={
                   skill.name === 'document-reading'
-                    ? '读取 Word、Excel、PowerPoint 和 PDF；同时解锁内置的 PPTX 与 Word 编辑技能。'
+                    ? t(
+                        'auto.43e450fa',
+                        '读取 Word、Excel、PowerPoint 和 PDF；同时解锁内置的 PPTX 与 Word 编辑技能。',
+                      )
                     : skill.description
                 }
                 className="w-full flex-wrap items-center gap-4 p-4"
@@ -144,14 +148,14 @@ export function CapabilitySetup({
                       onClick={() => void (downloading ? cancel(skill.name) : enable(skill))}
                     >
                       {downloading
-                        ? '取消'
+                        ? t('auto.2cd0f3be', '取消')
                         : dependency.status === 'ready'
                           ? busy === skill.name
-                            ? '启用中…'
-                            : '启用'
+                            ? t('auto.3dc3f531', '启用中…')
+                            : t('auto.f4f0ead1', '启用')
                           : dependency.status === 'error'
-                            ? '重试'
-                            : '安装并启用'}
+                            ? t('auto.b8784c8d', '重试')
+                            : t('auto.a8ef0dcc', '安装并启用')}
                     </Button>
                   )
                 }
@@ -164,7 +168,7 @@ export function CapabilitySetup({
                     {total ? (
                       <DownloadProgressRow
                         barClassName="flex-1"
-                        label={`${displayName} 下载进度`}
+                        label={t('auto.3b03ff3f', '{{0}} 下载进度', { 0: displayName })}
                         received={received}
                         total={total}
                       />

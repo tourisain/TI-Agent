@@ -11,6 +11,7 @@ import { useEditorSettings } from '../editor-settings';
 import { codeHighlightStyle, markdownHighlightStyle } from '../../lib/syntax-highlight';
 import { markdownLivePreview } from './live-preview';
 import { formatByName } from '../../../shared/files';
+import { t } from '../../app/i18n';
 
 const editorTheme = EditorView.theme({
   '&': {
@@ -110,9 +111,9 @@ export function MarkdownEditor({
   onSave,
   onScroll,
   scroll,
-  placeholderText = '开始记录…',
+  placeholderText = t('auto.843fda04', '开始记录…'),
   lineNumbers: showLineNumbers = true,
-  ariaLabel = '笔记编辑器',
+  ariaLabel = t('auto.e9528094', '笔记编辑器'),
   saveOnBlur = true,
   editorStateKey,
   livePreview,

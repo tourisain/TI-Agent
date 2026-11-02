@@ -174,11 +174,11 @@ export function McpTab() {
                     <Switch
                       checked={server.enabled}
                       disabled={busy}
-                      label={`启用 ${server.name}`}
+                      label={t('auto.fc8feec0', '启用 {{0}}', { 0: server.name })}
                       onChange={(next) => void toggle(server, next)}
                     />
                     <Button
-                      aria-label={`重连 ${server.name}`}
+                      aria-label={t('auto.b875c5ea', '重连 {{0}}', { 0: server.name })}
                       disabled={busy || !server.enabled}
                       onClick={() => void reconnect(server.id)}
                       size="icon-sm"
@@ -187,7 +187,7 @@ export function McpTab() {
                       <RefreshCw />
                     </Button>
                     <Button
-                      aria-label={`编辑 ${server.name}`}
+                      aria-label={t('auto.43478e8a', '编辑 {{0}}', { 0: server.name })}
                       disabled={busy}
                       onClick={() => setDialog({ mode: 'edit', server })}
                       size="icon-sm"
@@ -196,7 +196,7 @@ export function McpTab() {
                       <Pencil />
                     </Button>
                     <Button
-                      aria-label={`删除 ${server.name}`}
+                      aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: server.name })}
                       disabled={busy}
                       onClick={() => setConfirmId(server.id)}
                       size="icon-sm"

@@ -5,16 +5,17 @@ import { GitCompare, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { FileChangeDetail, UncommittedChanges } from '../../../shared/api';
 import { DiffView } from './DiffView';
 import { CheckpointPanel } from './CheckpointPanel';
-import { Centered, STATUS_TEXT, FileIcon, basenameOf, dirnameOf } from './view-utils';
+import { Centered, FileIcon, basenameOf, dirnameOf, statusText } from './view-utils';
 import { IconButton } from '@/components/ui/beautifului/atoms/IconButton';
 import { errorText } from '../../workspace/store';
 import { t } from '../../app/i18n';
 
-const REASON_TEXT = {
-  'not-git': '此目录不是 Git 仓库',
-  'git-unavailable': '未找到 Git 命令，无法读取改动',
-  remote: '远程项目的改动在另一台机器上，请在远端查看',
-} as const;
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const reasonText = () => ({
+  'not-git': t('auto.9272e3d2', '此目录不是 Git 仓库'),
+  'git-unavailable': t('auto.c9e80a2c', '未找到 Git 命令，无法读取改动'),
+  remote: t('auto.ebf5c435', '远程项目的改动在另一台机器上，请在远端查看'),
+});
 
 type ReviewDetail = Omit<FileChangeDetail, 'before' | 'after'>;
 // 按 UTF-16 序列化长度估算缓存体积，控制反复切换大文件时保留的文本量。
@@ -134,7 +135,7 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
           className="min-w-0 truncate text-xs text-ink-3"
           title={summary?.repositoryRoot ?? undefined}
         >
-          {summary?.available ? `${files.length} 个文件` : ''}
+          {summary?.available ? t('auto.4e08be09', '{{0}} 个文件', { 0: files.length }) : ''}
         </span>
         <IconButton
           aria-label={t('auto.39638f03', '刷新改动')}
@@ -173,13 +174,13 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
   if (!summary)
     return shell(<Centered role="status">{t('auto.6ff14d46', '正在读取改动…')}</Centered>);
   if (!summary.available)
-    return shell(<Centered>{REASON_TEXT[summary.reason ?? 'not-git']}</Centered>);
+    return shell(<Centered>{reasonText()[summary.reason ?? 'not-git']}</Centered>);
   if (files.length === 0)
     return shell(
       <Centered>
         {summary.warnings.length > 0
-          ? '无法确认工作区是否存在未提交的改动'
-          : '工作区没有未提交的改动'}
+          ? t('auto.07eca274', '无法确认工作区是否存在未提交的改动')
+          : t('auto.75e1787c', '工作区没有未提交的改动')}
       </Centered>,
     );
 
@@ -205,7 +206,7 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
             <span className="min-w-0 flex-1 truncate text-xs text-ink-3">
               {dirnameOf(file.path)}
             </span>
-            <span className="shrink-0 text-2xs text-ink-3">{STATUS_TEXT[file.status]}</span>
+            <span className="shrink-0 text-2xs text-ink-3">{statusText()[file.status]}</span>
           </button>
         ))}
       </aside>
@@ -216,7 +217,7 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
           <div className="py-2">
             <div className="flex items-center gap-2 px-3 pb-2">
               <span className="text-13 font-medium">{basenameOf(detail.path)}</span>
-              <span className="shrink-0 text-xs text-ink-3">· {STATUS_TEXT[detail.status]}</span>
+              <span className="shrink-0 text-xs text-ink-3">· {statusText()[detail.status]}</span>
               {detail.note && (
                 <span className="min-w-0 truncate text-xs text-ink-3">{detail.note}</span>
               )}

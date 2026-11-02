@@ -20,7 +20,7 @@ import { t } from '../../../app/i18n';
 
 /** 键位串 → 可读文本（错误提示用）。 */
 function acceleratorText(accelerator: string | null, family?: 'digit'): string {
-  if (!accelerator) return '未绑定';
+  if (!accelerator) return t('auto.e026c669', '未绑定');
   return acceleratorKeys(accelerator, platform, family).join(' + ');
 }
 
@@ -41,7 +41,10 @@ export function ShortcutsSection() {
         (item) => item.id !== id && conflict.actionIds.includes(item.id),
       )!;
       setError(
-        `${acceleratorText(conflict.accelerator)} 已被「${owner.label}」占用，请换一个组合。`,
+        t('auto.57c63bdc', '{{0}} 已被「{{1}}」占用，请换一个组合。', {
+          0: acceleratorText(conflict.accelerator),
+          1: owner.label,
+        }),
       );
       return;
     }
@@ -55,8 +58,8 @@ export function ShortcutsSection() {
         variant: 'error',
         title:
           shortcutActions.find((item) => item.id === id)?.defaultKeys === accelerator
-            ? '恢复默认失败'
-            : '保存快捷键失败',
+            ? t('auto.fd6ac536', '恢复默认失败')
+            : t('auto.2ad83d66', '保存快捷键失败'),
         description: errorText(cause),
       });
     } finally {
@@ -138,7 +141,10 @@ export function ShortcutsSection() {
                 .map((id) => shortcutActions.find((item) => item.id === id)?.label ?? id)
                 .join('、');
               const action = shortcutActions.find((item) => item.id === conflict.actionIds[0]);
-              return `${acceleratorText(conflict.accelerator, action?.family)} 被「${labels}」共用`;
+              return t('auto.6af220df', '{{0}} 被「{{1}}」共用', {
+                0: acceleratorText(conflict.accelerator, action?.family),
+                1: labels,
+              });
             })
             .join('；')}
         </p>
@@ -157,7 +163,7 @@ export function ShortcutsSection() {
                 <span className="min-w-0 truncate text-13">{action.label}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <button
-                    aria-label={`修改「${action.label}」的快捷键`}
+                    aria-label={t('auto.a1693387', '修改「{{0}}」的快捷键', { 0: action.label })}
                     className="rounded-control px-1 py-0.5 transition-colors hover:bg-hover"
                     disabled={busy}
                     onClick={() => {
@@ -187,7 +193,9 @@ export function ShortcutsSection() {
                   </button>
                   {accelerator !== action.defaultKeys ? (
                     <Button
-                      aria-label={`恢复「${action.label}」的默认快捷键`}
+                      aria-label={t('auto.4913e580', '恢复「{{0}}」的默认快捷键', {
+                        0: action.label,
+                      })}
                       disabled={busy}
                       onClick={() => void apply(action.id, action.defaultKeys)}
                       size="icon-xs"

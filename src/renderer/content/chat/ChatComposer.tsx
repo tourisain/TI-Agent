@@ -140,7 +140,12 @@ export function behaviorText(usage: ContextUsageView): string | null {
   const behavior = usage.behavior;
   if (!behavior) return null;
   if (behavior.tools === 0 && behavior.searches === 0) return null;
-  return `检索 ${behavior.searches} 次 · 命中 ${behavior.hits} · 缺页 ${behavior.gaps} · 工具 ${behavior.tools} 次`;
+  return t('auto.6fb194a9', '检索 {{0}} 次 · 命中 {{1}} · 缺页 {{2}} · 工具 {{3}} 次', {
+    0: behavior.searches,
+    1: behavior.hits,
+    2: behavior.gaps,
+    3: behavior.tools,
+  });
 }
 
 // beautiful-ui PromptBar 的控件样式：选择器触发钮与弹层容器（图标钮用 IconButton atom）。
@@ -427,7 +432,7 @@ export function ChatComposer({
           try {
             if (view.kind === 'image') {
               if (imageCount >= INLINE_IMAGE_MAX) {
-                setFileError(`最多插入 ${INLINE_IMAGE_MAX} 张图片`);
+                setFileError(t('auto.04fe10b1', '最多插入 {{0}} 张图片', { 0: INLINE_IMAGE_MAX }));
                 void window.tiAgent?.chat.releaseMedia([view.id]);
                 continue;
               }
@@ -563,7 +568,7 @@ export function ChatComposer({
                     key={item.id}
                     label={item.name}
                     onRemove={() => onRemoveAttachment(item.id)}
-                    removeLabel={`移除附件 ${item.name}`}
+                    removeLabel={t('auto.c3171579', '移除附件 {{0}}', { 0: item.name })}
                   />
                 ))}
               </div>
@@ -616,11 +621,13 @@ export function ChatComposer({
             <Popover.Trigger asChild>
               <IconButton
                 aria-label={
-                  selectedSearch ? `联网搜索：${selectedSearch.name}` : '联网搜索：未开启'
+                  selectedSearch
+                    ? t('auto.904a7fcf', '联网搜索：{{0}}', { 0: selectedSearch.name })
+                    : t('auto.efa4c2d0', '联网搜索：未开启')
                 }
                 title={
                   selectedSearch
-                    ? `联网搜索：${selectedSearch.name}`
+                    ? t('auto.904a7fcf', '联网搜索：{{0}}', { 0: selectedSearch.name })
                     : t('auto.efa4c2d0', '联网搜索：未开启')
                 }
               >
@@ -735,11 +742,15 @@ export function ChatComposer({
                     '@max-[220px]:px-1.5',
                     modelUnavailable && 'text-red hover:text-red',
                   )}
-                  title={modelUnavailable ? `${model}（已停用或被移除，请另选模型）` : model}
+                  title={
+                    modelUnavailable
+                      ? t('auto.3268e73c', '{{0}}（已停用或被移除，请另选模型）', { 0: model })
+                      : model
+                  }
                   type="button"
                 >
                   <span className="truncate @max-[220px]:hidden">
-                    {modelUnavailable ? `${model} · 已停用` : model}
+                    {modelUnavailable ? t('auto.634fec7f', '{{0}} · 已停用', { 0: model }) : model}
                   </span>
                   <Bot className="hidden size-3.5 @max-[220px]:block" />
                   <ChevronDown className="size-3 @max-[220px]:hidden" />
@@ -863,8 +874,8 @@ export function ChatComposer({
                   // 目录里没有的模型：思考能力未知，如实说「未知」而不是显示一个像样的默认值。
                   title={
                     effortLevels.length === 0
-                      ? '这个模型不在能力目录里，思考强度未知（当前按关闭处理）'
-                      : '思考强度'
+                      ? t('auto.da06bce4', '这个模型不在能力目录里，思考强度未知（当前按关闭处理）')
+                      : t('auto.9c41b3a9', '思考强度')
                   }
                   type="button"
                 >
@@ -1253,7 +1264,7 @@ function ApprovalModePicker({ sessionId }: { sessionId: string }) {
         <button
           aria-label={t('auto.38363f44', 'AI 行为授权')}
           className={cn(triggerButton, '@max-[220px]:px-1.5')}
-          title={`AI 行为授权：${APPROVAL_MODE_LABEL[mode]}`}
+          title={t('auto.ba7c4d48', 'AI 行为授权：{{0}}', { 0: APPROVAL_MODE_LABEL[mode] })}
           type="button"
         >
           <span className="truncate @max-[220px]:hidden">{APPROVAL_MODE_SHORT[mode]}</span>

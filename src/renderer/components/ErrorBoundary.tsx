@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     // 组件栈只进 console：布局/数据操作不经 React 树，此处错误全部来自渲染期。
     console.error(
       '[ErrorBoundary]',
-      this.props.title ?? '此标签遇到错误',
+      this.props.title ?? t('auto.a98adbd1', '此标签遇到错误'),
       error,
       info.componentStack,
     );

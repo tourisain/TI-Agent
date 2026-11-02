@@ -151,7 +151,7 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
       window.tiAgent?.session.onRunEvent((event) => {
         if (event.status === 'completed' || event.status === 'failed' || event.status === 'stopped')
           void loadEvents().catch((reason) =>
-            console.error('[timetable] 自动刷新课表失败', reason),
+            console.error(t('auto.955fc859', '[timetable] 自动刷新课表失败'), reason),
           );
       }),
     [loadEvents],
@@ -168,7 +168,9 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
       .then((value) => {
         if (active) setTodoItems(value.items);
       })
-      .catch((reason: unknown) => console.warn('[timetable] 加载个人待办失败', reason));
+      .catch((reason: unknown) =>
+        console.warn(t('auto.e61ce644', '[timetable] 加载个人待办失败'), reason),
+      );
     return () => {
       active = false;
       off();
@@ -209,9 +211,14 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
   const headerTitle =
     mode === 'week'
       ? semesterWeekStart
-        ? `${visibleWeekStart.getMonth() + 1}月${visibleWeekStart.getDate()}日 – ${weekEnd.getMonth() + 1}月${weekEnd.getDate()}日`
-        : `第 ${selectedWeek} 教学周`
-      : `${month.getFullYear()}年 ${month.getMonth() + 1}月`;
+        ? t('auto.73882db1', '{{0}}月{{1}}日 – {{2}}月{{3}}日', {
+            0: visibleWeekStart.getMonth() + 1,
+            1: visibleWeekStart.getDate(),
+            2: weekEnd.getMonth() + 1,
+            3: weekEnd.getDate(),
+          })
+        : t('auto.b921f4e2', '第 {{0}} 教学周', { 0: selectedWeek })
+      : t('auto.d5d5af4f', '{{0}}年 {{1}}月', { 0: month.getFullYear(), 1: month.getMonth() + 1 });
 
   const navigate = (direction: -1 | 1) => {
     if (mode === 'week') {
@@ -333,8 +340,10 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
           >
             <CalendarRange className="size-3.5 text-ink-3" />
             {state.semesterStart
-              ? `开学 ${formatMonthDay(parseDate(state.semesterStart))}`
-              : '设置开学日期'}
+              ? t('auto.a41b224e', '开学 {{0}}', {
+                  0: formatMonthDay(parseDate(state.semesterStart)),
+                })
+              : t('auto.07d13d2c', '设置开学日期')}
           </button>
         </div>
       </header>

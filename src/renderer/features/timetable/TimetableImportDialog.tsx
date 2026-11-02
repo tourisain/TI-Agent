@@ -60,8 +60,11 @@ export function TimetableImportDialog({
       }
       showToast({
         variant: 'success',
-        title: `已导入 ${result.imported} 门课`,
-        description: result.source === 'model' ? '由已接入的大模型识别' : '由本地规则识别',
+        title: t('auto.41598bb8', '已导入 {{0}} 门课', { 0: result.imported }),
+        description:
+          result.source === 'model'
+            ? t('auto.6b408321', '由已接入的大模型识别')
+            : t('auto.e6971330', '由本地规则识别'),
       });
       setText('');
       setImage(null);
@@ -88,9 +91,10 @@ export function TimetableImportDialog({
               aria-label={t('auto.7f1de83f', '课表文本')}
               className="min-h-32 w-full resize-y rounded-card border border-line bg-field p-3 text-13 text-ink outline-none placeholder:text-ink-3 focus:border-line-strong"
               onChange={(event) => setText(event.target.value)}
-              placeholder={
-                '高等数学 1-16周 周一 第1-2节 教三 201\n大学英语 1-16周 周三 第3-4节 明德楼 305'
-              }
+              placeholder={t(
+                'auto.6ef159fd',
+                '高等数学 1-16周 周一 第1-2节 教三 201\n大学英语 1-16周 周三 第3-4节 明德楼 305',
+              )}
               value={text}
             />
             <label className="inline-flex cursor-pointer items-center gap-2 text-13 text-ink-2">

@@ -301,7 +301,7 @@ export function ProjectFileTree({
       <button
         type="button"
         className="grid size-6 place-items-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink"
-        aria-label={`${name} 的操作`}
+        aria-label={t('auto.12b283d5', '{{0}} 的操作', { 0: name })}
       >
         <Ellipsis className="size-4" />
       </button>

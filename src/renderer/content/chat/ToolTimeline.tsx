@@ -14,7 +14,8 @@ import { t } from '../../app/i18n';
 type ChatParts = NonNullable<WorkspaceChat['messages'][number]['parts']>;
 type Part = ChatParts[number];
 
-const verbs: Record<string, { doing: string; done: string; noun: string }> = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const verbs = (): Record<string, { doing: string; done: string; noun: string }> => ({
   read: {
     doing: t('auto.2d1341db', '正在读取'),
     done: t('auto.534cb3fa', '读取'),
@@ -60,13 +61,13 @@ const verbs: Record<string, { doing: string; done: string; noun: string }> = {
     done: t('auto.ca49827a', '读取网页'),
     noun: t('auto.3a116815', '个'),
   },
-};
+});
 
 function verbOf(name: string) {
   return (
-    verbs[name] ?? {
-      doing: `正在调用 ${name}`,
-      done: `调用 ${name}`,
+    verbs()[name] ?? {
+      doing: t('auto.463567ce', '正在调用 {{0}}', { 0: name }),
+      done: t('auto.33c908a0', '调用 {{0}}', { 0: name }),
       noun: t('auto.172fb7e6', '次'),
     }
   );
@@ -218,10 +219,13 @@ function summarize(results: AgentToolResult[]): string {
 /** 折叠行的用时：不足 1 秒按 1 秒计，分钟以上带分。 */
 function formatDuration(ms: number): string {
   const seconds = Math.max(1, Math.ceil(ms / 1000));
-  if (seconds < 60) return `${seconds} 秒`;
+  if (seconds < 60) return t('auto.2120a43f', '{{0}} 秒', { 0: seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} 分 ${seconds % 60} 秒`;
-  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
+  if (minutes < 60) return t('auto.781012fb', '{{0}} 分 {{1}} 秒', { 0: minutes, 1: seconds % 60 });
+  return t('auto.7f7a2b53', '{{0}} 小时 {{1}} 分', {
+    0: Math.floor(minutes / 60),
+    1: minutes % 60,
+  });
 }
 
 function ToolGroup({ results, live }: { results: AgentToolResult[]; live: boolean }) {

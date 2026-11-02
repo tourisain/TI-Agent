@@ -10,10 +10,10 @@ import { t } from '../../app/i18n';
 
 /** 按动作类型给标题；summary 说清细节，target 给命令/路径全文。 */
 function titleOf(kind: ApprovalRequest['kind']): string {
-  if (kind === 'bash') return 'AI 要执行一条命令';
-  if (kind === 'write') return 'AI 要写入一个文件';
-  if (kind === 'screen') return 'AI 要截取屏幕';
-  return 'AI 要修改一个文件';
+  if (kind === 'bash') return t('auto.68520e05', 'AI 要执行一条命令');
+  if (kind === 'write') return t('auto.bba0832f', 'AI 要写入一个文件');
+  if (kind === 'screen') return t('auto.7d4b18a2', 'AI 要截取屏幕');
+  return t('auto.74d58761', 'AI 要修改一个文件');
 }
 
 export function ApprovalDialog() {

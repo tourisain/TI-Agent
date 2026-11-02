@@ -44,12 +44,12 @@ export function ConnectionForm({
     : [];
 
   const problem = () => {
-    if (!host.trim()) return '请输入 SSH 目的地';
+    if (!host.trim()) return t('auto.705b95c5', '请输入 SSH 目的地');
     const value = port.trim();
     if (value) {
       const parsed = Number(value);
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_PORT)
-        return `端口需为 1–${MAX_PORT} 的整数`;
+        return t('auto.7fd78c37', '端口需为 1–{{0}} 的整数', { 0: MAX_PORT });
     }
     return null;
   };
@@ -124,7 +124,9 @@ export function ConnectionForm({
         type="button"
       >
         <ArrowLeft className="size-4" />
-        {connection ? `编辑 ${connection.label}` : t('auto.2cb204a5', '新建连接')}
+        {connection
+          ? t('auto.43478e8a', '编辑 {{0}}', { 0: connection.label })
+          : t('auto.2cb204a5', '新建连接')}
       </button>
       <label className="grid gap-1.5 text-xs text-ink-2">
         {t('auto.d44e9b3d', '名称')}
@@ -224,8 +226,12 @@ export function ConnectionForm({
         <div className="flex flex-wrap items-center gap-2 rounded-card border border-line border-destructive/40 bg-red-tint p-3">
           <span className="text-xs">
             {projects.length
-              ? `删除连接将同时移除 ${projects.length} 个项目并删除其全部聊天记录；远端目录与文件保留。`
-              : '删除连接？需要时重新添加即可。'}
+              ? t(
+                  'auto.497eede0',
+                  '删除连接将同时移除 {{0}} 个项目并删除其全部聊天记录；远端目录与文件保留。',
+                  { 0: projects.length },
+                )
+              : t('auto.9f0e2210', '删除连接？需要时重新添加即可。')}
           </span>
           <div className="ml-auto flex items-center gap-2">
             <Button

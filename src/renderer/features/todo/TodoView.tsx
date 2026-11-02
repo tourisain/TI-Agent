@@ -382,7 +382,11 @@ export function TodoView({ request }: { request?: { id: string } }) {
                       type="button"
                       disabled={busy}
                       className="mt-0.5 shrink-0 text-ink-3 hover:text-ink"
-                      aria-label={done ? `重新打开 ${item.title}` : `完成 ${item.title}`}
+                      aria-label={
+                        done
+                          ? t('auto.6570f236', '重新打开 {{0}}', { 0: item.title })
+                          : t('auto.22341585', '完成 {{0}}', { 0: item.title })
+                      }
                       onClick={() =>
                         void run(() =>
                           window.tiAgent!.todo.save({
@@ -435,7 +439,9 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         disabled={busy}
                         className={rowActionClass}
                         aria-label={
-                          item.calendar ? `取消写入日历 ${item.title}` : `写入日历 ${item.title}`
+                          item.calendar
+                            ? t('auto.f9c79e90', '取消写入日历 {{0}}', { 0: item.title })
+                            : t('auto.3840472d', '写入日历 {{0}}', { 0: item.title })
                         }
                         title={
                           item.calendar
@@ -463,13 +469,13 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         variant="ghost"
                         disabled={busy}
                         className={rowActionClass}
-                        aria-label={`编辑 ${item.title}`}
+                        aria-label={t('auto.43478e8a', '编辑 {{0}}', { 0: item.title })}
                         title={t('auto.05183656', '编辑')}
                         onClick={() => {
                           setDetailId(null);
                           setEditingId(item.id);
                           void run(() => window.tiAgent!.todo.markRead(item.id), {
-                            failTitle: '标记已读失败',
+                            failTitle: t('auto.fa3d0bf7', '标记已读失败'),
                           });
                         }}
                       >
@@ -480,11 +486,11 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         variant="ghost"
                         disabled={busy}
                         className={rowActionClass}
-                        aria-label={`删除 ${item.title}`}
+                        aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: item.title })}
                         title={t('auto.2f9daa82', '删除')}
                         onClick={() =>
                           void run(() => window.tiAgent!.todo.remove(item.id), {
-                            failTitle: '删除待办失败',
+                            failTitle: t('auto.a938767f', '删除待办失败'),
                           })
                         }
                       >
@@ -509,7 +515,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
           }}
           onDelete={() =>
             void run(() => window.tiAgent!.todo.remove(detail.id), {
-              failTitle: '删除待办失败',
+              failTitle: t('auto.a938767f', '删除待办失败'),
             })
           }
         />
@@ -528,7 +534,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
               ? () =>
                   void run(() => window.tiAgent!.todo.remove(editing.id), {
                     after: () => setEditingId(null),
-                    failTitle: '删除待办失败',
+                    failTitle: t('auto.a938767f', '删除待办失败'),
                   })
               : undefined
           }
@@ -538,7 +544,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
                 setCreating(false);
                 setEditingId(null);
               },
-              failTitle: '保存待办失败',
+              failTitle: t('auto.cdf90239', '保存待办失败'),
             })
           }
         />

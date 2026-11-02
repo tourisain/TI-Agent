@@ -24,10 +24,11 @@ const tierLabels = Object.fromEntries(SANDBOX_TIERS.map((tier) => [tier.id, tier
 >;
 
 const KERNEL_TIER_OPTIONS: readonly KernelTier[] = ['job-limits', 'appcontainer'];
-const KERNEL_TIER_LABELS: Record<KernelTier, string> = {
-  'job-limits': '进程限额',
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const kernelTierLabels = (): Record<KernelTier, string> => ({
+  'job-limits': t('auto.0ff1fd0d', '进程限额'),
   appcontainer: 'AppContainer',
-};
+});
 
 /**
  * 通用 › 执行权限与执行审计。
@@ -121,8 +122,12 @@ export function SandboxSection() {
       setKeepAll(next);
       showToast({
         variant: 'success',
-        title: next ? '将保留全部审计记录' : '只保留最新的 10 条',
-        description: next ? '审计记录不再自动删除。' : '其余记录已从磁盘删除。',
+        title: next
+          ? t('auto.73b9f5dd', '将保留全部审计记录')
+          : t('auto.f1c93353', '只保留最新的 10 条'),
+        description: next
+          ? t('auto.f921a009', '审计记录不再自动删除。')
+          : t('auto.3f1e03ff', '其余记录已从磁盘删除。'),
       });
       void refresh();
     } catch (cause) {
@@ -140,7 +145,7 @@ export function SandboxSection() {
       const result = await api.settings.rollbackAudit(id);
       showToast({
         variant: result.ok ? 'success' : 'error',
-        title: result.ok ? '已回滚' : '无法回滚',
+        title: result.ok ? t('auto.9d1ac300', '已回滚') : t('auto.3100489a', '无法回滚'),
         description: result.message,
       });
       if (result.ok) void refresh();
@@ -182,16 +187,19 @@ export function SandboxSection() {
           <SettingRow
             description={
               kernel === null
-                ? '正在读取…'
+                ? t('auto.86b6d0d6', '正在读取…')
                 : kernel.available
                   ? `${kernel.platform}：命令以${
                       kernel.backend === 'seatbelt'
-                        ? ' Seatbelt 沙箱'
+                        ? t('auto.96d2f912', 'Seatbelt 沙箱')
                         : kernel.backend === 'appcontainer'
-                          ? ' AppContainer 容器'
-                          : ' Job Object 进程限额'
+                          ? t('auto.65589bfe', 'AppContainer 容器')
+                          : t('auto.e2b85f2a', 'Job Object 进程限额')
                     }运行。`
-                  : `${kernel.platform}：未启用 —— ${kernel.reason ?? t('auto.460b3574', '不可用')}`
+                  : t('auto.9af53e96', '{{0}}：未启用 —— {{1}}', {
+                      0: kernel.platform,
+                      1: kernel.reason ?? t('auto.460b3574', '不可用'),
+                    })
             }
             settingId="kernel-sandbox"
             title={t('auto.0de91e62', '内核沙箱')}
@@ -214,7 +222,7 @@ export function SandboxSection() {
           >
             <SegmentedControl
               disabled={busy || kernelTier === null}
-              labels={KERNEL_TIER_LABELS}
+              labels={kernelTierLabels()}
               onChange={(next) => void changeKernelTier(next)}
               options={KERNEL_TIER_OPTIONS}
               value={kernelTier ?? 'job-limits'}

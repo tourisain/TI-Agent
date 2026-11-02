@@ -57,7 +57,7 @@ export function ArchivedSection() {
   }, []);
 
   const projectName = (id: string | null) =>
-    (id ? entries.find((entry) => entry.id === id)?.name : null) ?? '随聊';
+    (id ? entries.find((entry) => entry.id === id)?.name : null) ?? t('auto.f0603079', '随聊');
 
   // 按项目归类；项目顺序沿用列表顺序（归档时间倒序）。
   const groups = useMemo<Group[]>(() => {
@@ -263,7 +263,7 @@ export function ArchivedSection() {
                         ) : (
                           <>
                             <Button
-                              aria-label={`查看 ${session.title}`}
+                              aria-label={t('auto.63e2577d', '查看 {{0}}', { 0: session.title })}
                               onClick={() =>
                                 useNavigationStore
                                   .getState()
@@ -284,7 +284,9 @@ export function ArchivedSection() {
                               {t('auto.e0534b8a', '恢复')}
                             </Button>
                             <Button
-                              aria-label={`永久删除 ${session.title}`}
+                              aria-label={t('auto.4b9cb829', '永久删除 {{0}}', {
+                                0: session.title,
+                              })}
                               disabled={busy}
                               onClick={() => setConfirm({ kind: 'one', id: session.id })}
                               size="icon-sm"

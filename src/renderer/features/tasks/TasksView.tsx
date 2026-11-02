@@ -85,8 +85,8 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
         <div className="flex items-center rounded-control bg-hover-2 p-0.5">
           {(
             [
-              ['timetable', '课表'],
-              ['tasks', '任务'],
+              ['timetable', t('auto.2e325032', '课表')],
+              ['tasks', t('auto.5253040d', '任务')],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -144,11 +144,11 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                   </span>
                   <Switch
                     checked={task.enabled}
-                    label={`启用 ${task.name}`}
+                    label={t('auto.fc8feec0', '启用 {{0}}', { 0: task.name })}
                     onChange={(next) => void toggle(task, next)}
                   />
                   <Button
-                    aria-label={`编辑 ${task.name}`}
+                    aria-label={t('auto.43478e8a', '编辑 {{0}}', { 0: task.name })}
                     onClick={() => setEditing(task)}
                     size="icon-xs"
                     title={t('auto.05183656', '编辑')}
@@ -157,7 +157,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                     <Pencil />
                   </Button>
                   <Button
-                    aria-label={`删除 ${task.name}`}
+                    aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: task.name })}
                     onClick={() => void remove(task)}
                     size="icon-xs"
                     title={t('auto.2f9daa82', '删除')}
@@ -169,13 +169,13 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                 <p className="text-2xs text-ink-3">
                   {[
                     scheduleText(task.schedule),
-                    `上次 ${formatMoment(task.lastRunAt)}`,
+                    t('auto.a983ad72', '上次 {{0}}', { 0: formatMoment(task.lastRunAt) }),
                     `下次 ${
                       !task.enabled
-                        ? '已停用'
+                        ? t('auto.a8c3698b', '已停用')
                         : task.nextRunAt
                           ? formatMoment(task.nextRunAt)
-                          : '已结束'
+                          : t('auto.d79b1d0e', '已结束')
                     }`,
                   ].join(' · ')}
                 </p>

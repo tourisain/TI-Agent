@@ -29,7 +29,7 @@ import { SetupProgress } from './SetupProgress';
 import { channelDot, useRemoteState } from './remote-state';
 import { t } from '../../app/i18n';
 
-/** 下拉框的值：已保存连接用 id，ssh config 候选用 `config:<别名>`，新建用哨兵。 */
+/** 下拉框的值：已保存连接用 id，ssh config 候选用「config:<别名>」，新建用哨兵。 */
 const NEW_CONNECTION = '__new__';
 const configValue = (alias: string) => `config:${alias}`;
 

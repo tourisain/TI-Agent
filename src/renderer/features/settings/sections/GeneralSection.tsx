@@ -78,7 +78,7 @@ export function GeneralSection() {
                 <Switch
                   checked={available && !hiddenEntries.includes(entry.id)}
                   disabled={!available}
-                  label={`在导航中显示${navEntryLabel(entry)}`}
+                  label={t('auto.b54a72f9', '在导航中显示{{0}}', { 0: navEntryLabel(entry) })}
                   onChange={(next) => setEntryVisible(entry.id, next)}
                 />
               </SettingRow>

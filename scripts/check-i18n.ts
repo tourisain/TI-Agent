@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { en } from '../src/shared/locales/en.ts';
+import { moduleLevelTCalls } from './module-scope.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** 渲染层与主进程都要扫：原生菜单的文案也在语言包里。 */
@@ -35,6 +36,8 @@ const literal = new Map<string, string>();
 let all = '';
 for (const dir of sources) {
   for (const file of walk(dir)) {
+    // 测试文件里的中文是断言与夹具，不是界面文案：不算漏译，也不进语言包。
+    if (/\.(test|spec)\.tsx?$/.test(file)) continue;
     // 注释里的示例不算调用点（否则文档里的 t('key', '中文') 会被当成漏译）。
     const text = fs
       .readFileSync(file, 'utf8')
@@ -76,7 +79,7 @@ const untranslated = [...literal.keys()].filter((key) => !(key in en));
  * 注释行不算（那是给维护者看的，不是界面文案）。
  */
 const cjk = /[\u4e00-\u9fff]/;
-/** t('key', '中文') 的中文兜底：整个调用从统计里剔掉。 */
+/** t('key', '中文') 的中文兜底：整个调用从统计里剔掉（允许跨行，prettier 会折行）。 */
 const tCall = /t\(\s*'(?:[^'\\]|\\.)*'\s*,\s*'(?:[^'\\]|\\.)*'\s*(?:,|\))/g;
 
 function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> } {
@@ -88,21 +91,18 @@ function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> 
       continue;
     const relative = path.relative(path.join(root, 'src/renderer'), file);
     const directory = relative.split(path.sep).slice(0, 2).join('/');
+    // 先把注释涂成空格（行数不变），再把 t() 调用整个抠掉，最后数剩下的中文行。
+    // 按行剔除 t() 会被 prettier 的折行骗到：调用一断成两行，中文兜底就被算成硬编码。
+    const text = fs
+      .readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
+      .replace(/^\s*\/\/.*$/gm, (line) => line.replace(/[^\n]/g, ' '))
+      .replace(tCall, 't(');
     let count = 0;
-    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    for (const line of text.split(/\r?\n/)) {
       const trimmed = line.trim();
-      if (
-        !trimmed ||
-        trimmed.startsWith('//') ||
-        trimmed.startsWith('*') ||
-        trimmed.startsWith('/*') ||
-        // JSX 注释（{/* … */}）是给维护者看的，不是界面文案。
-        trimmed.startsWith('{/*') ||
-        trimmed.startsWith('*}')
-      )
-        continue;
-      if (!cjk.test(trimmed)) continue;
-      if (cjk.test(trimmed.replace(tCall, ''))) count += 1;
+      if (!trimmed) continue;
+      if (cjk.test(trimmed)) count += 1;
     }
     if (count > 0) {
       total += count;
@@ -113,16 +113,29 @@ function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> 
 }
 
 /**
+ * 模块级 t()：模块常量在导入时定型，那时语言包还没加载 —— 切语言不跟着变。
+ *
+ * 作用域判定见 scripts/module-scope.ts。
+ */
+const moduleLevel = walk(path.join(root, 'src/renderer')).flatMap((file) => {
+  if (/\.(test|spec)\.tsx?$/.test(file)) return [];
+  return moduleLevelTCalls(fs.readFileSync(file, 'utf8')).map(
+    (line) => `${path.relative(root, file)}:${line}`,
+  );
+});
+
+/**
  * 硬编码中文行数上限。
  *
  * 门禁的意义是「不许再涨」：新文案可以先中文进来（英文字段还没补），
  * 但每做完一批翻译就把这个数调低，剩下的量一直掉。
  *
  * 统计口径：源码里还写死的中文行（不含注释与 t() 的中文兜底）。这里面有一部分
- * 已经被别的机制接管（labelKey 的兜底、错误标题目录、检索关键词），不是未翻译的界面文案。
- * shortcut: 713 → 目标 0；每次批量翻译后改小这个数。
+ * 已经被别的机制接管（labelKey 的兜底、错误标题目录、检索关键词、主进程协议串），
+ * 不是未翻译的界面文案。
+ * shortcut: 337 → 目标 0；每次批量翻译后改小这个数。
  */
-const MAX_HARDCODED_CJK_LINES = 750;
+const MAX_HARDCODED_CJK_LINES = 337;
 
 const { total: cjkLines, byDirectory } = hardcodedCjkLines();
 console.log(
@@ -131,6 +144,11 @@ console.log(
 console.log(`渲染层硬编码中文 ${cjkLines} 行（上限 ${MAX_HARDCODED_CJK_LINES}）`);
 const top = [...byDirectory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
 for (const [directory, count] of top) console.log(`  ${directory}：${count} 行`);
+if (moduleLevel.length) {
+  console.error('i18n 检查没过：模块级 t() 在导入时就定型了，切语言不跟着变。');
+  for (const hit of moduleLevel) console.error(`  - ${hit}：改成 const x = () => ({ … })`);
+  process.exit(1);
+}
 if (cjkLines > MAX_HARDCODED_CJK_LINES) {
   console.error(
     `i18n 检查没过：渲染层硬编码中文 ${cjkLines} 行，超过上限 ${MAX_HARDCODED_CJK_LINES} 行。` +

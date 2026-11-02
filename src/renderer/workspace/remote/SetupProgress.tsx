@@ -8,15 +8,16 @@ import { cn } from '../../lib/utils';
 import type { RemoteSetupProgress, RemoteSetupStep } from '../../../shared/api';
 import { t } from '../../app/i18n';
 
-const stepLabels: Record<RemoteSetupStep, string> = {
-  probe: '探测',
-  verify: '校验',
-  upload: '上传',
-  start: '启动',
-  tunnel: '隧道',
-  handshake: '握手',
-  ready: '就绪',
-};
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const stepLabels = (): Record<RemoteSetupStep, string> => ({
+  probe: t('auto.a4bb0b66', '探测'),
+  verify: t('auto.41b0af8c', '校验'),
+  upload: t('auto.9e07e3c0', '上传'),
+  start: t('auto.56410fc6', '启动'),
+  tunnel: t('auto.55d2d31f', '隧道'),
+  handshake: t('auto.14abb813', '握手'),
+  ready: t('auto.b073db9c', '就绪'),
+});
 
 /** 标签栏只放有意义的几步；ready 是收尾，不单独占一格。 */
 const visibleSteps: RemoteSetupStep[] = [
@@ -53,17 +54,17 @@ function formatBytes(bytes: number): string {
 function failureTitle(step: RemoteSetupStep | undefined): string {
   switch (step) {
     case 'probe':
-      return '无法通过 SSH 连上这台服务器';
+      return t('auto.befddcdc', '无法通过 SSH 连上这台服务器');
     case 'verify':
     case 'upload':
-      return '无法把 helper 放到服务器上';
+      return t('auto.cff7ee09', '无法把 helper 放到服务器上');
     case 'start':
-      return '无法在这台服务器上启动 helper';
+      return t('auto.b3d42b4e', '无法在这台服务器上启动 helper');
     case 'tunnel':
     case 'handshake':
-      return '无法与服务器上的 helper 建立通道';
+      return t('auto.3597e812', '无法与服务器上的 helper 建立通道');
     default:
-      return '连接失败';
+      return t('auto.89c4766a', '连接失败');
   }
 }
 
@@ -127,9 +128,9 @@ export function SetupProgress({
           )}
           {running
             ? log.some((line) => line.step === 'upload')
-              ? '正在准备远端环境（仅首次）'
-              : '正在连接…'
-            : '已连接'}
+              ? t('auto.71ec9502', '正在准备远端环境（仅首次）')
+              : t('auto.8be0ea36', '正在连接…')
+            : t('auto.5be0323e', '已连接')}
         </p>
       )}
 
@@ -164,7 +165,7 @@ export function SetupProgress({
                   className="size-1.5 rounded-full border border-line-strong"
                 />
               )}
-              {stepLabels[step]}
+              {stepLabels()[step]}
             </li>
           );
         })}
@@ -220,7 +221,7 @@ export function SetupProgress({
                   className={cn('flex min-w-0 gap-2', line.ok === false && 'text-red')}
                   key={`${index}-${line.step}`}
                 >
-                  <span className="w-7 shrink-0 text-ink-3">{stepLabels[line.step]}</span>
+                  <span className="w-7 shrink-0 text-ink-3">{stepLabels()[line.step]}</span>
                   <span className="min-w-0 [overflow-wrap:anywhere] text-ink-2">
                     {line.ok === false ? '✕ ' : line.ok ? '✓ ' : ''}
                     {line.detail}

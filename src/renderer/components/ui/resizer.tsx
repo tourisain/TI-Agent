@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '../../lib/utils';
 
 type ResizerProps = {
-  /** 无障碍名称,例如"调整邮件列表宽度"。 */
+  /** 无障碍名称，例如「调整邮件列表宽度」。 */
   label: string;
   /** 受控宽度,px;容器用 CSS 变量把它接到 grid 列宽上。 */
   value: number;

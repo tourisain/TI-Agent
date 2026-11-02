@@ -33,22 +33,23 @@ type NotificationsViewProps = {
   onOpen: (item: NotificationItem) => void;
 };
 
-const filterLabels: Record<NotificationFilter, string> = {
-  all: '全部来源',
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const filterLabels = (): Record<NotificationFilter, string> => ({
+  all: t('auto.9f357adb', '全部来源'),
   todo: 'TODO',
-  remote: '服务通知',
-};
+  remote: t('auto.59149b70', '服务通知'),
+});
 
 function formatTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const minutes = Math.round((date.getTime() - Date.now()) / 60_000);
-  if (minutes > -1) return '刚刚';
-  if (minutes > -60) return `${Math.abs(minutes)} 分钟前`;
+  if (minutes > -1) return t('auto.de6785d9', '刚刚');
+  if (minutes > -60) return t('auto.0fe12b75', '{{0}} 分钟前', { 0: Math.abs(minutes) });
   const hours = Math.round(minutes / 60);
-  if (hours > -24) return `${Math.abs(hours)} 小时前`;
+  if (hours > -24) return t('auto.f4a72d6a', '{{0}} 小时前', { 0: Math.abs(hours) });
   const days = Math.round(hours / 24);
-  if (days > -7) return `${Math.abs(days)} 天前`;
+  if (days > -7) return t('auto.9c85a36d', '{{0}} 天前', { 0: Math.abs(days) });
   return new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(date);
 }
 
@@ -89,7 +90,7 @@ export function NotificationsView({
   const sourceErrors = state
     ? (Object.entries(state.refresh).flatMap(([source, value]) =>
         source !== 'remote' && value?.error
-          ? [`${filterLabels[source as NotificationFilter]}：${value.error}`]
+          ? [`${filterLabels()[source as NotificationFilter]}：${value.error}`]
           : [],
       ) as string[])
     : [];
@@ -148,9 +149,9 @@ export function NotificationsView({
                 onValueChange={(value) => setFilter(value as NotificationFilter)}
                 value={filter}
               >
-                {(Object.keys(filterLabels) as NotificationFilter[]).map((value) => (
+                {(Object.keys(filterLabels()) as NotificationFilter[]).map((value) => (
                   <DropdownMenuRadioItem key={value} value={value}>
-                    {filterLabels[value]}
+                    {filterLabels()[value]}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -204,10 +205,12 @@ export function NotificationsView({
       {remoteStatus ? (
         <p className="mt-3 text-xs text-ink-3" role="status">
           {remoteStatus.error
-            ? `通知服务：${remoteStatus.error}`
+            ? t('auto.70bf2040', '通知服务：{{0}}', { 0: remoteStatus.error })
             : remoteStatus.lastSuccessAt
-              ? `通知服务：上次同步 ${new Date(remoteStatus.lastSuccessAt).toLocaleString('zh-CN')}`
-              : '通知服务：尚未同步'}
+              ? t('auto.e7abbc8b', '通知服务：上次同步 {{0}}', {
+                  0: new Date(remoteStatus.lastSuccessAt).toLocaleString('zh-CN'),
+                })
+              : t('auto.f8fee5cf', '通知服务：尚未同步')}
         </p>
       ) : null}
 
@@ -249,7 +252,7 @@ export function NotificationsView({
         <p className="py-12 text-center text-13 text-ink-3">
           {filter === 'all'
             ? t('auto.9dbf2860', '暂时没有通知。')
-            : `没有${filterLabels[filter]}通知。`}
+            : t('auto.161e6c31', '没有{{0}}通知。', { 0: filterLabels()[filter] })}
         </p>
       ) : null}
 
@@ -295,7 +298,7 @@ export function NotificationsView({
                   {item.body}
                 </span>
                 <span className="mt-2 block text-xs tabular-nums text-ink-3">
-                  {filterLabels[item.source]} · {formatTime(item.createdAt)}
+                  {filterLabels()[item.source]} · {formatTime(item.createdAt)}
                 </span>
               </span>
               {!item.readAt ? (
@@ -308,7 +311,7 @@ export function NotificationsView({
             </button>
             {!item.readAt ? (
               <Button
-                aria-label={`将“${item.title}”标为已读`}
+                aria-label={t('auto.ae1c03b8', '将“{{0}}”标为已读', { 0: item.title })}
                 className="absolute top-2.5 right-2.5"
                 disabled={loading}
                 onClick={() => onMarkRead(item.id)}

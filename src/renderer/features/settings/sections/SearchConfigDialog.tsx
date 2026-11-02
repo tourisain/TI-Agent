@@ -23,14 +23,15 @@ import { cn } from '../../../lib/utils';
 import { t } from '../../../app/i18n';
 
 /** 各类型展示名（键序即表单类型按钮的排列顺序，DeepSeek 置首）。 */
-const webSearchProviderLabels: Record<WebSearchEntry['provider'], string> = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const webSearchProviderLabels = (): Record<WebSearchEntry['provider'], string> => ({
   deepseek: 'DeepSeek',
   brave: 'Brave Search API',
-  google: 'Google 搜索',
-  custom: '自定义端点',
-};
+  google: t('auto.9297fe10', 'Google 搜索'),
+  custom: t('auto.2f30bf50', '自定义端点'),
+});
 
-const providers = Object.keys(webSearchProviderLabels) as WebSearchEntry['provider'][];
+const providers = Object.keys(webSearchProviderLabels()) as WebSearchEntry['provider'][];
 
 /**
  * 表单里的一份草稿：**密钥与自定义请求头不在里面** —— 它们存在主进程，界面拿不到真值。
@@ -55,7 +56,10 @@ function parseHeaders(
     if (!line.trim()) continue;
     const index = line.indexOf(':');
     if (index <= 0 || !line.slice(index + 1).trim())
-      return { ok: false, error: `请求头格式错误（应为 Key: Value）：${line.trim()}` };
+      return {
+        ok: false,
+        error: t('auto.17bb6fff', '请求头格式错误（应为 Key: Value）：{{0}}', { 0: line.trim() }),
+      };
     headers[line.slice(0, index).trim()] = line.slice(index + 1).trim();
   }
   return { ok: true, headers };
@@ -179,7 +183,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                     <div className="min-w-0 flex-1 grid gap-0.5">
                       <span className="truncate text-13 font-medium">{entry.name}</span>
                       <span className="text-xs text-ink-3">
-                        {webSearchProviderLabels[entry.provider]}
+                        {webSearchProviderLabels()[entry.provider]}
                         {entry.provider === 'deepseek' ? t('auto.67d19018', ' · 按次计费') : ''}
                       </span>
                     </div>
@@ -195,7 +199,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                     ) : (
                       <>
                         <Button
-                          aria-label={`编辑 ${entry.name}`}
+                          aria-label={t('auto.43478e8a', '编辑 {{0}}', { 0: entry.name })}
                           disabled={busy}
                           onClick={() => {
                             setConfirmDeleteId(null);
@@ -208,7 +212,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                           <Pencil />
                         </Button>
                         <Button
-                          aria-label={`删除 ${entry.name}`}
+                          aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: entry.name })}
                           disabled={busy}
                           onClick={() => setConfirmDeleteId(entry.id)}
                           size="icon-xs"
@@ -307,7 +311,7 @@ function EntryForm({
   const [headers, setHeaders] = useState('');
   const [useForFetch, setUseForFetch] = useState(draft.useForFetch ?? false);
   /** 密钥提示：已配置时说明「留空则不修改」。 */
-  const keyPlaceholder = draft.hasKey ? '已配置，留空则不修改' : '';
+  const keyPlaceholder = draft.hasKey ? t('auto.dfd07104', '已配置，留空则不修改') : '';
   const keyRequired = !draft.id;
 
   const save = async () => {
@@ -398,7 +402,7 @@ function EntryForm({
               type="button"
               variant={provider === id ? 'default' : 'outline'}
             >
-              {webSearchProviderLabels[id]}
+              {webSearchProviderLabels()[id]}
             </Button>
           ))}
         </div>
@@ -520,7 +524,7 @@ function EntryForm({
                 onChange={(event) => setHeaders(event.target.value)}
                 placeholder={
                   draft.hasHeaders
-                    ? '已配置请求头；留空则不修改，填写则覆盖'
+                    ? t('auto.43f10288', '已配置请求头；留空则不修改，填写则覆盖')
                     : 'Authorization: Bearer …\nX-API-Key: …'
                 }
                 rows={3}

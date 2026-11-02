@@ -7,7 +7,7 @@ import type { TabId } from '../../../shared/layout';
 import { diffStatOf } from '../../../shared/diff';
 import { parseReviewTabId } from './tab-id';
 import { UncommittedReview } from './UncommittedReview';
-import { Centered, STATUS_TEXT, basenameOf, dirnameOf } from './view-utils';
+import { Centered, basenameOf, dirnameOf, statusText } from './view-utils';
 import { DiffView } from './DiffView';
 import { errorText } from '../../workspace/store';
 import { t } from '../../app/i18n';
@@ -83,7 +83,7 @@ function TurnFileReview({
         <span className="min-w-0 truncate text-xs text-ink-3" title={detail.path}>
           {dirnameOf(detail.path)}
         </span>
-        <span className="shrink-0 text-xs text-ink-3">· {STATUS_TEXT[detail.status]}</span>
+        <span className="shrink-0 text-xs text-ink-3">· {statusText()[detail.status]}</span>
         <span className="ml-auto flex shrink-0 gap-1.5 font-mono text-xs">
           {stat && stat.added > 0 && <span className="text-green">+{stat.added}</span>}
           {stat && stat.deleted > 0 && <span className="text-red">-{stat.deleted}</span>}

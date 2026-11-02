@@ -61,7 +61,7 @@ export function DocumentToolbar({
       {dueAt && (
         <span
           className="flex min-w-0 shrink items-center gap-1 text-ink-3"
-          title={`截止 ${new Date(dueAt).toLocaleString('zh-CN')}`}
+          title={t('auto.f58a2706', '截止 {{0}}', { 0: new Date(dueAt).toLocaleString('zh-CN') })}
         >
           <Clock className="size-3 shrink-0" />
           <span className="max-w-40 truncate">截止 {new Date(dueAt).toLocaleString('zh-CN')}</span>
@@ -78,7 +78,7 @@ export function DocumentToolbar({
             {t('auto.ff509c9b', '保存中…')}
           </>
         ) : dirty ? (
-          '未保存'
+          t('auto.6a1be012', '未保存')
         ) : /* 正常态不常驻「已保存」图标：长期占位无信息增量；失败详情由 NoteTab 错误条承载。 */
         null}
       </span>

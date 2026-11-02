@@ -113,6 +113,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
     } catch (cause) {
       const text = errorText(cause);
       // Git Bash 缺失是可修复状态：交给安装卡片引导，不弹一次性浮窗。
+      // 这句由主进程抛出（src/main/terminal/index.ts），是识别用的标记，不能翻译。
       if (text.includes('未找到 Git Bash')) {
         setBash(
           (prev) =>
@@ -361,7 +362,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
                 )}
               </button>
               <Button
-                aria-label={`关闭终端 ${index + 1}`}
+                aria-label={t('auto.834a1159', '关闭终端 {{0}}', { 0: index + 1 })}
                 title={t('auto.16707b59', '关闭终端')}
                 variant="ghost"
                 size="icon-xs"
@@ -432,9 +433,10 @@ export function TerminalTab({ tabId }: TabComponentProps) {
             <Download className="size-7 opacity-45" />
             <p className="text-13 text-ink">{t('auto.d4f6601e', '缺少终端运行时 Git Bash')}</p>
             <p className="text-xs text-ink-3">
-              {
-                '内置终端与 Agent 的命令执行依赖 Git Bash。可一键安装 TI Agent 运行时（Git for Windows 官方 MinGit，约 40 MB，装入用户目录，无需管理员权限），或自行安装 Git for Windows。'
-              }
+              {t(
+                'auto.090c5e73',
+                '内置终端与 Agent 的命令执行依赖 Git Bash。可一键安装 TI Agent 运行时（Git for Windows 官方 MinGit，约 40 MB，装入用户目录，无需管理员权限），或自行安装 Git for Windows。',
+              )}
             </p>
             {installing ? (
               <>
@@ -447,8 +449,11 @@ export function TerminalTab({ tabId }: TabComponentProps) {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-ink-3" role="status">
                     {bash.install.phase === 'downloading'
-                      ? `正在下载 ${megabytes(bash.install.received)} / ${megabytes(bash.install.total)}…`
-                      : '正在解压…'}
+                      ? t('auto.cd2046b3', '正在下载 {{0}} / {{1}}…', {
+                          0: megabytes(bash.install.received),
+                          1: megabytes(bash.install.total),
+                        })
+                      : t('auto.d9344159', '正在解压…')}
                   </span>
                   <Button onClick={cancelInstall} size="sm" variant="ghost">
                     {t('auto.2cd0f3be', '取消')}

@@ -50,8 +50,8 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
       const result = await window.tiAgent.chat.restoreCheckpoint(sessionId, pending.id);
       showToast({
         variant: 'success',
-        title: `已恢复到该检查点`,
-        description: `写回 ${result.restored.length} 个文件`,
+        title: t('auto.2b077e98', '已恢复到该检查点'),
+        description: t('auto.0f222723', '写回 {{0}} 个文件', { 0: result.restored.length }),
       });
       setPending(null);
       await load();

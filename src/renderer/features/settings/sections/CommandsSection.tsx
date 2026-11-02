@@ -156,7 +156,7 @@ export function CommandsSection() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Button
-                          aria-label={`编辑 ${command.name}`}
+                          aria-label={t('auto.43478e8a', '编辑 {{0}}', { 0: command.name })}
                           onClick={() => setDialog({ mode: 'edit', command })}
                           size="icon-sm"
                           variant="ghost"
@@ -179,7 +179,7 @@ export function CommandsSection() {
                           </>
                         ) : (
                           <Button
-                            aria-label={`删除 ${command.name}`}
+                            aria-label={t('auto.13620aeb', '删除 {{0}}', { 0: command.name })}
                             disabled={busy}
                             onClick={() => setConfirmId(command.id)}
                             size="icon-sm"
@@ -251,7 +251,7 @@ function CommandFormDialog({
           <Dialog.Title className="text-base font-semibold">
             {editing.mode === 'create'
               ? t('auto.712cfd8d', '新建指令')
-              : `编辑 /${editing.command.name}`}
+              : t('auto.84c03f8c', '编辑 /{{0}}', { 0: editing.command.name })}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
             指令是可复用的提问模板。保存后在聊天输入框输入 /{name || t('auto.d44e9b3d', '名称')}{' '}

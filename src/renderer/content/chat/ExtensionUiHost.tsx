@@ -26,20 +26,25 @@ export function ExtensionUiHost() {
         if (event.type === 'notify')
           showToast({
             variant: event.level === 'error' ? 'error' : 'neutral',
-            title: event.level === 'warning' ? '扩展提醒' : '扩展消息',
+            title:
+              event.level === 'warning'
+                ? t('auto.910a0679', '扩展提醒')
+                : t('auto.c3da7ad9', '扩展消息'),
             description: event.message,
           });
         else if (event.type === 'error')
           showToast({
             variant: 'error',
-            title: `扩展出错：${event.extension}`,
+            title: t('auto.aa7ac4ea', '扩展出错：{{0}}', { 0: event.extension }),
             description: event.message,
           });
         else if (event.type === 'unsupported')
           showToast({
             variant: 'neutral',
             title: t('auto.d0818c45', '扩展的部分界面在 TI Agent 中不可用'),
-            description: `${event.feature}依赖终端界面，TI Agent 中已忽略。`,
+            description: t('auto.408c7855', '{{0}}依赖终端界面，TI Agent 中已忽略。', {
+              0: event.feature,
+            }),
           });
         else if (event.type === 'editor-text') {
           const { drafts, update } = useChatDrafts.getState();
@@ -74,7 +79,9 @@ function ExtensionDialog({
     request.kind === 'confirm'
       ? request.message
       : request.kind !== 'editor' && request.timeoutMs
-        ? `${Math.round(request.timeoutMs / 1000)} 秒内未回应将自动取消。`
+        ? t('auto.6f55004a', '{{0}} 秒内未回应将自动取消。', {
+            0: Math.round(request.timeoutMs / 1000),
+          })
         : null;
 
   return (

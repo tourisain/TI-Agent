@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
 import { SettingsGroup } from '../SettingsGroup';
+import { t } from '../../../app/i18n';
 
 /** 已装的包；总开关关闭或桌面端以外为空表。 */
 export function usePiPackages() {
@@ -29,9 +30,11 @@ export function usePiPackages() {
 
 /** 包的整体状态说明：未启用、或关掉了某一类资源时，这一组里的条目都不会进会话。 */
 function packageNote(item: PiPackageView, kind: 'prompts' | 'extensions'): string {
-  if (!item.enabled) return 'Pi Package · 未启用';
+  if (!item.enabled) return t('auto.d08801fa', 'Pi Package · 未启用');
   if (!item.resources[kind])
-    return kind === 'prompts' ? 'Pi Package · 已关闭提示模板' : 'Pi Package · 已关闭扩展';
+    return kind === 'prompts'
+      ? t('auto.3215befc', 'Pi Package · 已关闭提示模板')
+      : t('auto.ef61f3d8', 'Pi Package · 已关闭扩展');
   return 'Pi Package';
 }
 
@@ -86,7 +89,7 @@ export function PackageCommandGroups() {
               <Switch
                 checked={!item.disabledPrompts.includes(prompt.name)}
                 disabled={busy || !item.enabled || !item.resources.prompts}
-                label={`启用 ${prompt.name}`}
+                label={t('auto.fc8feec0', '启用 {{0}}', { 0: prompt.name })}
                 onChange={(next) => void toggle(prompt.name, next)}
               />
             </li>
@@ -110,8 +113,8 @@ export function PackageCommandGroups() {
           {!item.provides.extensionsInspected && item.counts.extensions > 0 && (
             <li className="py-3 text-xs text-ink-3">
               {item.enabled && item.resources.extensions
-                ? '扩展注册的命令读取失败，见 Pi Packages 里的诊断。'
-                : '启用包与扩展后显示扩展注册的命令。'}
+                ? t('auto.00b05e02', '扩展注册的命令读取失败，见 Pi Packages 里的诊断。')
+                : t('auto.be769fe1', '启用包与扩展后显示扩展注册的命令。')}
             </li>
           )}
         </ul>
@@ -126,7 +129,9 @@ export function PackageMcpGroups() {
     .filter((item) => item.provides.mcpServers.length > 0)
     .map((item) => (
       <SettingsGroup
-        description={`${packageNote(item, 'extensions')} · 打开会话时连接`}
+        description={t('auto.136bb300', '{{0}} · 打开会话时连接', {
+          0: packageNote(item, 'extensions'),
+        })}
         key={item.id}
         title={item.name}
       >

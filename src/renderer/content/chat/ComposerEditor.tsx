@@ -32,6 +32,7 @@ import { matchChatImageTokens } from '../../../shared/chat-input';
 import { getChatMediaPreview } from './media';
 import type { ChatReference } from './drafts';
 import { matchReferenceTokens } from './reference-tokens';
+import { t } from '../../app/i18n';
 
 /** 容器注入的菜单键盘协议：返回 True 表示已消费该按键。 */
 type ComposerMenuApi = {
@@ -83,11 +84,11 @@ class InlineImageWidget extends WidgetType {
     } else {
       const fallback = document.createElement('span');
       fallback.className = 'tiAgent-chat-image-fallback';
-      fallback.textContent = this.name || '图片';
+      fallback.textContent = this.name || t('auto.d24c10d3', '图片');
       wrap.appendChild(fallback);
     }
     const remove = document.createElement('button');
-    remove.setAttribute('aria-label', `移除图片 ${this.name || ''}`);
+    remove.setAttribute('aria-label', t('auto.1beb1f78', '移除图片 {{0}}', { 0: this.name || '' }));
     remove.textContent = '×';
     remove.type = 'button';
     // 阻止点击时编辑器失焦。
@@ -408,7 +409,7 @@ export function ComposerEditor({
           syntaxHighlighting(codeHighlightStyle),
           syntaxHighlighting(markdownHighlightStyle),
           EditorView.contentAttributes.of({
-            'aria-label': '发送给 TI Agent',
+            'aria-label': t('auto.d63abe83', '发送给 TI Agent'),
             spellcheck: 'false',
             // 稳定标记：全局快捷键「聚焦输入框」靠它找到当前可见的编辑器。
             'data-ti-agent-composer': '',

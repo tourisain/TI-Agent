@@ -140,7 +140,11 @@ export const TabGroup = memo(function TabGroup({
 
   return (
     <section
-      aria-label={active ? `工作组：${titleOf(active)}` : t('auto.7f7db73c', '工作组')}
+      aria-label={
+        active
+          ? t('auto.4add26c9', '工作组：{{0}}', { 0: titleOf(active) })
+          : t('auto.7f7db73c', '工作组')
+      }
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @container"
       onPointerDown={() => focusGroup(group.id)}
       onDragOverCapture={onDragOver}

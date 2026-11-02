@@ -1,9 +1,10 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { t } from '../../app/i18n';
 
 type PanelToggleButtonProps = {
   collapsed: boolean;
   onToggle: () => void;
-  /** 面板名称,用于生成"展开/收起 ××"提示。 */
+  /** 面板名称，用于生成「展开/收起 ××」提示。 */
   label: string;
   /** 可选:受控面板元素的 id,映射到 aria-controls。 */
   controlsId?: string;
@@ -20,10 +21,18 @@ export function PanelToggleButton({
     <button
       aria-controls={controlsId}
       aria-expanded={!collapsed}
-      aria-label={collapsed ? `展开${label}` : `收起${label}`}
+      aria-label={
+        collapsed
+          ? t('auto.5db755b0', '展开{{0}}', { 0: label })
+          : t('auto.0a46fe21', '收起{{0}}', { 0: label })
+      }
       className="grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
       onClick={onToggle}
-      title={collapsed ? `展开${label}` : `收起${label}`}
+      title={
+        collapsed
+          ? t('auto.5db755b0', '展开{{0}}', { 0: label })
+          : t('auto.0a46fe21', '收起{{0}}', { 0: label })
+      }
       type="button"
     >
       <Icon className="size-4" strokeWidth={1.8} />

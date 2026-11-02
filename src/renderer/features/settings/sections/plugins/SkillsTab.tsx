@@ -16,22 +16,25 @@ import { SettingsGroup } from '../../SettingsGroup';
 import { t } from '../../../../app/i18n';
 
 const ORIGINS = ['builtin', 'user', 'package', 'project'] as const;
-const ORIGIN_LABELS: Record<SkillOrigin, string> = {
-  builtin: '内置',
-  user: '本机',
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const originLabels = (): Record<SkillOrigin, string> => ({
+  builtin: t('auto.95e35aab', '内置'),
+  user: t('auto.8a94c4a1', '本机'),
   package: 'Pi Packages',
-  project: '项目',
-};
-const FILTER_LABELS: Record<'all' | SkillOrigin, string> = {
-  all: '全部',
-  ...ORIGIN_LABELS,
-};
-const ORIGIN_DESCRIPTIONS: Record<SkillOrigin, string> = {
-  builtin: '随 TI Agent 安装，写在 ~/.ti-agent/skills',
-  user: '~/.ti-agent/skills 与 ~/.agents/skills 里你自己放的',
+  project: t('auto.79f326be', '项目'),
+});
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const filterLabels = (): Record<'all' | SkillOrigin, string> => ({
+  all: t('auto.5c55a679', '全部'),
+  ...originLabels(),
+});
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const originDescriptions = (): Record<SkillOrigin, string> => ({
+  builtin: t('auto.4908f06a', '随 TI Agent 安装，写在 ~/.ti-agent/skills'),
+  user: t('auto.22a3d111', '~/.ti-agent/skills 与 ~/.agents/skills 里你自己放的'),
   package: 'Pi Package',
-  project: '项目里的 .agents/skills、.pi/skills 与 .agent/skills',
-};
+  project: t('auto.99b8dbfa', '项目里的 .agents/skills、.pi/skills 与 .agent/skills'),
+});
 
 interface SkillGroup {
   key: string;
@@ -50,7 +53,11 @@ function groupSkills(skills: SkillView[]): SkillGroup[] {
       group = {
         key,
         origin: skill.origin,
-        title: skill.group?.label ?? (skill.origin === 'builtin' ? 'TI Agent 内置' : '本机'),
+        title:
+          skill.group?.label ??
+          (skill.origin === 'builtin'
+            ? t('auto.4a6775d5', 'TI Agent 内置')
+            : t('auto.8a94c4a1', '本机')),
         items: [],
       };
       groups.push(group);
@@ -60,7 +67,8 @@ function groupSkills(skills: SkillView[]): SkillGroup[] {
   return groups.sort((left, right) => ORIGINS.indexOf(left.origin) - ORIGINS.indexOf(right.origin));
 }
 
-/** 目标已存在时主进程拒绝的固定前缀：据此把冲突转成覆盖确认，而不是错误。 */
+/** 目标已存在时主进程拒绝的固定前缀：据此把冲突转成覆盖确认，而不是错误。
+ *  前缀由主进程抛出（src/main/remotes/context.ts），是识别用的标记，不能翻译。 */
 const REMOTE_EXISTS_PREFIX = '远端已存在：';
 
 /** 可作上传目标的远端项目：path 是远端 POSIX 根目录，本地没有对应文件。 */
@@ -228,7 +236,7 @@ export function SkillsTab() {
       {skills !== null && skills.length > 0 && (
         <div className="flex items-center justify-between gap-4">
           <SegmentedControl
-            labels={FILTER_LABELS}
+            labels={filterLabels()}
             onChange={setFilter}
             options={['all', ...origins]}
             value={filter}
@@ -289,7 +297,7 @@ export function SkillsTab() {
       )}
       {groups.map((group) => (
         <SettingsGroup
-          description={ORIGIN_DESCRIPTIONS[group.origin]}
+          description={originDescriptions()[group.origin]}
           key={group.key}
           title={group.title}
         >
@@ -335,7 +343,7 @@ export function SkillsTab() {
                     {skill.dependency?.status === 'installing' && skill.dependency.total ? (
                       <DownloadProgressRow
                         barClassName="w-16 md:w-40"
-                        label={`${skill.name} 组件下载进度`}
+                        label={t('auto.56bba40d', '{{0}} 组件下载进度', { 0: skill.name })}
                         received={skill.dependency.received ?? 0}
                         total={skill.dependency.total}
                       />
@@ -344,7 +352,7 @@ export function SkillsTab() {
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
-                    aria-label={`查看 ${skill.name}`}
+                    aria-label={t('auto.63e2577d', '查看 {{0}}', { 0: skill.name })}
                     onClick={() => setViewing(skill)}
                     size="icon-sm"
                     title={t('auto.e4000bbd', '查看 SKILL.md')}
@@ -353,7 +361,7 @@ export function SkillsTab() {
                     <FileText />
                   </Button>
                   <Button
-                    aria-label={`打开 ${skill.name} 所在位置`}
+                    aria-label={t('auto.af1dd141', '打开 {{0}} 所在位置', { 0: skill.name })}
                     onClick={() => reveal(skill)}
                     size="icon-sm"
                     title={t('auto.59389c27', '打开所在位置')}
@@ -362,7 +370,7 @@ export function SkillsTab() {
                     <FolderOpen />
                   </Button>
                   <Button
-                    aria-label={`上传 ${skill.name} 到远端项目`}
+                    aria-label={t('auto.0a10d6cd', '上传 {{0}} 到远端项目', { 0: skill.name })}
                     disabled={!!skill.dependency}
                     onClick={() => setUploading(skill)}
                     size="icon-sm"
@@ -395,7 +403,7 @@ export function SkillsTab() {
                     <Switch
                       checked={skill.enabled}
                       disabled={busy || !!skill.lockedReason}
-                      label={`启用 ${skill.name}`}
+                      label={t('auto.fc8feec0', '启用 {{0}}', { 0: skill.name })}
                       onChange={(next) => void toggle(skill, next)}
                     />
                   )}

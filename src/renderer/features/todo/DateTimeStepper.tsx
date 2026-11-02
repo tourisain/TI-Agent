@@ -43,7 +43,7 @@ function step(date: Date, field: StepperField, delta: 1 | -1): Date {
 
 /** 年/月/日/时/分 五字段步进选择器：值左箭头减、右箭头增，按住可连发。 */
 export function DateTimeStepper({
-  label = '截止时间',
+  label = t('auto.15f26621', '截止时间'),
   value,
   onChange,
 }: {
@@ -53,11 +53,31 @@ export function DateTimeStepper({
 }) {
   const pad = (input: number) => `${input}`.padStart(2, '0');
   const columns: { display: string; field: StepperField; label: string }[] = [
-    { display: `${value.getFullYear()}年`, field: 'year', label: t('auto.bff0b9e4', '年份') },
-    { display: `${value.getMonth() + 1}月`, field: 'month', label: t('auto.a27822d1', '月份') },
-    { display: `${value.getDate()}日`, field: 'day', label: t('auto.70d0c1b3', '日期') },
-    { display: `${pad(value.getHours())}时`, field: 'hour', label: t('auto.3b6fefc5', '小时') },
-    { display: `${pad(value.getMinutes())}分`, field: 'minute', label: t('auto.bd957bc4', '分钟') },
+    {
+      display: t('auto.a8292b25', '{{0}}年', { 0: value.getFullYear() }),
+      field: 'year',
+      label: t('auto.bff0b9e4', '年份'),
+    },
+    {
+      display: t('auto.9dd8ba01', '{{0}}月', { 0: value.getMonth() + 1 }),
+      field: 'month',
+      label: t('auto.a27822d1', '月份'),
+    },
+    {
+      display: t('auto.44866c3e', '{{0}}日', { 0: value.getDate() }),
+      field: 'day',
+      label: t('auto.70d0c1b3', '日期'),
+    },
+    {
+      display: t('auto.6a09f8b5', '{{0}}时', { 0: pad(value.getHours()) }),
+      field: 'hour',
+      label: t('auto.3b6fefc5', '小时'),
+    },
+    {
+      display: t('auto.613ac985', '{{0}}分', { 0: pad(value.getMinutes()) }),
+      field: 'minute',
+      label: t('auto.bd957bc4', '分钟'),
+    },
   ];
   return (
     // flex-wrap：字体缩放或窄容器放不下五个字段时自动换行。

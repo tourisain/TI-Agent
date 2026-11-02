@@ -29,7 +29,7 @@ function formatTime(value: string): string {
 
 /** 条目类型的中文说法：列表里一眼看出是视频还是图片。 */
 function kindLabel(item: MediaItem): string {
-  return item.kind === 'video' ? '视频' : '图片';
+  return item.kind === 'video' ? t('auto.c20f7618', '视频') : t('auto.d24c10d3', '图片');
 }
 
 function DesktopMediaView() {
@@ -156,7 +156,9 @@ function DesktopMediaView() {
                         kindLabel(item),
                         formatBytes(item.size) ?? '0 B',
                         formatTime(item.modifiedAt),
-                        item.projectId ? (projects.get(item.projectId) ?? '未命名项目') : '工作区',
+                        item.projectId
+                          ? (projects.get(item.projectId) ?? t('auto.d55e16c0', '未命名项目'))
+                          : t('auto.37979829', '工作区'),
                       ].join(' · ')}
                     </span>
                   </button>

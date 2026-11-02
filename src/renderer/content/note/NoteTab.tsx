@@ -159,7 +159,7 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
   return (
     <section
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-      aria-label={`文件：${draft.content.title}`}
+      aria-label={t('auto.15b5ba43', '文件：{{0}}', { 0: draft.content.title })}
     >
       <DocumentToolbar
         path={path?.length ? path : [draft.content.title]}

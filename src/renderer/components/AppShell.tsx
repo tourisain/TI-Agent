@@ -247,7 +247,9 @@ export function AppShell({
   );
   // 远端项目在本地没有目录：资源管理器入口不渲染，快捷图标也只指向 VS Code(SSH)。
   const effectiveOpenTarget: 'vscode' | 'explorer' = projectIsRemote ? 'vscode' : projectOpenTarget;
-  const vscodeOpenLabel = projectIsRemote ? '在 VS Code 中打开（SSH）' : '在 VS Code 打开项目';
+  const vscodeOpenLabel = projectIsRemote
+    ? t('auto.580de1ff', '在 VS Code 中打开（SSH）')
+    : t('auto.6f86de5c', '在 VS Code 打开项目');
 
   // 窄屏双抽屉互斥：两个抽屉都锚定屏幕左侧，叠开会出「点了没反应/凭空出现」的假象。
   // 目录抽屉只在 workbench 视图挂载，互斥也只在该视图生效，避免残留状态误关其他视图的抽屉。
@@ -556,7 +558,11 @@ export function AppShell({
             <div className="[-webkit-app-region:no-drag] flex h-full items-center gap-1 pr-1">
               <button
                 aria-current={view === 'todo' ? 'page' : undefined}
-                aria-label={todoUnreadCount > 0 ? `TODO，${todoUnreadCount} 条新消息` : 'TODO'}
+                aria-label={
+                  todoUnreadCount > 0
+                    ? t('auto.59d7bc0d', 'TODO，{{0}} 条新消息', { 0: todoUnreadCount })
+                    : 'TODO'
+                }
                 className={chromeIconButton}
                 onClick={() => navigate('todo')}
                 title="TODO"
@@ -570,7 +576,7 @@ export function AppShell({
               <button
                 aria-label={
                   notificationCount > 0
-                    ? `通知，${notificationCount} 条未读`
+                    ? t('auto.02aae9be', '通知，{{0}} 条未读', { 0: notificationCount })
                     : t('auto.4b6ded8a', '通知')
                 }
                 aria-current={view === 'notifications' ? 'page' : undefined}
@@ -605,14 +611,14 @@ export function AppShell({
                   aria-label={
                     effectiveOpenTarget === 'vscode'
                       ? vscodeOpenLabel
-                      : `在 ${fileManagerName} 中打开项目`
+                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName })
                   }
                   className="grid size-7 place-items-center rounded-l-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
                   onClick={() => openProjectDirectory(effectiveOpenTarget)}
                   title={
                     effectiveOpenTarget === 'vscode'
                       ? vscodeOpenLabel
-                      : `在 ${fileManagerName} 中打开项目`
+                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName })
                   }
                   type="button"
                 >
@@ -783,7 +789,11 @@ export function AppShell({
             <div className="flex-1" />
             <button
               aria-current={view === 'todo' ? 'page' : undefined}
-              aria-label={todoUnreadCount > 0 ? `TODO，${todoUnreadCount} 条新消息` : 'TODO'}
+              aria-label={
+                todoUnreadCount > 0
+                  ? t('auto.59d7bc0d', 'TODO，{{0}} 条新消息', { 0: todoUnreadCount })
+                  : 'TODO'
+              }
               className={chromeIconButton}
               onClick={() => navigate('todo')}
               title="TODO"
@@ -797,7 +807,7 @@ export function AppShell({
             <button
               aria-label={
                 notificationCount > 0
-                  ? `通知，${notificationCount} 条未读`
+                  ? t('auto.02aae9be', '通知，{{0}} 条未读', { 0: notificationCount })
                   : t('auto.4b6ded8a', '通知')
               }
               aria-current={view === 'notifications' ? 'page' : undefined}

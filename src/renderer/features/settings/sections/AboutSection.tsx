@@ -21,13 +21,15 @@ function GithubMark() {
   );
 }
 
-const socialLinkMeta: Record<SocialLinkKind, { icon: ReactNode; label: string }> = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const socialLinkMeta = (): Record<SocialLinkKind, { icon: ReactNode; label: string }> => ({
   email: { icon: <Mail />, label: t('auto.c268c1b1', '发送邮件') },
   github: { icon: <GithubMark />, label: t('auto.ed7b822a', 'GitHub 主页') },
   website: { icon: <Globe />, label: t('auto.650738fe', '官网') },
-};
+});
 
-const projectLinks: { icon: ReactNode; label: string; url: string }[] = [
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const projectLinks = (): { icon: ReactNode; label: string; url: string }[] => [
   { icon: <Globe />, label: t('auto.650738fe', '官网'), url: 'https://tiagent.net' },
 ];
 
@@ -35,7 +37,7 @@ function PersonLinks({ links }: { links: SocialLink[] }) {
   return (
     <>
       {links.map(({ kind, label, url }) => {
-        const meta = socialLinkMeta[kind];
+        const meta = socialLinkMeta()[kind];
         return (
           <Button asChild aria-label={label ?? meta.label} key={url} size="icon-sm" variant="ghost">
             <a href={url} rel="noreferrer" target="_blank">
@@ -97,7 +99,7 @@ export function AboutSection() {
           版本 {window.tiAgent?.version ?? t('auto.3af37d30', '浏览器预览')}
         </p>
         <div className="mt-1 flex items-center justify-center gap-1.5">
-          {projectLinks.map(({ icon, label, url }) => (
+          {projectLinks().map(({ icon, label, url }) => (
             <Button asChild aria-label={label} key={url} size="icon-sm" variant="ghost">
               <a href={url} rel="noreferrer" target="_blank">
                 {icon}

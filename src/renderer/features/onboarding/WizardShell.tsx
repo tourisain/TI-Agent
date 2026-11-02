@@ -40,7 +40,10 @@ export function WizardShell({
         <OnboardingWindowBar>
           {stepCount > 0 && (
             <div
-              aria-label={`第 ${step + 1} 步，共 ${stepCount} 步`}
+              aria-label={t('auto.9074c8f4', '第 {{0}} 步，共 {{1}} 步', {
+                0: step + 1,
+                1: stepCount,
+              })}
               className="flex items-center gap-2"
               role="group"
             >

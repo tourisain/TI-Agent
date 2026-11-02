@@ -55,11 +55,12 @@ export const FileIcon = memo(function FileIcon({ path }: { path: string }) {
   return <Icon aria-hidden className="size-3.5 shrink-0 text-ink-3" />;
 });
 
-export const STATUS_TEXT = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+export const statusText = () => ({
   added: t('auto.0006d696', '新增'),
   modified: t('auto.37090f45', '修改'),
   deleted: t('auto.2f9daa82', '删除'),
-} as const;
+});
 
 const lastSeparator = (path: string) => Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
 export const basenameOf = (path: string) => path.slice(lastSeparator(path) + 1) || path;

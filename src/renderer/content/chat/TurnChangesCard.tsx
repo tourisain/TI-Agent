@@ -210,7 +210,8 @@ export const TurnChangesCard = memo(function TurnChangesCard({
             <p className="border-t border-line px-3 py-2 text-2xs leading-5 text-ink-3">
               部分内容未能记录：
               {record.warnings[0]}
-              {record.warnings.length > 1 && ` 等 ${record.warnings.length} 项`}
+              {record.warnings.length > 1 &&
+                t('auto.e030d2ca', ' 等 {{0}} 项', { 0: record.warnings.length })}
             </p>
           )}
         </>

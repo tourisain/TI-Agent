@@ -122,7 +122,10 @@ export function MonthCalendar({
           return (
             <div
               aria-current={today ? 'date' : undefined}
-              aria-label={`${date.getMonth() + 1}月${date.getDate()}日`}
+              aria-label={t('auto.c117f71e', '{{0}}月{{1}}日', {
+                0: date.getMonth() + 1,
+                1: date.getDate(),
+              })}
               className={cn(
                 // 用 div + role 是为了能嵌套「更多」按钮，button 里不能再放交互元素。
                 'flex min-h-28 flex-col border-b border-line p-2 text-left transition-colors duration-150 hover:bg-hover @max-[320px]:min-h-16 @max-[320px]:p-1',

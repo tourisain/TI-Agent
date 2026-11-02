@@ -12,12 +12,13 @@ import { errorText } from '../../../workspace/store';
 import { cn } from '@/lib/utils';
 import { t } from '../../../app/i18n';
 
-const categoryLabels: Record<MigrationCategory, string> = {
-  instruction: '全局指令',
-  skills: '技能',
-  mcp: 'MCP 服务器',
-  sessions: '会话历史',
-};
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const categoryLabels = (): Record<MigrationCategory, string> => ({
+  instruction: t('auto.bd7724ff', '全局指令'),
+  skills: t('auto.99aea2f9', '技能'),
+  mcp: t('auto.a203f86c', 'MCP 服务器'),
+  sessions: t('auto.9ec4b723', '会话历史'),
+});
 
 const categoryOrder: MigrationCategory[] = ['instruction', 'skills', 'mcp', 'sessions'];
 
@@ -114,7 +115,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
                     onChange={() => toggleCategory(category)}
                     type="checkbox"
                   />
-                  {categoryLabels[category]}
+                  {categoryLabels()[category]}
                 </label>
               ))}
             </div>
@@ -167,11 +168,11 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
                         <span className="text-13 font-medium">{source.label}</span>
                         <span className="text-xs text-ink-3">
                           {total === 0
-                            ? (source.note ?? '未检测到可迁移的内容')
+                            ? (source.note ?? t('auto.9dc14370', '未检测到可迁移的内容'))
                             : categoryOrder
                                 .map(
                                   (category, index) =>
-                                    `${categoryLabels[category]} ${counts[index]}`,
+                                    `${categoryLabels()[category]} ${counts[index]}`,
                                 )
                                 .join(' · ')}
                         </span>
@@ -195,7 +196,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
                   key={`${result.sourceId}-${result.category}`}
                 >
                   <span className="text-ink-2">
-                    {result.sourceLabel} · {categoryLabels[result.category]}
+                    {result.sourceLabel} · {categoryLabels()[result.category]}
                   </span>
                   ：导入 {result.imported}，跳过 {result.skipped}
                   {result.warnings.map((warning) => (

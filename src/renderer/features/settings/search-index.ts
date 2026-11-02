@@ -221,6 +221,15 @@ export function settingsSectionLabel(section: SettingsSectionId): string {
   );
 }
 
+/** 分区摘要的当前语言版本：英文包里没有就用中文原文。 */
+export function settingsSectionSummary(section: SettingsSectionId): string {
+  return translate(
+    useLocaleStore.getState().locale,
+    `settings.sectionSummary.${section}`,
+    settingsSectionSummaries[section],
+  );
+}
+
 /**
  * 分组标题（基本 / 数据 / 模型 / 关于）的当前语言版本。
  *
@@ -282,13 +291,16 @@ export const settingsSectionSummaries: Record<SettingsSectionId, string> = {
 
 /** 按分类聚合的全局搜索设置入口（分类名 + 摘要 + 全部选项标题与关键词参与匹配）。 */
 export function settingsResultsFor(query: string): GlobalSearchResult[] {
+  const locale = useLocaleStore.getState().locale;
   const keyword = query.trim().toLowerCase();
   const sections = Object.keys(settingsSectionLabels) as SettingsSectionId[];
   return sections
     .map((section) => {
       const items = settingsSearchItems.filter((item) => item.section === section);
       const haystack = [
+        // 中英文都进检索串：英文界面下用户也会按分区名找。
         settingsSectionLabels[section],
+        settingsSectionLabel(section),
         settingsSectionSummaries[section],
         ...items.flatMap((item) => [item.title, ...item.keywords]),
       ]
@@ -300,8 +312,8 @@ export function settingsResultsFor(query: string): GlobalSearchResult[] {
     .map(({ section }) => ({
       kind: 'setting' as const,
       id: section,
-      title: settingsSectionLabels[section],
-      subtitle: `设置 · ${settingsSectionSummaries[section]}`,
+      title: settingsSectionLabel(section),
+      subtitle: `${translate(locale, 'search.settings', '设置')} · ${settingsSectionSummary(section)}`,
       target: { page: 'settings' as const, section },
     }));
 }

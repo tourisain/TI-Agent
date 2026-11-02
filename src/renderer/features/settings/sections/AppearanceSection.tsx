@@ -125,7 +125,7 @@ export function AppearanceSection({
   const iconSave = useOptionSave();
   const zoomSave = useOptionSave();
   // 字体失败要说「字体不可用」而不是「保存失败」：下载不上时设置其实已经存下去了。
-  const fontSave = useOptionSave('字体不可用');
+  const fontSave = useOptionSave(t('auto.abbe904a', '字体不可用'));
 
   useEffect(() => {
     void window.tiAgent?.settings

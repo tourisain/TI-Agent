@@ -18,7 +18,8 @@ import { t } from '../../app/i18n';
 
 type RepeatKind = TaskSchedule['kind'];
 
-const repeatOptions: { kind: RepeatKind; label: string }[] = [
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const repeatOptions = (): { kind: RepeatKind; label: string }[] => [
   { kind: 'once', label: t('auto.d736c7e4', '一次') },
   { kind: 'daily', label: t('auto.eea1694c', '每天') },
   { kind: 'interval', label: t('auto.100107ff', '每隔') },
@@ -126,7 +127,7 @@ export function TaskDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {repeatOptions.map((option) => (
+                  {repeatOptions().map((option) => (
                     <SelectItem key={option.kind} value={option.kind}>
                       {option.label}
                     </SelectItem>

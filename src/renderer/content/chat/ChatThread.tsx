@@ -88,7 +88,7 @@ const MessageImage = memo(function MessageImage({ id, name }: { id: string; name
   }, [id, url]);
   return url ? (
     <button
-      aria-label={`放大查看 ${name || t('auto.d24c10d3', '图片')}`}
+      aria-label={t('auto.5af6ce0a', '放大查看 {{0}}', { 0: name || t('auto.d24c10d3', '图片') })}
       className="cursor-zoom-in"
       onClick={() => openLightbox(url, name)}
       title={name || undefined}
@@ -314,7 +314,8 @@ function ErrorCard({ reason, onRetry }: { reason: string; onRetry?: () => void }
   );
 }
 
-/** 投影层把中断原因拼在正文末尾（「本次执行中断：…」）：拆出来给错误卡，正文不重复。 */
+/** 投影层把中断原因拼在正文末尾（「本次执行中断：…」）：拆出来给错误卡，正文不重复。
+ *  前缀由主进程写进正文（src/main/agent/session.ts），是拆解用的标记，不能翻译。 */
 const INTERRUPT_PREFIX = '本次执行中断：';
 function splitInterrupt(parts: NonNullable<WorkspaceChat['messages'][number]['parts']>) {
   const last = parts.at(-1);
@@ -348,7 +349,7 @@ const AssistantMessage = memo(function AssistantMessage({
   const reduced = useReducedMotion();
   const split = splitInterrupt(message.parts ?? []);
   const parts = split.parts;
-  const reason = message.interrupted ? (split.reason ?? '未知错误') : null;
+  const reason = message.interrupted ? (split.reason ?? t('auto.13a46616', '未知错误')) : null;
   const empty = !parts.some((part) =>
     part.type === 'tools' ? part.results.length > 0 : Boolean(part.text.trim()),
   );

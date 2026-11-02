@@ -121,7 +121,9 @@ export const TabBar = memo(function TabBar({
         ref={listRef}
         role="tablist"
         aria-label={
-          activeTab ? `标签页：${titleOf(activeTab)}` : t('auto.0a079a5a', '工作组标签页')
+          activeTab
+            ? t('auto.8fd79d7a', '标签页：{{0}}', { 0: titleOf(activeTab) })
+            : t('auto.0a079a5a', '工作组标签页')
         }
         className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto [scrollbar-width:none]"
         onDragOver={onDragOver}
@@ -185,7 +187,11 @@ export const TabBar = memo(function TabBar({
                       isPreview && 'italic',
                       unfocused && 'opacity-55',
                     )}
-                    title={isPreview ? `${title}（预览，双击保留）` : title}
+                    title={
+                      isPreview
+                        ? t('auto.6e0e79ba', '{{0}}（预览，双击保留）', { 0: title })
+                        : title
+                    }
                   >
                     {title}
                   </span>

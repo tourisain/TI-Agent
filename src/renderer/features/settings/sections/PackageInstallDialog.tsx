@@ -10,10 +10,14 @@ import { cn } from '../../../lib/utils';
 import { t } from '../../../app/i18n';
 
 /** 安装前告知：扩展的权限边界与责任归属。勾选确认后才能安装。 */
-const risks = [
-  '扩展是第三方代码，与 TI Agent 在同一进程、以同样的权限运行，能读写本机文件、访问网络，也能读到 TI Agent 保存的数据与凭据。',
-  '远程项目里，扩展的代码同样在本机运行。',
-  '包的行为由包作者负责；TI Agent 只负责安装、启用、禁用与卸载。',
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const risks = () => [
+  t(
+    'auto.026870a3',
+    '扩展是第三方代码，与 TI Agent 在同一进程、以同样的权限运行，能读写本机文件、访问网络，也能读到 TI Agent 保存的数据与凭据。',
+  ),
+  t('auto.639295ff', '远程项目里，扩展的代码同样在本机运行。'),
+  t('auto.e2b5f398', '包的行为由包作者负责；TI Agent 只负责安装、启用、禁用与卸载。'),
 ];
 
 /** 安装 Pi package：输入来源（npm / git / 本地目录），确认风险后安装；装好默认不启用。 */
@@ -106,7 +110,7 @@ export function PackageInstallDialog({
 
             <div className="grid gap-2 rounded-card bg-inset p-3">
               <ul className="grid list-disc gap-1.5 pl-4 text-xs leading-relaxed text-ink-2">
-                {risks.map((risk) => (
+                {risks().map((risk) => (
                   <li key={risk}>{risk}</li>
                 ))}
               </ul>

@@ -63,12 +63,20 @@ export function McpFormDialog({
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-md overflow-y-auto')}>
           <Dialog.Title className="text-base font-semibold">
-            {isEdit ? `编辑 ${editing.server.name}` : t('auto.c5266198', '添加 MCP 服务器')}
+            {isEdit
+              ? t('auto.43478e8a', '编辑 {{0}}', { 0: editing.server.name })
+              : t('auto.c5266198', '添加 MCP 服务器')}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
             {isEdit
-              ? '修改名称或连接配置；留空的 command / 参数 / 环境变量保持原值不变（保存后会重连）。'
-              : '以 stdio 方式启动本地命令进程，为 Agent 提供外部工具与资源；保存后自动连接。'}
+              ? t(
+                  'auto.c0f3f3e1',
+                  '修改名称或连接配置；留空的 command / 参数 / 环境变量保持原值不变（保存后会重连）。',
+                )
+              : t(
+                  'auto.7059f16a',
+                  '以 stdio 方式启动本地命令进程，为 Agent 提供外部工具与资源；保存后自动连接。',
+                )}
           </Dialog.Description>
           <form
             className="mt-4 grid gap-4"

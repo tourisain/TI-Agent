@@ -133,20 +133,26 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
   };
 
   const backupHint = () => {
-    if (backup.kind === 'running') return '正在导出本机数据…';
+    if (backup.kind === 'running') return t('auto.e6621296', '正在导出本机数据…');
     if (backup.kind === 'failed')
-      return backup.reason ? `导出失败：${backup.reason}` : '导出失败，可以稍后重试。';
+      return backup.reason
+        ? t('auto.a6b57ea1', '导出失败：{{0}}', { 0: backup.reason })
+        : t('auto.026f326e', '导出失败，可以稍后重试。');
     if (backup.kind === 'restored')
-      return `已从 ${backup.path} 恢复。请重新打开应用以使用恢复后的数据。`;
+      return t('auto.159efff6', '已从 {{0}} 恢复。请重新打开应用以使用恢复后的数据。', {
+        0: backup.path,
+      });
     if (backup.kind === 'exported') {
       // 只报事实，不猜原因：复制失败可能来自占用，也可能来自权限、磁盘空间或符号链接，
       // 主进程一律按「这个条目没复制成功」回报。
       const skipped = backup.skipped.length
-        ? `；以下条目没有复制成功：${backup.skipped.join('、')}，导出内容可能不完整`
+        ? t('auto.f0b612fe', '；以下条目没有复制成功：{{0}}，导出内容可能不完整', {
+            0: backup.skipped.join('、'),
+          })
         : '';
-      return `已导出到 ${backup.path}${skipped}`;
+      return t('auto.69ced638', '已导出到 {{0}}{{1}}', { 0: backup.path, 1: skipped });
     }
-    return '导出内容包含凭据与密钥，建议保存到本机位置。';
+    return t('auto.1bbd1a6f', '导出内容包含凭据与密钥，建议保存到本机位置。');
   };
 
   const hint = backupHint();
@@ -166,7 +172,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
         </header>
         {/* key 让换条款时重建元素：滚动位置在提交前就归零，不必等 effect。 */}
         <div
-          aria-label={`${current.title}正文`}
+          aria-label={t('auto.dc525b16', '{{0}}正文', { 0: current.title })}
           className="w-full max-w-[42rem] min-h-0 overflow-y-auto overscroll-contain rounded-card border border-line bg-page px-5 py-4 text-13 leading-relaxed text-ink-2"
           data-consent-text=""
           key={current.key}

@@ -17,11 +17,16 @@ import { t } from '../../app/i18n';
 function TodoChip({ item, onOpen }: { item: TodoItem; onOpen: (item: TodoItem) => void }) {
   const done = todoCompleted(item.status);
   const time = item.dueAt ? formatTime(new Date(item.dueAt)) : '';
-  const course = '个人待办';
+  const course = t('auto.3924572e', '个人待办');
   return (
     <button
       type="button"
-      aria-label={`打开 ${item.title}，${course}${time ? `，${time}` : ''}${done ? t('auto.1fe69648', '，已完成') : ''}`}
+      aria-label={t('auto.63b160f6', '打开 {{0}}，{{1}}{{2}}{{3}}', {
+        0: item.title,
+        1: course,
+        2: time ? t('auto.fb6ea9af', '，{{0}}', { 0: time }) : '',
+        3: done ? t('auto.1fe69648', '，已完成') : '',
+      })}
       className={cn(
         'flex h-5 min-w-0 items-center gap-1 rounded px-1.5 text-left text-2xs transition-opacity duration-100 hover:opacity-80 @max-[320px]:h-2 @max-[320px]:w-2 @max-[320px]:rounded-full @max-[320px]:overflow-hidden @max-[320px]:p-0',
         done && 'opacity-60',
@@ -139,7 +144,7 @@ export function TodoCalendar({
           return (
             <div
               aria-label={`${date.getMonth() + 1}月${date.getDate()}日${
-                dayItems.length ? `，${dayItems.length} 个待办` : ''
+                dayItems.length ? t('auto.1f91ee37', '，{{0}} 个待办', { 0: dayItems.length }) : ''
               }`}
               className={cn(
                 'flex min-h-24 flex-col border-b border-line p-1.5 text-left @max-[320px]:min-h-16 @max-[320px]:p-1',

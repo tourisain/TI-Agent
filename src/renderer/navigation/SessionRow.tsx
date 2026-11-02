@@ -21,7 +21,8 @@ export interface NavSessionSummary {
   pinned?: boolean;
 }
 export type SessionRunBadge = RunStatus | null;
-const badgeVisual: Record<RunStatus, { className: string; label: string }> = {
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const badgeVisual = (): Record<RunStatus, { className: string; label: string }> => ({
   pending: { className: 'bg-bui-accent animate-pulse', label: t('auto.c58918a1', '等待运行') },
   running: { className: 'bg-bui-accent animate-pulse', label: t('auto.1f0eb99b', '运行中') },
   waiting_input: { className: 'bg-orange', label: t('auto.6569c6e6', '等待输入') },
@@ -29,7 +30,7 @@ const badgeVisual: Record<RunStatus, { className: string; label: string }> = {
   failed: { className: 'bg-red', label: t('auto.7e537866', '运行失败') },
   stopped: { className: 'bg-ink-3', label: t('auto.f006455e', '已停止') },
   interrupted: { className: 'bg-ink-3', label: t('auto.88cf2dc0', '已中断') },
-};
+});
 export function SessionRow({
   session,
   projectName,
@@ -49,9 +50,9 @@ export function SessionRow({
   onDelete?: (id: string) => void | Promise<void>;
 }) {
   const ProjectIcon = remoteId ? Cloud : Folder;
-  const title = session.title || '新对话';
+  const title = session.title || t('auto.ea4b29f5', '新对话');
   const badge = useSessionRunStatus(session.id);
-  const visual = badge === null ? null : badgeVisual[badge];
+  const visual = badge === null ? null : badgeVisual()[badge];
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -100,7 +101,7 @@ export function SessionRow({
     event.preventDefault();
     const next = draftTitle.trim();
     if (!next) {
-      setRenameError('标题不能为空');
+      setRenameError(t('auto.015edb6a', '标题不能为空'));
       return;
     }
     setBusy(true);
@@ -184,7 +185,7 @@ export function SessionRow({
           </button>
           <button
             disabled={busy}
-            aria-label={`重命名 ${title}`}
+            aria-label={t('auto.104b2859', '重命名 {{0}}', { 0: title })}
             title={t('auto.26ddc38f', '重命名对话')}
             className={rowIconButton}
             onClick={openRename}
@@ -195,7 +196,7 @@ export function SessionRow({
           {onDelete && (
             <button
               disabled={busy}
-              aria-label={`归档 ${title}`}
+              aria-label={t('auto.e2439cd5', '归档 {{0}}', { 0: title })}
               title={t('auto.8553ed76', '归档对话')}
               className={rowIconButton}
               onClick={() => void change(true)}

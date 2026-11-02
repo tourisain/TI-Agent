@@ -36,14 +36,15 @@ export interface EntryDialogRequest {
 }
 
 // promote/import/archive 由接线处直连 entry-actions，永不入弹窗。
-const titles: Partial<Record<EntryDialogRequest['action'], string>> = {
-  folder: '新建文件夹',
-  project: '新建项目',
-  note: '新建文件',
-  rename: '重命名',
-  move: '移动到',
-  remove: '移除内容',
-};
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const titles = (): Partial<Record<EntryDialogRequest['action'], string>> => ({
+  folder: t('auto.84244abc', '新建文件夹'),
+  project: t('auto.0e1a7040', '新建项目'),
+  note: t('auto.6ddd1eac', '新建文件'),
+  rename: t('auto.0d0cbac2', '重命名'),
+  move: t('auto.f3d717f5', '移动到'),
+  remove: t('auto.465ff8fd', '移除内容'),
+});
 
 /** 标签页与目录共用的条目标题解析。 */
 export function titleOf(key: string): string {
@@ -57,7 +58,7 @@ export function titleOf(key: string): string {
     // 纯磁盘路径标签（Agent 刚产出的文件可能晚于镜像刷新）：镜像没有就直接取路径末段。
     (/[\\/]/.test(key)
       ? key.slice(Math.max(key.lastIndexOf('/'), key.lastIndexOf('\\')) + 1) || key
-      : '资料')
+      : t('auto.cba1ec75', '资料'))
   );
 }
 
@@ -92,7 +93,7 @@ export function EntryDialogs({
         ? (useWorkspaceStore.getState().workspace.entries.find((e) => e.id === request.id)?.name ??
             '')
         : request?.action === 'note' && request.text !== undefined
-          ? '新笔记.md'
+          ? t('auto.ae2711a7', '新笔记.md')
           : '',
     );
     setTarget(request?.initialTarget ?? '');
@@ -136,7 +137,7 @@ export function EntryDialogs({
     // 名称不能是空白：原先交给主进程的 zod 校验，界面上会印一段英文 JSON。
     const trimmed = name.trim();
     if (request.action !== 'move' && request.action !== 'remove' && !trimmed) {
-      setModalError('请输入名称');
+      setModalError(t('auto.effa0033', '请输入名称'));
       return;
     }
     setBusy(true);
@@ -196,20 +197,26 @@ export function EntryDialogs({
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-w-md')}>
           <Dialog.Title className="text-base font-semibold">
-            {request ? (titles[request.action] ?? '') : ''}
+            {request ? (titles()[request.action] ?? '') : ''}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs text-ink-3">
             {request?.action === 'remove'
               ? workspace.entries.find((entry) => entry.id === request.id)?.kind === 'project'
                 ? workspace.entries.find((entry) => entry.id === request.id)?.remoteId
-                  ? '从 TI Agent 移除项目并删除其全部聊天记录；远端目录与文件保留。'
-                  : '从 TI Agent 移除项目并删除其全部聊天记录；目录与文件保留。'
-                : '将直接删除该文件或文件夹，不进回收站，删除后无法恢复。'
+                  ? t(
+                      'auto.86798e0d',
+                      '从 TI Agent 移除项目并删除其全部聊天记录；远端目录与文件保留。',
+                    )
+                  : t('auto.1d3b2e5b', '从 TI Agent 移除项目并删除其全部聊天记录；目录与文件保留。')
+                : t('auto.42f28827', '将直接删除该文件或文件夹，不进回收站，删除后无法恢复。')
               : request?.action === 'note'
-                ? '文件名原样使用，笔记请以 .md 结尾；可用 / 写子路径，如 课程/第一周.md。'
+                ? t(
+                    'auto.9676de64',
+                    '文件名原样使用，笔记请以 .md 结尾；可用 / 写子路径，如 课程/第一周.md。',
+                  )
                 : request?.action === 'project'
-                  ? '新建空项目，或导入电脑上已有的文件夹。'
-                  : '按自己的主题组织内容。'}
+                  ? t('auto.d18ff210', '新建空项目，或导入电脑上已有的文件夹。')
+                  : t('auto.f468ac60', '按自己的主题组织内容。')}
           </Dialog.Description>
           <form onSubmit={(event) => void submit(event)} className="mt-4 grid gap-4">
             {request?.action === 'move' && (
