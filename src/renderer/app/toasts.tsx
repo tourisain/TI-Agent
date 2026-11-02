@@ -4,37 +4,85 @@ import { create } from 'zustand';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ToastCard, type ToastVariant } from '../components/ui/beautifului/atoms/Toast';
 import { Button } from '../components/ui/button';
+import { t } from './i18n';
 
 /**
  * 错误标题目录：同一类失败在全仓只留一个说法。
  * 以前各页面自选字面量（「保存失败」「删除失败」「打开失败」……），同一件事换个页面就换个说法；
  * 这里定下常用几类，调用点直接引用，改文案只改一处。
  * 语义实在不同的失败才留字面量（如「文件已不存在」），不要往这里硬塞。
+ *
+ * 写成取值器：模块级常量在导入时定型，那时语言包还没从主进程加载，
+ * 定型了就切不了语言。取值器在真正显示这条通知时才求值。
  */
 export const errorTitle = {
-  save: '保存失败',
-  delete: '删除失败',
-  open: '打开失败',
-  read: '读取失败',
-  load: '加载失败',
-  refresh: '刷新失败',
-  copy: '复制失败',
-  paste: '粘贴失败',
-  cancel: '取消失败',
-  clear: '清除失败',
-  exit: '退出失败',
-  reset: '重置失败',
-  network: '网络失败',
-  create: '新建失败',
-  close: '关闭失败',
-  send: '发送失败',
-  import: '导入失败',
-  switch: '切换失败',
-  restore: '恢复失败',
-  archive: '归档失败',
-  generate: '生成失败',
-  operation: '操作失败',
-} as const;
+  get save() {
+    return t('errorTitle.save', '保存失败');
+  },
+  get delete() {
+    return t('errorTitle.delete', '删除失败');
+  },
+  get open() {
+    return t('errorTitle.open', '打开失败');
+  },
+  get read() {
+    return t('errorTitle.read', '读取失败');
+  },
+  get load() {
+    return t('errorTitle.load', '加载失败');
+  },
+  get refresh() {
+    return t('errorTitle.refresh', '刷新失败');
+  },
+  get copy() {
+    return t('errorTitle.copy', '复制失败');
+  },
+  get paste() {
+    return t('errorTitle.paste', '粘贴失败');
+  },
+  get cancel() {
+    return t('errorTitle.cancel', '取消失败');
+  },
+  get clear() {
+    return t('errorTitle.clear', '清除失败');
+  },
+  get exit() {
+    return t('errorTitle.exit', '退出失败');
+  },
+  get reset() {
+    return t('errorTitle.reset', '重置失败');
+  },
+  get network() {
+    return t('errorTitle.network', '网络失败');
+  },
+  get create() {
+    return t('errorTitle.create', '新建失败');
+  },
+  get close() {
+    return t('errorTitle.close', '关闭失败');
+  },
+  get send() {
+    return t('errorTitle.send', '发送失败');
+  },
+  get import() {
+    return t('errorTitle.import', '导入失败');
+  },
+  get switch() {
+    return t('errorTitle.switch', '切换失败');
+  },
+  get restore() {
+    return t('errorTitle.restore', '恢复失败');
+  },
+  get archive() {
+    return t('errorTitle.archive', '归档失败');
+  },
+  get generate() {
+    return t('errorTitle.generate', '生成失败');
+  },
+  get operation() {
+    return t('errorTitle.operation', '操作失败');
+  },
+};
 
 export interface ToastItem {
   id: number;

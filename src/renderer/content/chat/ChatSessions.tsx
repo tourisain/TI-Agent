@@ -9,6 +9,7 @@ import { cn } from '../../lib/utils';
 import { poolKey, querySessions } from '../../sessions/store';
 import { errorText } from '../../workspace/store';
 import { drawerFromRight } from '../../components/ui/motion';
+import { t } from '../../app/i18n';
 
 function SessionList({
   sessions,
@@ -60,7 +61,7 @@ function SessionList({
                 session.id === currentSessionId && 'font-medium',
               )}
             >
-              {session.title || '新对话'}
+              {session.title || t('auto.ea4b29f5', '新对话')}
             </span>
           </button>
           {confirmingId === session.id ? (
@@ -73,14 +74,14 @@ function SessionList({
               size="sm"
               variant="destructive"
             >
-              确认归档
+              {t('auto.7850c90d', '确认归档')}
             </Button>
           ) : (
             <IconButton
               aria-label={`归档对话 ${session.title}`}
               className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
               onClick={() => setConfirmingId(session.id)}
-              title="归档对话"
+              title={t('auto.8553ed76', '归档对话')}
             >
               <Archive className="size-3.5" />
             </IconButton>
@@ -179,54 +180,57 @@ export function ChatSessions({
     <Dialog.Root onOpenChange={onOpenChange} open={open}>
       <Dialog.Overlay className="absolute inset-0 z-30" />
       <Dialog.Content
-        aria-label="历史对话"
+        aria-label={t('auto.60636ba2', '历史对话')}
         aria-modal="true"
         className={cn(
           drawerFromRight,
           'absolute inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] flex-col border-l border-line bg-surface shadow-raised outline-none',
         )}
       >
-        <Dialog.Title className="sr-only">历史对话</Dialog.Title>
+        <Dialog.Title className="sr-only">{t('auto.60636ba2', '历史对话')}</Dialog.Title>
         <Dialog.Description className="sr-only">
-          搜索并打开当前项目的会话，或进入通用对话
+          {t('auto.9db8c575', '搜索并打开当前项目的会话，或进入通用对话')}
         </Dialog.Description>
         <div className="flex shrink-0 items-center gap-1 p-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
             <input
-              aria-label="搜索历史对话"
+              aria-label={t('auto.10bad935', '搜索历史对话')}
               autoFocus
               className="h-8 w-full rounded-control bg-field pl-8 pr-2 text-13 text-ink shadow-hairline outline-none placeholder:text-ink-3 focus:shadow-btn"
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索对话内容…"
+              placeholder={t('auto.2261c952', '搜索对话内容…')}
               value={query}
             />
           </div>
-          <IconButton aria-label="关闭" onClick={() => onOpenChange(false)}>
+          <IconButton aria-label={t('auto.3fd47edc', '关闭')} onClick={() => onOpenChange(false)}>
             <X strokeWidth={1.8} />
           </IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-line p-2">
           {loadError && (
             <div className="flex items-center justify-center gap-2 px-3 py-6 text-13 text-ink-3">
-              <span role="alert">历史对话加载失败</span>
+              <span role="alert">{t('auto.b8d59ac4', '历史对话加载失败')}</span>
               <Button
                 onClick={() => setListVersion((version) => version + 1)}
                 size="sm"
                 variant="outline"
               >
-                重试
+                {t('auto.b8784c8d', '重试')}
               </Button>
             </div>
           )}
           {allLoaded && totalCount === 0 && (
             <p className="px-3 py-6 text-center text-13 text-ink-3">
-              {query ? '没有匹配的对话' : '还没有历史对话'}
+              {query ? t('auto.90966ce2', '没有匹配的对话') : t('auto.98a3482e', '还没有历史对话')}
             </p>
           )}
           {sections.map((section) =>
             section.list && section.list.length > 0 ? (
-              <section key={section.key} aria-label={section.label ?? '项目会话'}>
+              <section
+                key={section.key}
+                aria-label={section.label ?? t('auto.e07d205c', '项目会话')}
+              >
                 {section.label && (
                   <h3 className="px-2 pb-1 pt-2 text-2xs font-medium text-ink-3">
                     {section.label}

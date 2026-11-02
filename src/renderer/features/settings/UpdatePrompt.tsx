@@ -7,6 +7,7 @@ import { useUpdateState, runUpdateAction } from './update';
 import { useRuns } from '../../sessions/runs';
 import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
+import { t } from '../../app/i18n';
 
 export function UpdatePrompt() {
   const state = useUpdateState((snapshot) => snapshot.snapshot);
@@ -61,7 +62,10 @@ export function UpdatePrompt() {
           {/* 进行中不再解释细节：这一步用户只需等，备份与退出已经发生在点按钮之前。 */}
           {!busy && (
             <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-              这个版本必须安装后才能继续使用。安装前会自动备份对话与资料；退出会直接关掉 TI Agent。
+              {t(
+                'auto.1c5e1e95',
+                '这个版本必须安装后才能继续使用。安装前会自动备份对话与资料；退出会直接关掉 TI Agent。',
+              )}
             </Dialog.Description>
           )}
           {!busy && (
@@ -69,7 +73,7 @@ export function UpdatePrompt() {
               {/* 默认聚焦「立即更新」：这是必须装的更新，回车就该直接走安装。
                 「退出 TI Agent」在次要位：装不上（断网等）时至少能自己走人。 */}
               <Button autoFocus onClick={() => void choose(() => runUpdateAction('install'))}>
-                立即更新
+                {t('auto.12487bef', '立即更新')}
               </Button>
               <Button
                 onClick={() =>
@@ -89,7 +93,7 @@ export function UpdatePrompt() {
                 }
                 variant="secondary"
               >
-                退出 TI Agent
+                {t('auto.06868084', '退出 TI Agent')}
               </Button>
             </div>
           )}

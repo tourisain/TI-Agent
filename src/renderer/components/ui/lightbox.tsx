@@ -1,6 +1,7 @@
 import { Dialog } from 'radix-ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { overlayFade } from './motion';
+import { t } from '../../app/i18n';
 
 /** 全屏看图：深色遮罩上等比展示原图，点击任意处或 Esc 关闭。src 由调用方给，
  *  data/blob/ti-resource 地址皆可；应用内图片统一的「点击放大」出口。 */
@@ -10,13 +11,13 @@ function Lightbox({ src, alt, onClose }: { src: string; alt?: string; onClose: (
       <Dialog.Portal>
         <Dialog.Overlay className={`fixed inset-0 z-50 bg-black/80 ${overlayFade}`} />
         <Dialog.Content
-          aria-label="图片查看"
+          aria-label={t('auto.28651c19', '图片查看')}
           aria-modal="true"
           className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-transparent p-6 outline-none"
           // 点图也关：原来整层遮罩都挂在这一个出口上。
           onClick={onClose}
         >
-          <Dialog.Title className="sr-only">{alt || '图片查看'}</Dialog.Title>
+          <Dialog.Title className="sr-only">{alt || t('auto.28651c19', '图片查看')}</Dialog.Title>
           <img
             alt={alt ?? ''}
             className="max-h-full max-w-full rounded-card object-contain shadow-overlay"

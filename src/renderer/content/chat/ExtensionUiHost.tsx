@@ -11,6 +11,7 @@ import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
 import { showToast } from '../../app/toasts';
 import { useChatDrafts } from './drafts';
+import { t } from '../../app/i18n';
 
 export function ExtensionUiHost() {
   const [queue, setQueue] = useState<ExtensionUiRequest[]>([]);
@@ -37,7 +38,7 @@ export function ExtensionUiHost() {
         else if (event.type === 'unsupported')
           showToast({
             variant: 'neutral',
-            title: '扩展的部分界面在 TI Agent 中不可用',
+            title: t('auto.d0818c45', '扩展的部分界面在 TI Agent 中不可用'),
             description: `${event.feature}依赖终端界面，TI Agent 中已忽略。`,
           });
         else if (event.type === 'editor-text') {
@@ -88,7 +89,7 @@ function ExtensionDialog({
             request.kind === 'editor' ? 'max-w-xl' : 'max-w-sm',
           )}
         >
-          <span className="text-2xs font-medium text-ink-3">扩展请求</span>
+          <span className="text-2xs font-medium text-ink-3">{t('auto.412e2908', '扩展请求')}</span>
           <Dialog.Title className="mt-1 text-base font-semibold [overflow-wrap:anywhere]">
             {request.title}
           </Dialog.Title>
@@ -144,9 +145,9 @@ function ExtensionDialog({
               )}
               <div className="flex justify-end gap-2">
                 <Button onClick={() => onAnswer(null)} type="button" variant="ghost">
-                  取消
+                  {t('auto.2cd0f3be', '取消')}
                 </Button>
-                <Button type="submit">确定</Button>
+                <Button type="submit">{t('auto.fac2a67a', '确定')}</Button>
               </div>
             </form>
           )}
@@ -154,17 +155,17 @@ function ExtensionDialog({
           {request.kind === 'confirm' && (
             <div className="mt-4 flex justify-end gap-2">
               <Button onClick={() => onAnswer(false)} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button autoFocus onClick={() => onAnswer(true)}>
-                确定
+                {t('auto.fac2a67a', '确定')}
               </Button>
             </div>
           )}
           {request.kind === 'select' && (
             <div className="mt-3 flex justify-end">
               <Button onClick={() => onAnswer(null)} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
             </div>
           )}

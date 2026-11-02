@@ -6,6 +6,7 @@ import { formatMonthDay, dayMilliseconds, weekStartFor } from './timetable-forma
 import { dialogPanel } from '../../components/ui/motion';
 import { errorText } from '../../workspace/store';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 export function SemesterStartDialog({
   semester,
@@ -25,7 +26,7 @@ export function SemesterStartDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!value) return setError('请选择开学第一天');
+    if (!value) return setError(t('auto.0716a53e', '请选择开学第一天'));
     setSaving(true);
     setError(null);
     try {
@@ -48,10 +49,10 @@ export function SemesterStartDialog({
           >
             <div className="flex items-center justify-between">
               <Dialog.Title className="text-base font-semibold tracking-tight">
-                开学日期
+                {t('auto.3a11a350', '开学日期')}
               </Dialog.Title>
               <Button
-                aria-label="关闭"
+                aria-label={t('auto.3fd47edc', '关闭')}
                 className="-mr-2"
                 onClick={onClose}
                 size="icon-sm"
@@ -64,7 +65,7 @@ export function SemesterStartDialog({
               <div className="flex h-8 w-full items-center rounded-control bg-field px-2.5 text-13 text-ink shadow-hairline transition-[background-color,box-shadow] duration-150 focus-within:bg-surface focus-within:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]">
                 {/* 原生 date input：日历弹层跟随全局 color-scheme，值即 YYYY-MM-DD，选不满不会产出非法日期。 */}
                 <input
-                  aria-label="开学日期"
+                  aria-label={t('auto.3a11a350', '开学日期')}
                   autoFocus
                   className="w-full bg-transparent text-13 tabular-nums outline-none"
                   onChange={(event) => setValue(event.target.value)}
@@ -86,10 +87,10 @@ export function SemesterStartDialog({
             ) : null}
             <div className="flex justify-end gap-2">
               <Button onClick={onClose} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button disabled={saving} type="submit">
-                {saving ? '保存中…' : '保存'}
+                {saving ? t('auto.ff509c9b', '保存中…') : t('auto.a3030bf8', '保存')}
               </Button>
             </div>
           </form>

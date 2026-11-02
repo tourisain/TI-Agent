@@ -10,6 +10,7 @@ import { Button } from '../../../components/ui/button';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { errorText } from '../../../workspace/store';
 import { cn } from '@/lib/utils';
+import { t } from '../../../app/i18n';
 
 const categoryLabels: Record<MigrationCategory, string> = {
   instruction: '全局指令',
@@ -94,7 +95,9 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
       <Dialog.Portal>
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-lg overflow-y-auto')}>
-          <Dialog.Title className="text-base font-semibold">从其它 Agent 迁移</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.c13122fa', '从其它 Agent 迁移')}
+          </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
             把本机其它 agent 软件的全局指令、技能、MCP 配置与会话历史导入 TI Agent。
             同名内容一律跳过，不覆盖已有配置；会话历史会转成 Markdown 文档放进资料页。
@@ -135,7 +138,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
           {scanning && !sources && (
             <p className="mt-4 flex items-center gap-2 py-3.5 text-xs text-ink-3" role="status">
               <LoaderCircle className="size-4 animate-spin" />
-              正在扫描本机已装的 agent…
+              {t('auto.80f53184', '正在扫描本机已装的 agent…')}
             </p>
           )}
 
@@ -185,7 +188,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
 
           {results && (
             <div className="mt-4 grid gap-1.5">
-              <h3 className="text-13 font-semibold text-ink-2">迁移结果</h3>
+              <h3 className="text-13 font-semibold text-ink-2">{t('auto.40a75b17', '迁移结果')}</h3>
               {results.map((result) => (
                 <div
                   className="text-xs leading-relaxed text-ink-3"
@@ -213,7 +216,7 @@ export function MigrationDialog({ onClose }: { onClose: () => void }) {
 
           <div className="flex items-center justify-end gap-2 pt-4">
             <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
-              关闭
+              {t('auto.3fd47edc', '关闭')}
             </Button>
             <Button
               disabled={busy || selected.size === 0 || categories.size === 0}

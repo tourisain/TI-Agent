@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { Button } from '../../components/ui/button';
 import { errorText } from '../../workspace/store';
 import { usePinchZoom } from './use-pinch-zoom';
+import { t } from '../../app/i18n';
 
 // 单工作表最多解析的行数：防超大表同步渲染冻结 renderer。
 const SHEET_ROW_LIMIT = 2000;
@@ -103,18 +104,28 @@ export function SheetPreview({ url }: { url: string }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-center-safe gap-2 overflow-x-auto border-b px-3 py-1 text-xs">
-        <Button size="icon-sm" variant="ghost" aria-label="缩小表格" onClick={() => step(-1)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t('auto.9c5f3dfb', '缩小表格')}
+          onClick={() => step(-1)}
+        >
           <Minus />
         </Button>
         <button
-          title="重置缩放到 100%"
-          aria-label="重置缩放到 100%"
+          title={t('auto.972a8ed9', '重置缩放到 100%')}
+          aria-label={t('auto.972a8ed9', '重置缩放到 100%')}
           className="rounded-control px-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bui-accent"
           onClick={() => setZoom(1)}
         >
           {Math.round(zoom * 100)}%
         </button>
-        <Button size="icon-sm" variant="ghost" aria-label="放大表格" onClick={() => step(1)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t('auto.450c5d88', '放大表格')}
+          onClick={() => step(1)}
+        >
           <Plus />
         </Button>
       </div>
@@ -123,7 +134,9 @@ export function SheetPreview({ url }: { url: string }) {
           ref={scroller}
           className="absolute inset-0 overflow-auto overscroll-contain bg-surface [overflow-anchor:none] [scrollbar-gutter:stable]"
         >
-          {loaded && !sheets.length && <p className="p-6 text-13 text-ink-3">工作簿没有工作表。</p>}
+          {loaded && !sheets.length && (
+            <p className="p-6 text-13 text-ink-3">{t('auto.b48f4a20', '工作簿没有工作表。')}</p>
+          )}
           {current && (
             <div style={{ zoom }} className="inline-block min-w-full p-4 text-xs">
               {current.truncated && (
@@ -145,20 +158,20 @@ export function SheetPreview({ url }: { url: string }) {
           >
             表格打开失败：{error}
             <button className="ml-2 underline" onClick={() => setAttempt((value) => value + 1)}>
-              重试
+              {t('auto.b8784c8d', '重试')}
             </button>
           </p>
         )}
         {!loaded && !error && (
           <p role="status" className="absolute inset-x-0 top-0 p-3 text-13 text-ink-3">
-            正在加载表格…
+            {t('auto.a32dc0a2', '正在加载表格…')}
           </p>
         )}
       </div>
       {sheets.length > 0 && (
         <div
           role="tablist"
-          aria-label="工作表"
+          aria-label={t('auto.b02781ee', '工作表')}
           className="flex shrink-0 items-center gap-1 overflow-x-auto border-t px-2 py-1"
         >
           {sheets.map((sheet, index) => (

@@ -7,6 +7,7 @@ import { Input } from '../../../components/ui/input';
 import { errorText } from '../../../workspace/store';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { cn } from '../../../lib/utils';
+import { t } from '../../../app/i18n';
 
 /** 安装前告知：扩展的权限边界与责任归属。勾选确认后才能安装。 */
 const risks = [
@@ -54,9 +55,11 @@ export function PackageInstallDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-md overflow-y-auto')}>
-          <Dialog.Title className="text-base font-semibold">安装 Pi Package</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.c8231f63', '安装 Pi Package')}
+          </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-            装好后默认关闭，在列表里启用。
+            {t('auto.be0cc570', '装好后默认关闭，在列表里启用。')}
           </Dialog.Description>
           <form
             className="mt-4 grid gap-4"
@@ -66,10 +69,10 @@ export function PackageInstallDialog({
             }}
           >
             <label className="grid gap-2 text-13">
-              来源
+              {t('auto.a488e93d', '来源')}
               <div className="flex gap-2">
                 <Input
-                  aria-label="包来源"
+                  aria-label={t('auto.47710b4d', '包来源')}
                   autoComplete="off"
                   autoFocus
                   className="font-mono text-xs"
@@ -80,7 +83,7 @@ export function PackageInstallDialog({
                   value={source}
                 />
                 <Button
-                  aria-label="选择本地目录"
+                  aria-label={t('auto.44f79110', '选择本地目录')}
                   disabled={busy}
                   onClick={() =>
                     void window.tiAgent?.packages
@@ -96,7 +99,8 @@ export function PackageInstallDialog({
               </div>
               <span className="text-xs leading-relaxed text-ink-3">
                 npm:包名[@版本]、git:github.com/作者/仓库[@ref]、仓库网址，或本地目录。
-                {!runtimeReady && ' npm 暂不可用，可先安装本地目录或 git 来源。'}
+                {!runtimeReady &&
+                  t('auto.b01b8653', ' npm 暂不可用，可先安装本地目录或 git 来源。')}
               </span>
             </label>
 
@@ -114,7 +118,7 @@ export function PackageInstallDialog({
                   onChange={(event) => setAccepted(event.target.checked)}
                   type="checkbox"
                 />
-                我已了解，并信任这个来源
+                {t('auto.668841a1', '我已了解，并信任这个来源')}
               </label>
             </div>
 
@@ -131,10 +135,10 @@ export function PackageInstallDialog({
             )}
             <div className="flex items-center justify-end gap-2">
               <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button disabled={busy || !accepted || !source.trim()} type="submit">
-                {busy ? '安装中…' : '安装'}
+                {busy ? t('auto.19658d9f', '安装中…') : t('auto.e8f88f51', '安装')}
               </Button>
             </div>
           </form>

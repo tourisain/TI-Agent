@@ -8,6 +8,7 @@ import { CheckpointPanel } from './CheckpointPanel';
 import { Centered, STATUS_TEXT, FileIcon, basenameOf, dirnameOf } from './view-utils';
 import { IconButton } from '@/components/ui/beautifului/atoms/IconButton';
 import { errorText } from '../../workspace/store';
+import { t } from '../../app/i18n';
 
 const REASON_TEXT = {
   'not-git': '此目录不是 Git 仓库',
@@ -122,10 +123,13 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
     setSelected(path);
   };
   const shell = (children: ReactNode) => (
-    <section aria-label="工作区改动" className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+    <section
+      aria-label={t('auto.b6e57062', '工作区改动')}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface"
+    >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
         <GitCompare aria-hidden className="size-4 shrink-0 text-ink-3" />
-        <span className="shrink-0 text-13 font-medium">工作区改动</span>
+        <span className="shrink-0 text-13 font-medium">{t('auto.b6e57062', '工作区改动')}</span>
         <span
           className="min-w-0 truncate text-xs text-ink-3"
           title={summary?.repositoryRoot ?? undefined}
@@ -133,22 +137,22 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
           {summary?.available ? `${files.length} 个文件` : ''}
         </span>
         <IconButton
-          aria-label="刷新改动"
+          aria-label={t('auto.39638f03', '刷新改动')}
           className="ml-auto"
           disabled={busy}
           onClick={() => void load()}
-          title="重新读取工作区改动"
+          title={t('auto.01749d5e', '重新读取工作区改动')}
         >
           <RefreshCw className={busy ? 'animate-spin' : undefined} />
         </IconButton>
       </header>
       {summary && summary.warnings.length > 0 && (
         <div
-          aria-label="读取警告"
+          aria-label={t('auto.7920db4c', '读取警告')}
           className="max-h-32 shrink-0 overflow-auto border-b border-line px-3 py-2 text-xs leading-5 text-ink-3"
           role="status"
         >
-          <p>部分改动未能完整读取：</p>
+          <p>{t('auto.ee93ec6b', '部分改动未能完整读取：')}</p>
           {summary.warnings.map((warning, index) => (
             <p key={index}>{warning}</p>
           ))}
@@ -166,7 +170,8 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
         {error}
       </Centered>,
     );
-  if (!summary) return shell(<Centered role="status">正在读取改动…</Centered>);
+  if (!summary)
+    return shell(<Centered role="status">{t('auto.6ff14d46', '正在读取改动…')}</Centered>);
   if (!summary.available)
     return shell(<Centered>{REASON_TEXT[summary.reason ?? 'not-git']}</Centered>);
   if (files.length === 0)
@@ -181,7 +186,7 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
   return shell(
     <div className="flex min-h-0 flex-1">
       <aside
-        aria-label="改动文件列表"
+        aria-label={t('auto.c75b8899', '改动文件列表')}
         className="w-60 shrink-0 overflow-y-auto border-r border-line py-1"
       >
         {files.map((file) => (
@@ -219,11 +224,11 @@ export function UncommittedReview({ sessionId }: { sessionId: string }) {
             {detail.patch ? (
               <DiffView patch={detail.patch} />
             ) : (
-              <Centered>此文件没有可展示的文本差异</Centered>
+              <Centered>{t('auto.5bc66c14', '此文件没有可展示的文本差异')}</Centered>
             )}
           </div>
         ) : (
-          <Centered role="status">正在读取差异…</Centered>
+          <Centered role="status">{t('auto.d8c161cb', '正在读取差异…')}</Centered>
         )}
       </div>
     </div>,

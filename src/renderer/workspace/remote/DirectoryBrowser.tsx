@@ -12,6 +12,7 @@ import type { RemoteBrowseResult, RemoteDraft } from '../../../shared/api';
 import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../store';
 import { useRemoteState } from './remote-state';
+import { t } from '../../app/i18n';
 
 function crumbs(path: string): { name: string; path: string }[] {
   const parts = path.split('/').filter(Boolean);
@@ -162,18 +163,18 @@ export function DirectoryBrowser({
     <div className="grid min-h-0 grid-rows-[auto_auto_1fr_auto] overflow-hidden rounded-card border border-line">
       <div className="flex items-center gap-1.5 border-b border-line px-2 py-1.5">
         <button
-          aria-label="主目录"
+          aria-label={t('auto.6bff6a71', '主目录')}
           className="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:opacity-40"
           disabled={!home}
           onClick={() => home && onNavigate(home)}
-          title="主目录"
+          title={t('auto.6bff6a71', '主目录')}
           type="button"
         >
           <House className="size-3.5" />
         </button>
         {editing ? (
           <Input
-            aria-label="远端路径"
+            aria-label={t('auto.a4df6ede', '远端路径')}
             autoFocus
             className="h-7 font-mono text-xs"
             onBlur={() => setEditing(false)}
@@ -194,7 +195,7 @@ export function DirectoryBrowser({
           />
         ) : (
           <button
-            aria-label="编辑路径"
+            aria-label={t('auto.4ae9a0fa', '编辑路径')}
             className="flex h-7 min-w-0 flex-1 items-center overflow-hidden rounded-chip px-1 text-left font-mono text-xs hover:bg-hover"
             onClick={() => setEditing(true)}
             title={`${path}（点击输入路径）`}
@@ -227,10 +228,10 @@ export function DirectoryBrowser({
         <label className="relative w-32 shrink-0">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-ink-3" />
           <Input
-            aria-label="过滤目录"
+            aria-label={t('auto.041aa2f9', '过滤目录')}
             className="h-7 pl-7 text-xs"
             onChange={(event) => setFilter(event.target.value)}
-            placeholder="过滤"
+            placeholder={t('auto.9cb5e2a9', '过滤')}
             value={filter}
           />
         </label>
@@ -239,7 +240,7 @@ export function DirectoryBrowser({
       {recent.length > 0 ? (
         <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto border-b border-line px-2.5 py-1.5 text-2xs">
           <Clock className="size-3 shrink-0 text-ink-3" aria-hidden="true" />
-          <span className="shrink-0 text-ink-3">最近</span>
+          <span className="shrink-0 text-ink-3">{t('auto.997a5e6e', '最近')}</span>
           {recent.map((item) => (
             <button
               className="shrink-0 rounded-chip bg-hover px-1.5 py-0.5 font-mono text-ink-2 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
@@ -258,7 +259,7 @@ export function DirectoryBrowser({
 
       <ul
         aria-busy={loading}
-        aria-label="远端目录"
+        aria-label={t('auto.a8246588', '远端目录')}
         className="min-h-48 overflow-y-auto py-1 outline-none focus-visible:bg-hover/40"
         onKeyDown={onListKey}
         ref={listRef}
@@ -270,7 +271,7 @@ export function DirectoryBrowser({
             <div className="flex items-center gap-2 px-1">
               <FolderPlus className="size-4 shrink-0 text-ink-3" strokeWidth={1.8} />
               <Input
-                aria-label="新文件夹名称"
+                aria-label={t('auto.ae51764f', '新文件夹名称')}
                 autoFocus
                 className="h-7 text-xs"
                 onChange={(event) => setCreating(event.target.value)}
@@ -284,7 +285,7 @@ export function DirectoryBrowser({
                     setCreating(null);
                   }
                 }}
-                placeholder="新文件夹名称，回车创建"
+                placeholder={t('auto.d777c779', '新文件夹名称，回车创建')}
                 value={creating}
               />
             </div>
@@ -354,7 +355,9 @@ export function DirectoryBrowser({
           ))}
         {cached && directories.length === 0 && (
           <li className="px-3 py-2 text-xs text-ink-3">
-            {filter ? '没有匹配的目录。' : '此目录下没有子目录。'}
+            {filter
+              ? t('auto.9cbed28f', '没有匹配的目录。')
+              : t('auto.ab7d4d81', '此目录下没有子目录。')}
           </li>
         )}
         {error && (
@@ -374,7 +377,7 @@ export function DirectoryBrowser({
           type="button"
         >
           <FolderPlus className="size-3" />
-          新建文件夹
+          {t('auto.84244abc', '新建文件夹')}
         </button>
         <label className="flex items-center gap-1.5">
           <input
@@ -383,7 +386,7 @@ export function DirectoryBrowser({
             onChange={(event) => setShowHidden(event.target.checked)}
             type="checkbox"
           />
-          显示隐藏目录
+          {t('auto.c4db4fca', '显示隐藏目录')}
         </label>
       </div>
     </div>

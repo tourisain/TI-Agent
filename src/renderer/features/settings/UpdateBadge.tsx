@@ -3,6 +3,7 @@ import { useNavigationStore } from '../../navigation/view';
 import { cn } from '../../lib/utils';
 import { chromeIconButton } from '../../navigation/nav-styles';
 import { useUpdateState, pendingUpdate } from './update';
+import { t } from '../../app/i18n';
 
 /**
  * 排在标题栏左侧这一组的最右端：它是状态提示，插进前进/后退中间会把导航按钮拆散。
@@ -19,9 +20,9 @@ export function UpdateBadge() {
         chromeIconButton,
         '[-webkit-app-region:no-drag] ml-2 text-green hover:text-green',
       )}
-      aria-label="有可用的更新"
+      aria-label={t('auto.d7d50bdf', '有可用的更新')}
       onClick={() => useNavigationStore.getState().openSettings('general')}
-      title="有可用的更新"
+      title={t('auto.d7d50bdf', '有可用的更新')}
       type="button"
     >
       <CircleArrowUp className="size-4" strokeWidth={1.8} />

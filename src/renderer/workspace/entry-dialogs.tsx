@@ -21,6 +21,7 @@ import { showToast } from '../app/toasts';
 import { NewRemoteProjectDialog } from './remote/NewRemoteProjectDialog';
 import { dialogOverlay, dialogPanel } from '../components/ui/motion';
 import { cn } from '../lib/utils';
+import { t } from '../app/i18n';
 
 /** Radix Select 的 Item 不接受空串值，「我的内容」（根）用哨兵表示。 */
 const ROOT_SELECT_VALUE = '__root__';
@@ -168,7 +169,7 @@ export function EntryDialogs({
       } catch (error) {
         showToast({
           variant: 'error',
-          title: '已创建，但列表刷新失败',
+          title: t('auto.c5c98561', '已创建，但列表刷新失败'),
           description: errorText(error),
         });
       }
@@ -217,11 +218,13 @@ export function EntryDialogs({
                   onValueChange={(value) => setTarget(value === ROOT_SELECT_VALUE ? '' : value)}
                   value={target || ROOT_SELECT_VALUE}
                 >
-                  <SelectTrigger aria-label="目标文件夹" className="w-full">
-                    <SelectValue placeholder="选择项目" />
+                  <SelectTrigger aria-label={t('auto.388a187b', '目标文件夹')} className="w-full">
+                    <SelectValue placeholder={t('auto.682279bf', '选择项目')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ROOT_SELECT_VALUE}>我的内容</SelectItem>
+                    <SelectItem value={ROOT_SELECT_VALUE}>
+                      {t('auto.90c7cebe', '我的内容')}
+                    </SelectItem>
                     {workspace.entries
                       .filter(
                         (e) =>
@@ -238,12 +241,12 @@ export function EntryDialogs({
             )}
             {request && !['move', 'remove'].includes(request.action) && (
               <label className="grid gap-2 text-13">
-                名称
+                {t('auto.d44e9b3d', '名称')}
                 <Input
                   autoFocus
                   autoComplete="off"
                   type="text"
-                  aria-label="名称"
+                  aria-label={t('auto.d44e9b3d', '名称')}
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -254,7 +257,7 @@ export function EntryDialogs({
               <div className="grid gap-2">
                 <div aria-hidden="true" className="flex items-center gap-3 text-xs">
                   <span className="h-px flex-1 bg-border" />
-                  <span className="text-ink-3">或</span>
+                  <span className="text-ink-3">{t('auto.a2123d69', '或')}</span>
                   <span className="h-px flex-1 bg-border" />
                 </div>
                 <Button
@@ -264,7 +267,7 @@ export function EntryDialogs({
                   variant="secondary"
                 >
                   <FolderOpen />
-                  导入已有文件夹
+                  {t('auto.9af43227', '导入已有文件夹')}
                 </Button>
                 <Button
                   disabled={busy}
@@ -273,7 +276,7 @@ export function EntryDialogs({
                   variant="secondary"
                 >
                   <Cloud />
-                  新建远程项目
+                  {t('auto.c95f6075', '新建远程项目')}
                 </Button>
               </div>
             )}
@@ -284,14 +287,18 @@ export function EntryDialogs({
             )}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" disabled={busy} onClick={onClose}>
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button
                 type="submit"
                 disabled={busy}
                 variant={request?.action === 'remove' ? 'destructive' : undefined}
               >
-                {busy ? '处理中…' : request?.action === 'remove' ? '移除' : '确定'}
+                {busy
+                  ? t('auto.d3d21191', '处理中…')
+                  : request?.action === 'remove'
+                    ? t('auto.6135d415', '移除')
+                    : t('auto.fac2a67a', '确定')}
               </Button>
             </div>
           </form>

@@ -12,6 +12,7 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { markdownImageInsert } from './live-preview';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 /** Markdown 文件的图片粘贴/拖入：落盘到同目录 assets/，插入相对路径引用。 */
 const imageInsert = (entryId: string) =>
@@ -100,13 +101,13 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
                 void source.acquire(entryId, true).catch((cause) => setError(errorText(cause)));
               }}
             >
-              重试
+              {t('auto.b8784c8d', '重试')}
             </Button>
           </div>
         ) : (
           <>
             <LoaderCircle className="mr-2 size-4 animate-spin" />
-            正在打开…
+            {t('auto.821ffb8c', '正在打开…')}
           </>
         )}
       </div>
@@ -119,7 +120,7 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
         variant: 'error',
         title: errorTitle.open,
         description: errorText(cause),
-        action: { label: '重试', onClick: openExternally },
+        action: { label: t('auto.b8784c8d', '重试'), onClick: openExternally },
       }),
     );
 
@@ -128,7 +129,7 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-13 text-ink-3">
         <p>“{draft.content.title}”不是 UTF-8 文本，或超过 50 MB，无法在应用内打开。</p>
         <Button variant="secondary" onClick={openExternally}>
-          用默认程序打开
+          {t('auto.dc2dbbbe', '用默认程序打开')}
         </Button>
       </div>
     );
@@ -181,20 +182,20 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
           {error ?? draft.error}
           {error && (
             <button className="ml-3 underline" onClick={runReload}>
-              重试
+              {t('auto.b8784c8d', '重试')}
             </button>
           )}
           {draft.error && (
             <>
               <button className="ml-3 underline" onClick={() => void source.save(entryId)}>
-                重试保存
+                {t('auto.917e7504', '重试保存')}
               </button>
               {source.saveAsNewNote && (
                 <button
                   className="ml-3 underline"
                   onClick={() => source.saveAsNewNote?.(entryId, draft.text)}
                 >
-                  另存为新笔记
+                  {t('auto.73602318', '另存为新笔记')}
                 </button>
               )}
             </>
@@ -203,7 +204,10 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
       )}
       {draft.content.truncated && (
         <p className="shrink-0 border-b px-4 py-2 text-xs text-ink-3">
-          文件超过 1 MB，这里只读显示开头部分。要编辑完整内容请用外部编辑器打开。
+          {t(
+            'auto.c3273cbe',
+            '文件超过 1 MB，这里只读显示开头部分。要编辑完整内容请用外部编辑器打开。',
+          )}
         </p>
       )}
       {/* 模式切换换一个编辑器实例（key 不同）：即时渲染与源码各自保留撤销历史与光标。 */}
@@ -229,13 +233,15 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
         <Dialog.Portal>
           <Dialog.Overlay className={dialogOverlay} />
           <Dialog.Content className={cn(dialogPanel, 'max-w-md')}>
-            <Dialog.Title className="text-base font-semibold">重新载入</Dialog.Title>
+            <Dialog.Title className="text-base font-semibold">
+              {t('auto.35588dcb', '重新载入')}
+            </Dialog.Title>
             <Dialog.Description className="mt-2 text-xs text-ink-3">
-              重新载入会抛弃当前未保存的草稿，是否继续？
+              {t('auto.45d9181d', '重新载入会抛弃当前未保存的草稿，是否继续？')}
             </Dialog.Description>
             <div className="mt-4 flex justify-end gap-2">
               <Button onClick={() => setConfirmReload(false)} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button
                 onClick={() => {
@@ -244,7 +250,7 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
                 }}
                 variant="destructive"
               >
-                重新载入
+                {t('auto.35588dcb', '重新载入')}
               </Button>
             </div>
           </Dialog.Content>

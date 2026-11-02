@@ -5,6 +5,7 @@ import type { WorkspaceEntry } from '../../shared/api';
 import type { RemoteConnection } from '../../shared/remotes';
 import type { RemoteActivity } from './remote-activity';
 import { remoteDestination } from './remote-connections';
+import { t } from '../app/i18n';
 
 export function RemoteConnectionTip({
   project,
@@ -19,10 +20,10 @@ export function RemoteConnectionTip({
     <div className="grid gap-0.5 text-left font-normal">
       <span className="font-medium">{project.name}</span>
       <span>
-        {remoteDestination(connection) ?? '远程项目'}
+        {remoteDestination(connection) ?? t('auto.83ed097a', '远程项目')}
         {project.path ? ` · ${project.path}` : ''}
       </span>
-      {activity?.phase === 'connecting' && <span>正在连接…</span>}
+      {activity?.phase === 'connecting' && <span>{t('auto.8be0ea36', '正在连接…')}</span>}
       {/* 失败原因本身就是「读取失败 <路径>：<原因>」，这里原样给，不再套一层前缀。 */}
       {activity?.phase === 'failed' && <span>{activity.reason}</span>}
     </div>

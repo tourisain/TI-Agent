@@ -4,6 +4,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { parseUnifiedPatchHunks, type DiffRow } from '../../../shared/diff';
 import { Button } from '@/components/ui/button';
+import { t } from '../../app/i18n';
 
 // 每页约 500 个元素，限制渲染量且保留足够的上下文。
 const PAGE_ROWS = 500;
@@ -90,7 +91,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             size="sm"
             variant="outline"
           >
-            上一处改动
+            {t('auto.256af965', '上一处改动')}
           </Button>
           <span role="status">
             第 {cursor + 1} / {hunks.length} 处
@@ -101,7 +102,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             size="sm"
             variant="outline"
           >
-            下一处改动
+            {t('auto.b8e7b9db', '下一处改动')}
           </Button>
           <label className="ml-auto flex items-center gap-1.5">
             <input
@@ -109,7 +110,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
               onChange={(event) => setShowContext(event.target.checked)}
               type="checkbox"
             />
-            显示上下文
+            {t('auto.6531249b', '显示上下文')}
           </label>
         </div>
       )}
@@ -121,7 +122,7 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             disabled={page === 0}
             onClick={() => setPage(page - 1)}
           >
-            上一页
+            {t('auto.c9b9ae7a', '上一页')}
           </Button>
           <span role="status">
             第 {page + 1} / {pages} 页 · 共 {rows.length} 行
@@ -132,12 +133,12 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
             disabled={page + 1 === pages}
             onClick={() => setPage(page + 1)}
           >
-            下一页
+            {t('auto.8a8542f6', '下一页')}
           </Button>
         </div>
       )}
       <div
-        aria-label="文件差异"
+        aria-label={t('auto.8764e343', '文件差异')}
         className="min-w-0 overflow-x-auto font-mono text-2xs leading-5"
         role="table"
       >

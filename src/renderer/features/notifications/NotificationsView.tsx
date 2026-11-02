@@ -10,6 +10,7 @@ import {
 import type { NotificationFilter, NotificationItem, NotificationState } from '../../../shared/api';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,41 +103,46 @@ export function NotificationsView({
     <div className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-y-auto px-6 py-6 [scrollbar-width:none] max-md:px-4">
       <header className="flex items-center justify-between gap-3 border-b pb-4 max-md:items-start max-md:flex-col">
         <div className="flex items-baseline gap-2">
-          <h1 className="text-xl font-semibold tracking-tight">通知</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t('auto.4b6ded8a', '通知')}</h1>
           {state?.unreadCount ? (
             <span className="text-13 tabular-nums text-ink-3">{state.unreadCount} 未读</span>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <Button
-            aria-label="刷新通知"
+            aria-label={t('auto.b0183a65', '刷新通知')}
             disabled={loading}
             onClick={onRefresh}
             size="icon-sm"
-            title="刷新通知"
+            title={t('auto.b0183a65', '刷新通知')}
             variant="ghost"
           >
             <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
           </Button>
           <Button
-            aria-label="全部标为已读"
+            aria-label={t('auto.748ae692', '全部标为已读')}
             disabled={loading || !state?.unreadCount}
             onClick={onMarkAllRead}
             size="sm"
-            title="全部标为已读"
+            title={t('auto.748ae692', '全部标为已读')}
             variant="ghost"
           >
             <CheckCheck className="size-4" />
-            全部已读
+            {t('auto.231cbc43', '全部已读')}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="筛选通知类型" size="icon-sm" title="筛选通知类型" variant="ghost">
+              <Button
+                aria-label={t('auto.518a155e', '筛选通知类型')}
+                size="icon-sm"
+                title={t('auto.518a155e', '筛选通知类型')}
+                variant="ghost"
+              >
                 <SlidersHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>通知类型</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('auto.77717f1d', '通知类型')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup
                 onValueChange={(value) => setFilter(value as NotificationFilter)}
@@ -153,31 +159,33 @@ export function NotificationsView({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                aria-label="暂停通知"
+                aria-label={t('auto.2c501982', '暂停通知')}
                 disabled={loading}
                 size="icon-sm"
-                title="暂停通知"
+                title={t('auto.2c501982', '暂停通知')}
                 variant="ghost"
               >
                 <BellOff className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>暂停通知</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('auto.2c501982', '暂停通知')}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => onSnooze(snoozeUntil('30m'))}>
-                30 分钟
+                {t('auto.a01a28d1', '30 分钟')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onSnooze(snoozeUntil('1h'))}>
-                1 小时
+                {t('auto.5482d1ab', '1 小时')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onSnooze(snoozeUntil('tomorrow'))}>
-                明天早上 9 点
+                {t('auto.78a136af', '明天早上 9 点')}
               </DropdownMenuItem>
               {state?.snoozedUntil ? (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => onSnooze(null)}>恢复通知</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onSnooze(null)}>
+                    {t('auto.62d984c3', '恢复通知')}
+                  </DropdownMenuItem>
                 </>
               ) : null}
             </DropdownMenuContent>
@@ -210,7 +218,7 @@ export function NotificationsView({
         >
           <p>{error}</p>
           <Button className="mt-2" onClick={onRefresh} size="sm" variant="outline">
-            重试
+            {t('auto.b8784c8d', '重试')}
           </Button>
         </div>
       ) : null}
@@ -225,23 +233,30 @@ export function NotificationsView({
       ))}
 
       {(loading || initialLoading) && !state ? (
-        <p className="py-12 text-center text-13 text-ink-3">正在获取通知…</p>
+        <p className="py-12 text-center text-13 text-ink-3">
+          {t('auto.83a3c8a0', '正在获取通知…')}
+        </p>
       ) : null}
       {!loading && !state && !error && !initialLoading ? (
         <div className="py-12 text-center text-13 text-ink-3">
-          <p>通知服务暂不可用。</p>
+          <p>{t('auto.c37ab6dd', '通知服务暂不可用。')}</p>
           <Button className="mt-3" onClick={onRefresh} size="sm" variant="outline">
-            重新连接
+            {t('auto.68891ab3', '重新连接')}
           </Button>
         </div>
       ) : null}
       {state && !loading && items.length === 0 ? (
         <p className="py-12 text-center text-13 text-ink-3">
-          {filter === 'all' ? '暂时没有通知。' : `没有${filterLabels[filter]}通知。`}
+          {filter === 'all'
+            ? t('auto.9dbf2860', '暂时没有通知。')
+            : `没有${filterLabels[filter]}通知。`}
         </p>
       ) : null}
 
-      <section aria-label="通知列表" className="mt-4 flex flex-col gap-1 pb-6">
+      <section
+        aria-label={t('auto.228ee90a', '通知列表')}
+        className="mt-4 flex flex-col gap-1 pb-6"
+      >
         {state && state.totalCount > state.items.length && (
           <p className="text-xs text-ink-3">
             显示最近 {state.items.length} 条，共 {state.totalCount} 条通知。
@@ -272,7 +287,7 @@ export function NotificationsView({
                   {item.title}
                   {item.source === 'remote' ? (
                     <span className="ml-1.5 rounded-chip bg-inset px-1.5 py-0.5 align-middle text-2xs font-normal text-ink-3">
-                      服务
+                      {t('auto.ec309ab2', '服务')}
                     </span>
                   ) : null}
                 </span>
@@ -285,7 +300,7 @@ export function NotificationsView({
               </span>
               {!item.readAt ? (
                 <span
-                  aria-label="未读"
+                  aria-label={t('auto.4d0680f9', '未读')}
                   className="mt-1 size-2 shrink-0 rounded-full bg-ink"
                   role="status"
                 />
@@ -298,7 +313,7 @@ export function NotificationsView({
                 disabled={loading}
                 onClick={() => onMarkRead(item.id)}
                 size="icon-sm"
-                title="标为已读"
+                title={t('auto.82f35d89', '标为已读')}
                 variant="ghost"
               >
                 <Check className="size-4" />

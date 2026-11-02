@@ -1,6 +1,7 @@
 import type { CalendarEventColor } from '../../../shared/api';
 import { cn } from '../../lib/utils';
 import { eventPalette } from './timetable-format';
+import { t } from '../../app/i18n';
 
 /** 事件颜色选择行：日历新建事件与待办表单共用同一套候选色圆点。 */
 export function EventColorRow({
@@ -14,7 +15,7 @@ export function EventColorRow({
 }) {
   return (
     <div className={cn('flex h-11 items-center gap-2 px-3', className)}>
-      <span className="w-8 shrink-0 text-xs text-ink-3">颜色</span>
+      <span className="w-8 shrink-0 text-xs text-ink-3">{t('auto.070a8016', '颜色')}</span>
       <div className="flex flex-1 items-center gap-1.5">
         {eventPalette.map(({ key, label }) => (
           <button

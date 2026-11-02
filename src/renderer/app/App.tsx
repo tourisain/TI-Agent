@@ -33,6 +33,7 @@ import { errorText, useWorkspaceStore } from '../workspace/store';
 import { errorTitle, showToast } from './toasts';
 import { useNavigationStore, type MobileDrawer } from '../navigation/view';
 import { useNotifications } from './notifications';
+import { useLocaleStore, t } from './i18n';
 import { useAppearance } from './theme';
 import { WorkbenchShell } from '../workbench/WorkbenchShell';
 
@@ -104,6 +105,12 @@ export default function App() {
 
   const view = useNavigationStore((state) => state.view);
   const projectId = useNavigationStore((state) => state.projectId);
+  // 订阅界面语言：切语言时整棵树重渲染，模块级 t() 的译文随之更新（组件里用
+  // useI18n() 的那些自己会重渲染）。顺手把 html lang 摆对，读屏与浏览器才知道语言。
+  const locale = useLocaleStore((state) => state.locale);
+  useEffect(() => {
+    document.documentElement.lang = locale === 'en' ? 'en' : 'zh-CN';
+  }, [locale]);
   const canBack = useNavigationStore((state) => state.backStack.length > 0);
   const canForward = useNavigationStore((state) => state.forwardStack.length > 0);
   const todoRequest = useNavigationStore((state) => state.todoRequest);
@@ -299,7 +306,7 @@ export default function App() {
                 transition={{ duration: 0.16 }}
               >
                 {/* 视图切换层的错误边界：单个视图渲染崩溃降级为静态提示，可重试重挂载。 */}
-                <ErrorBoundary title="此视图遇到错误">
+                <ErrorBoundary title={t('auto.993b2ade', '此视图遇到错误')}>
                   {(view === 'workbench' || view === 'home') && (
                     <WorkbenchShell home={view === 'home'} />
                   )}
@@ -374,7 +381,7 @@ export default function App() {
           <main className="mx-auto w-full max-w-3xl px-6 pt-16">
             {setupError ? (
               <div className="mt-4 grid justify-items-start gap-3">
-                <h1 className="text-2xl font-semibold">能力拓展</h1>
+                <h1 className="text-2xl font-semibold">{t('auto.3b1d8a54', '能力拓展')}</h1>
                 <p role="alert" className="text-13 text-red">
                   {setupError}
                 </p>
@@ -384,12 +391,12 @@ export default function App() {
                     setSetupCheck((value) => value + 1);
                   }}
                 >
-                  重试
+                  {t('auto.b8784c8d', '重试')}
                 </Button>
               </div>
             ) : (
               <p role="status" className="sr-only">
-                正在启动…
+                {t('auto.43f3dc12', '正在启动…')}
               </p>
             )}
           </main>

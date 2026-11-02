@@ -29,6 +29,7 @@ import { monthLabel } from './todo-calendar';
 import { TodoDetail } from './TodoDetail';
 import { TodoSheet } from './TodoSheet';
 import { dateLabel } from './todo-format';
+import { t } from '../../app/i18n';
 
 const inputClass =
   'w-full rounded-control bg-field px-2.5 py-1.5 text-13 text-ink shadow-hairline outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus-visible:bg-surface focus-visible:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]';
@@ -53,10 +54,14 @@ function CalendarOptionRows({
     <>
       <EventColorRow onColorChange={onColorChange} value={color} />
       <div className="flex h-11 items-center gap-2 px-3">
-        <span className="w-8 shrink-0 text-xs text-ink-3">日历</span>
+        <span className="w-8 shrink-0 text-xs text-ink-3">{t('auto.a00f295c', '日历')}</span>
         <div className="flex flex-1 items-center justify-between gap-2">
-          <span className="text-13">写入日历</span>
-          <Switch checked={calendar} label="写入日历" onChange={onCalendarChange} />
+          <span className="text-13">{t('auto.a83fac4b', '写入日历')}</span>
+          <Switch
+            checked={calendar}
+            label={t('auto.a83fac4b', '写入日历')}
+            onChange={onCalendarChange}
+          />
         </div>
       </div>
     </>
@@ -87,8 +92,8 @@ function TodoComposer({
   const [color, setColor] = useState<CalendarEventColor>(item?.color ?? 'slate');
   return (
     <TodoSheet
-      label={item ? '编辑待办' : '新建待办'}
-      title={item ? '编辑待办' : '新建待办'}
+      label={item ? t('auto.2c279284', '编辑待办') : t('auto.6cb1f607', '新建待办')}
+      title={item ? t('auto.2c279284', '编辑待办') : t('auto.6cb1f607', '新建待办')}
       onClose={onCancel}
     >
       <form
@@ -110,13 +115,13 @@ function TodoComposer({
           className="h-10 px-0 text-15 font-medium"
           maxLength={200}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="例如：准备小组展示"
+          placeholder={t('auto.4ac3136e', '例如：准备小组展示')}
           value={title}
           variant="ghost"
         />
         <div className="grid divide-y overflow-hidden rounded-card border border-line">
           <div className="flex min-h-11 items-center gap-2 px-3">
-            <span className="w-8 shrink-0 text-xs text-ink-3">截止</span>
+            <span className="w-8 shrink-0 text-xs text-ink-3">{t('auto.fb37c618', '截止')}</span>
             <div className="min-w-0 flex-1">
               {dueAt === null ? (
                 <Button
@@ -125,7 +130,7 @@ function TodoComposer({
                   onClick={() => setDueAt(roundToMinute(new Date()))}
                 >
                   <Plus className="size-4" />
-                  设置截止时间
+                  {t('auto.48e1c9ff', '设置截止时间')}
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
@@ -138,7 +143,7 @@ function TodoComposer({
                     type="button"
                   >
                     <X className="size-3" />
-                    清除
+                    {t('auto.bce23772', '清除')}
                   </button>
                 </div>
               )}
@@ -152,11 +157,11 @@ function TodoComposer({
           />
         </div>
         <textarea
-          aria-label="备注"
+          aria-label={t('auto.daede988', '备注')}
           className={cn(inputClass, 'min-h-20 resize-y')}
           maxLength={10000}
           onChange={(event) => setNotes(event.target.value)}
-          placeholder="备注"
+          placeholder={t('auto.daede988', '备注')}
           rows={3}
           value={notes}
         />
@@ -164,23 +169,23 @@ function TodoComposer({
           {item && onDelete ? (
             <Button
               variant="ghost"
-              aria-label="删除待办"
-              title="删除待办"
+              aria-label={t('auto.9d366d53', '删除待办')}
+              title={t('auto.9d366d53', '删除待办')}
               disabled={busy}
               onClick={onDelete}
             >
               <Trash2 className="size-4" />
-              删除
+              {t('auto.2f9daa82', '删除')}
             </Button>
           ) : (
             <span />
           )}
           <div className="flex gap-2">
             <Button type="button" variant="ghost" onClick={onCancel}>
-              取消
+              {t('auto.2cd0f3be', '取消')}
             </Button>
             <Button disabled={busy || !title.trim()} type="submit">
-              保存
+              {t('auto.a3030bf8', '保存')}
             </Button>
           </div>
         </div>
@@ -258,7 +263,9 @@ export function TodoView({ request }: { request?: { id: string } }) {
   const items = state?.items.filter((item) => showCompleted || !todoCompleted(item.status)) ?? [];
   const openItem = (id: string) => {
     setDetailId(id);
-    void run(() => window.tiAgent!.todo.markRead(id), { failTitle: '标记已读失败' });
+    void run(() => window.tiAgent!.todo.markRead(id), {
+      failTitle: t('auto.fa3d0bf7', '标记已读失败'),
+    });
   };
   // 月份导航放在页头标题右侧，日历网格只负责展示。
   const stepMonth = (amount: number) =>
@@ -273,7 +280,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label="上个月"
+                aria-label={t('auto.f9e72722', '上个月')}
                 onClick={() => stepMonth(-1)}
               >
                 <ChevronLeft className="size-4" />
@@ -284,7 +291,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label="下个月"
+                aria-label={t('auto.3e0b6346', '下个月')}
                 onClick={() => stepMonth(1)}
               >
                 <ChevronRight className="size-4" />
@@ -295,8 +302,12 @@ export function TodoView({ request }: { request?: { id: string } }) {
         <div className="flex flex-wrap items-center gap-3">
           {/* 与「写入日历」同一 Switch 语言，替代原生 checkbox 的默认渲染。 */}
           <label className="flex items-center gap-2 text-xs text-ink-3">
-            <Switch checked={showCompleted} label="显示已完成" onChange={setShowCompleted} />
-            显示已完成
+            <Switch
+              checked={showCompleted}
+              label={t('auto.98b55ef2', '显示已完成')}
+              onChange={setShowCompleted}
+            />
+            {t('auto.98b55ef2', '显示已完成')}
           </label>
           <div className="flex gap-1">
             <Button
@@ -309,11 +320,11 @@ export function TodoView({ request }: { request?: { id: string } }) {
               }}
             >
               <Plus className="size-4" />
-              新建待办
+              {t('auto.6cb1f607', '新建待办')}
             </Button>
           </div>
           <div
-            aria-label="TODO 视图"
+            aria-label={t('auto.d1412564', 'TODO 视图')}
             className="flex items-center gap-0.5 rounded-control bg-inset p-0.5"
             role="group"
           >
@@ -324,7 +335,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
               onClick={() => setView('calendar')}
             >
               <CalendarDays className="size-4" />
-              日历
+              {t('auto.a00f295c', '日历')}
             </Button>
             <Button
               size="sm"
@@ -333,7 +344,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
               onClick={() => setView('list')}
             >
               <List className="size-4" />
-              列表
+              {t('auto.aedd6814', '列表')}
             </Button>
           </div>
         </div>
@@ -346,12 +357,16 @@ export function TodoView({ request }: { request?: { id: string } }) {
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
         {!state ? (
           <p className="py-8 text-center text-13 text-ink-3">
-            {window.tiAgent?.todo ? '正在加载…' : '请在 TI Agent 桌面端使用 TODO'}
+            {window.tiAgent?.todo
+              ? t('auto.21bd738e', '正在加载…')
+              : t('auto.f5dc73b8', '请在 TI Agent 桌面端使用 TODO')}
           </p>
         ) : view === 'calendar' ? (
           <TodoCalendar items={items} month={month} onOpenItem={(item) => openItem(item.id)} />
         ) : !items.length ? (
-          <p className="py-8 text-center text-13 text-ink-3">暂无符合条件的待办</p>
+          <p className="py-8 text-center text-13 text-ink-3">
+            {t('auto.2ddf7be1', '暂无符合条件的待办')}
+          </p>
         ) : (
           <ul className="space-y-1">
             {items.map((item) => {
@@ -391,11 +406,14 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         {item.title}
                       </span>
                       {!item.readAt && (
-                        <span aria-label="未读" className="size-1.5 shrink-0 rounded-full bg-ink" />
+                        <span
+                          aria-label={t('auto.4d0680f9', '未读')}
+                          className="size-1.5 shrink-0 rounded-full bg-ink"
+                        />
                       )}
                       {item.calendar && (
                         <span
-                          aria-label="已写入日历"
+                          aria-label={t('auto.1d8d50e8', '已写入日历')}
                           className="size-2 shrink-0 rounded-full"
                           style={{ backgroundColor: `var(--cal-${item.color ?? 'slate'}-bg)` }}
                         />
@@ -405,7 +423,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
                       个人待办 · {todoStatusLabels[item.status]}
                     </p>
                     <p className={cn('mt-1 text-xs', overdue ? 'text-red' : 'text-ink-3')}>
-                      {overdue ? '已过截止时间 · ' : ''}
+                      {overdue ? t('auto.8fab86bf', '已过截止时间 ·') : ''}
                       {dateLabel(item.dueAt)}
                     </p>
                   </button>
@@ -419,7 +437,11 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         aria-label={
                           item.calendar ? `取消写入日历 ${item.title}` : `写入日历 ${item.title}`
                         }
-                        title={item.calendar ? '取消写入日历' : '写入日历'}
+                        title={
+                          item.calendar
+                            ? t('auto.209b4c60', '取消写入日历')
+                            : t('auto.a83fac4b', '写入日历')
+                        }
                         onClick={() =>
                           void run(() =>
                             window.tiAgent!.todo.save({
@@ -442,7 +464,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         disabled={busy}
                         className={rowActionClass}
                         aria-label={`编辑 ${item.title}`}
-                        title="编辑"
+                        title={t('auto.05183656', '编辑')}
                         onClick={() => {
                           setDetailId(null);
                           setEditingId(item.id);
@@ -459,7 +481,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
                         disabled={busy}
                         className={rowActionClass}
                         aria-label={`删除 ${item.title}`}
-                        title="删除"
+                        title={t('auto.2f9daa82', '删除')}
                         onClick={() =>
                           void run(() => window.tiAgent!.todo.remove(item.id), {
                             failTitle: '删除待办失败',

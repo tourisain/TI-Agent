@@ -6,6 +6,7 @@ import { Resizer } from '../components/ui/resizer';
 import { cn } from '../lib/utils';
 import { useWorkbenchLayout } from './layout-store';
 import { TabGroup } from './TabGroup';
+import { t } from '../app/i18n';
 
 // 单组宽度下限 240（与目录默认宽度一致），避免正文被挤成窄条。
 // 高 64 ≈ 标签栏 h-10（40px）+ 少量正文；空间不足时下限退化为容器的一半。
@@ -78,7 +79,7 @@ export const SplitNodeView = memo(function SplitNodeView({
         <SplitNodeView node={node.children[0]!} path={[...path, 0]} onNewChat={onNewChat} />
       </div>
       <Resizer
-        label="调整分屏比例"
+        label={t('auto.d459e237', '调整分屏比例')}
         orientation={node.orientation}
         value={value}
         min={minimum}

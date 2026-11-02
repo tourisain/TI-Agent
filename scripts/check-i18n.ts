@@ -35,7 +35,11 @@ const literal = new Map<string, string>();
 let all = '';
 for (const dir of sources) {
   for (const file of walk(dir)) {
-    const text = fs.readFileSync(file, 'utf8');
+    // 注释里的示例不算调用点（否则文档里的 t('key', '中文') 会被当成漏译）。
+    const text = fs
+      .readFileSync(file, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
     all += `\n${text}`;
     for (const match of text.matchAll(usage)) literal.set(match[1]!, match[2]!);
   }
@@ -79,6 +83,9 @@ function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> 
   const byDirectory = new Map<string, number>();
   let total = 0;
   for (const file of walk(path.join(root, 'src/renderer'))) {
+    // 测试文件里的中文是断言与夹具，不是界面文案，不算覆盖率。
+    if (/\.(test|spec)\.tsx?$/.test(file) || file.includes(`${path.sep}__tests__${path.sep}`))
+      continue;
     const relative = path.relative(path.join(root, 'src/renderer'), file);
     const directory = relative.split(path.sep).slice(0, 2).join('/');
     let count = 0;
@@ -88,7 +95,10 @@ function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> 
         !trimmed ||
         trimmed.startsWith('//') ||
         trimmed.startsWith('*') ||
-        trimmed.startsWith('/*')
+        trimmed.startsWith('/*') ||
+        // JSX 注释（{/* … */}）是给维护者看的，不是界面文案。
+        trimmed.startsWith('{/*') ||
+        trimmed.startsWith('*}')
       )
         continue;
       if (!cjk.test(trimmed)) continue;
@@ -107,9 +117,12 @@ function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> 
  *
  * 门禁的意义是「不许再涨」：新文案可以先中文进来（英文字段还没补），
  * 但每做完一批翻译就把这个数调低，剩下的量一直掉。
- * shortcut: 3024 → 目标 0；每次批量翻译后改小这个数。
+ *
+ * 统计口径：源码里还写死的中文行（不含注释与 t() 的中文兜底）。这里面有一部分
+ * 已经被别的机制接管（labelKey 的兜底、错误标题目录、检索关键词），不是未翻译的界面文案。
+ * shortcut: 713 → 目标 0；每次批量翻译后改小这个数。
  */
-const MAX_HARDCODED_CJK_LINES = 3050;
+const MAX_HARDCODED_CJK_LINES = 750;
 
 const { total: cjkLines, byDirectory } = hardcodedCjkLines();
 console.log(

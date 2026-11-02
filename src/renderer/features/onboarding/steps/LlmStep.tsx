@@ -19,6 +19,7 @@ import { StepModelImportDialog } from './step-model-import';
 import { capModels } from './model-import';
 import { llmProviderPresets, findLlmPreset } from '../../../../shared/llm-presets';
 import type { LlmVerifyResult } from '../../../../shared/api';
+import { t } from '../../../app/i18n';
 
 /** 向导 · 模型服务步骤：选预设或自定义 OpenAI 兼容服务，可先检测连通性并导入模型列表。 */
 export function LlmStep({ onDone }: { onDone: () => void }) {
@@ -39,8 +40,8 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
   if (!window.tiAgent) {
     return (
       <DesktopOnlyNotice
-        description="模型服务的凭据不会暴露给浏览器。"
-        title="模型服务仅在 TI Agent 桌面端可用"
+        description={t('auto.30a2cfd0', '模型服务的凭据不会暴露给浏览器。')}
+        title={t('auto.776eac6f', '模型服务仅在 TI Agent 桌面端可用')}
       />
     );
   }
@@ -118,9 +119,11 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
       }}
     >
       <header className="grid gap-2">
-        <h2 className="text-2xl font-semibold tracking-tight">配置模型服务</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">
+          {t('auto.b39f5f4e', '配置模型服务')}
+        </h2>
         <p className="text-13 leading-relaxed text-ink-3">
-          选择服务商或自定义 OpenAI 兼容端点，密钥加密保存于本机。
+          {t('auto.e9734ea0', '选择服务商或自定义 OpenAI 兼容端点，密钥加密保存于本机。')}
         </p>
       </header>
       <StepGuide
@@ -129,7 +132,11 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
             title: '选择服务商',
             content: (
               <div className="grid gap-4">
-                <StepSelect label="服务商" onValueChange={applyPreset} value={presetId}>
+                <StepSelect
+                  label={t('auto.a573affa', '服务商')}
+                  onValueChange={applyPreset}
+                  value={presetId}
+                >
                   {llmProviderPresets.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.name}
@@ -148,17 +155,21 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                     >
                       <div className="grid gap-4">
                         <label className="grid gap-2">
-                          <span className="text-13 font-medium text-ink-2">名称</span>
+                          <span className="text-13 font-medium text-ink-2">
+                            {t('auto.d44e9b3d', '名称')}
+                          </span>
                           <StepInput
                             autoComplete="off"
                             onChange={(event) => setName(event.target.value)}
-                            placeholder="给这个服务起个名字"
+                            placeholder={t('auto.3d091b25', '给这个服务起个名字')}
                             required
                             value={name}
                           />
                         </label>
                         <label className="grid gap-2">
-                          <span className="text-13 font-medium text-ink-2">API 地址</span>
+                          <span className="text-13 font-medium text-ink-2">
+                            {t('auto.d94c3fb8', 'API 地址')}
+                          </span>
                           <StepInput
                             autoComplete="off"
                             onChange={(event) => setBaseUrl(event.target.value)}
@@ -186,7 +197,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                       rel="noreferrer"
                       target="_blank"
                     >
-                      获取密钥
+                      {t('auto.4ab9f5af', '获取密钥')}
                       <ExternalLink className="size-3" aria-hidden="true" />
                     </a>
                   </div>
@@ -204,11 +215,11 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                   />
                   <div className="absolute inset-y-0 right-0.5 flex items-center gap-1">
                     <button
-                      aria-label="检测连接"
+                      aria-label={t('auto.ab4acf8e', '检测连接')}
                       className="grid size-7 place-items-center rounded-control text-ink-3 transition-colors hover:bg-hover hover:text-ink-2 disabled:cursor-not-allowed disabled:opacity-40"
                       disabled={verifyBusy || !effectiveBaseUrl}
                       onClick={() => void verify()}
-                      title="检测连接"
+                      title={t('auto.ab4acf8e', '检测连接')}
                       type="button"
                     >
                       {verifyBusy ? (
@@ -218,10 +229,18 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                       )}
                     </button>
                     <button
-                      aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
+                      aria-label={
+                        showKey
+                          ? t('auto.86b7355e', '隐藏 API Key')
+                          : t('auto.f2bdc884', '显示 API Key')
+                      }
                       className="grid size-7 place-items-center rounded-control text-ink-3 transition-colors hover:bg-hover hover:text-ink-2"
                       onClick={() => setShowKey((value) => !value)}
-                      title={showKey ? '隐藏 API Key' : '显示 API Key'}
+                      title={
+                        showKey
+                          ? t('auto.86b7355e', '隐藏 API Key')
+                          : t('auto.f2bdc884', '显示 API Key')
+                      }
                       type="button"
                     >
                       {showKey ? (
@@ -277,9 +296,9 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                   disabled={models.length === 0}
                   // 空模型列表（自定义未检测）与就绪态间切换时重挂载，避免受控值 undefined 化。
                   key={models.length === 0 ? 'empty' : 'ready'}
-                  label="模型"
+                  label={t('auto.c98e118e', '模型')}
                   onValueChange={setModel}
-                  placeholder="先检测连接，导入可用模型"
+                  placeholder={t('auto.6fd12c7c', '先检测连接，导入可用模型')}
                   value={model === '' ? undefined : model}
                 >
                   {models.map((item) => (
@@ -290,7 +309,7 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                 </StepSelect>
                 {custom && models.length === 0 && (
                   <span className="text-xs text-ink-3">
-                    自定义服务没有预设模型，检测后从列表导入。
+                    {t('auto.b96d39c1', '自定义服务没有预设模型，检测后从列表导入。')}
                   </span>
                 )}
                 {error && (
@@ -299,11 +318,11 @@ export function LlmStep({ onDone }: { onDone: () => void }) {
                   </p>
                 )}
                 <StepButton
-                  busyLabel="保存中…"
+                  busyLabel={t('auto.ff509c9b', '保存中…')}
                   disabled={models.length === 0}
-                  idleLabel="保存并完成"
+                  idleLabel={t('auto.298aa253', '保存并完成')}
                   state={state}
-                  successLabel="已保存，完成设置"
+                  successLabel={t('auto.b760128d', '已保存，完成设置')}
                 />
               </div>
             ),

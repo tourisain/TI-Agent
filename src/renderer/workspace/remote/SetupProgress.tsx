@@ -6,6 +6,7 @@ import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import type { RemoteSetupProgress, RemoteSetupStep } from '../../../shared/api';
+import { t } from '../../app/i18n';
 
 const stepLabels: Record<RemoteSetupStep, string> = {
   probe: '探测',
@@ -108,11 +109,11 @@ export function SetupProgress({
           </p>
           <div className="flex gap-2 pt-1.5 pl-5.5">
             <Button onClick={onRetry} size="sm" type="button" variant="secondary">
-              重试
+              {t('auto.b8784c8d', '重试')}
             </Button>
             {onEdit && (
               <Button onClick={onEdit} size="sm" type="button" variant="ghost">
-                编辑连接
+                {t('auto.a7f143e0', '编辑连接')}
               </Button>
             )}
           </div>
@@ -172,7 +173,7 @@ export function SetupProgress({
       {uploading && upload.bytes && (
         <div className="grid gap-1">
           <div
-            aria-label="上传 helper"
+            aria-label={t('auto.e900398f', '上传 helper')}
             aria-valuemax={upload.bytes.total}
             aria-valuemin={0}
             aria-valuenow={upload.bytes.sent}
@@ -203,7 +204,7 @@ export function SetupProgress({
               !expanded && '-rotate-90',
             )}
           />
-          详细日志
+          {t('auto.afe5fbb9', '详细日志')}
         </button>
         {expanded && (
           <div
@@ -212,7 +213,7 @@ export function SetupProgress({
             role="log"
           >
             {lines.length === 0 ? (
-              <p className="text-ink-3">等待服务器响应…</p>
+              <p className="text-ink-3">{t('auto.83c3c583', '等待服务器响应…')}</p>
             ) : (
               lines.map((line, index) => (
                 <p

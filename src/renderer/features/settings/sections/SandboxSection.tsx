@@ -7,6 +7,7 @@ import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
+import { t } from '../../../app/i18n';
 import {
   DEFAULT_SANDBOX_TIER,
   SANDBOX_TIERS,
@@ -60,7 +61,11 @@ export function SandboxSection() {
       setKernel(capability);
       setKernelTier(kernelSetting);
     } catch (cause) {
-      showToast({ variant: 'error', title: '读取执行权限失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.e6e6614e', '读取执行权限失败'),
+        description: errorText(cause),
+      });
     }
   }, []);
 
@@ -76,8 +81,8 @@ export function SandboxSection() {
       setTier(await api.settings.setSandboxTier(next));
       showToast({
         variant: 'success',
-        title: '权限档位已更新',
-        description: '新开的会话按新档位执行；已经开着的会话仍沿用旧档位。',
+        title: t('auto.8367ea60', '权限档位已更新'),
+        description: t('auto.b1a5f1cd', '新开的会话按新档位执行；已经开着的会话仍沿用旧档位。'),
       });
     } catch (cause) {
       showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
@@ -94,8 +99,11 @@ export function SandboxSection() {
       setKernelTier(await api.settings.setKernelTier(next));
       showToast({
         variant: 'success',
-        title: '内核沙箱档位已更新',
-        description: '新开的会话按新档位执行；系统不支持时会自动退回低完整性档。',
+        title: t('auto.20490583', '内核沙箱档位已更新'),
+        description: t(
+          'auto.a3583a7d',
+          '新开的会话按新档位执行；系统不支持时会自动退回低完整性档。',
+        ),
       });
     } catch (cause) {
       showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
@@ -137,7 +145,11 @@ export function SandboxSection() {
       });
       if (result.ok) void refresh();
     } catch (cause) {
-      showToast({ variant: 'error', title: '回滚失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.c859b98a', '回滚失败'),
+        description: errorText(cause),
+      });
     } finally {
       setBusy(false);
     }
@@ -149,13 +161,16 @@ export function SandboxSection() {
     <>
       <div className="grid gap-2">
         <SettingsGroup
-          description="命令与文件读写的管控强度。应用层规则给模型快速反馈，内核沙箱由操作系统兜底。"
-          title="执行权限"
+          description={t(
+            'auto.fbd34515',
+            '命令与文件读写的管控强度。应用层规则给模型快速反馈，内核沙箱由操作系统兜底。',
+          )}
+          title={t('auto.a504543d', '执行权限')}
         >
           <SettingRow
-            description={current?.description ?? '正在读取…'}
+            description={current?.description ?? t('auto.86b6d0d6', '正在读取…')}
             settingId="sandbox-tier"
-            title="权限档位"
+            title={t('auto.99464153', '权限档位')}
           >
             <SegmentedControl
               labels={tierLabels}
@@ -176,19 +191,26 @@ export function SandboxSection() {
                           ? ' AppContainer 容器'
                           : ' Job Object 进程限额'
                     }运行。`
-                  : `${kernel.platform}：未启用 —— ${kernel.reason ?? '不可用'}`
+                  : `${kernel.platform}：未启用 —— ${kernel.reason ?? t('auto.460b3574', '不可用')}`
             }
             settingId="kernel-sandbox"
-            title="内核沙箱"
+            title={t('auto.0de91e62', '内核沙箱')}
           >
             <StatusPill tone={kernel?.available ? 'green' : 'neutral'}>
-              {kernel === null ? '读取中' : kernel.available ? '已启用' : '未启用'}
+              {kernel === null
+                ? t('auto.465c03b2', '读取中')
+                : kernel.available
+                  ? t('auto.dfb80223', '已启用')
+                  : t('auto.f95ea7f4', '未启用')}
             </StatusPill>
           </SettingRow>
           <SettingRow
-            description="内核隔离强度：进程限额由内核限制进程数、内存与存活时间；AppContainer 再挡读（命令读不到未授权的目录），需要系统支持，不支持时自动退回。"
+            description={t(
+              'auto.8a002c0e',
+              '内核隔离强度：进程限额由内核限制进程数、内存与存活时间；AppContainer 再挡读（命令读不到未授权的目录），需要系统支持，不支持时自动退回。',
+            )}
             settingId="kernel-tier"
-            title="内核档位"
+            title={t('auto.091a85b2', '内核档位')}
           >
             <SegmentedControl
               disabled={busy || kernelTier === null}
@@ -210,23 +232,28 @@ export function SandboxSection() {
                 size="sm"
                 variant="secondary"
               >
-                {keepAll ? '只留 10 条' : '保留全部'}
+                {keepAll ? t('auto.66788dcc', '只留 10 条') : t('auto.45193788', '保留全部')}
               </Button>
               <Button disabled={busy} onClick={() => void refresh()} size="sm" variant="secondary">
-                刷新
+                {t('auto.aee88743', '刷新')}
               </Button>
             </div>
           }
-          description="最近的命令与文件操作记录，写在本机不上传。默认只保留最新的 10 条，其余自动删除；文件改动可以回滚。"
-          title="执行审计"
+          description={t(
+            'auto.9ddeca55',
+            '最近的命令与文件操作记录，写在本机不上传。默认只保留最新的 10 条，其余自动删除；文件改动可以回滚。',
+          )}
+          title={t('auto.a6f2fbd7', '执行审计')}
         >
           {events === null ? (
-            <SettingRow settingId="audit-list" title="正在读取…">
+            <SettingRow settingId="audit-list" title={t('auto.86b6d0d6', '正在读取…')}>
               <span />
             </SettingRow>
           ) : events.length === 0 ? (
-            <SettingRow settingId="audit-list" title="还没有记录">
-              <span className="text-xs text-ink-3">Agent 执行命令或读写文件后会出现在这里。</span>
+            <SettingRow settingId="audit-list" title={t('auto.359172f7', '还没有记录')}>
+              <span className="text-xs text-ink-3">
+                {t('auto.1c1f04f6', 'Agent 执行命令或读写文件后会出现在这里。')}
+              </span>
             </SettingRow>
           ) : (
             events.map((event) => (
@@ -272,12 +299,12 @@ function AuditRow({
       }
     >
       <StatusPill tone={event.allowed ? 'green' : 'red'}>
-        {event.allowed ? '已放行' : '已拦下'}
+        {event.allowed ? t('auto.78de59f6', '已放行') : t('auto.12c997ce', '已拦下')}
       </StatusPill>
       {rollbackable && (
         <Button disabled={busy} onClick={() => onRollback(event.id)} size="sm" variant="secondary">
           <RotateCcw />
-          回滚
+          {t('auto.6518e21a', '回滚')}
         </Button>
       )}
     </SettingRow>

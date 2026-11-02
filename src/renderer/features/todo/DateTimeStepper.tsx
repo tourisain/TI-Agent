@@ -1,4 +1,5 @@
 import { StepperControl } from '../../components/ui/stepper';
+import { t } from '../../app/i18n';
 
 type StepperField = 'year' | 'month' | 'day' | 'hour' | 'minute';
 
@@ -52,11 +53,11 @@ export function DateTimeStepper({
 }) {
   const pad = (input: number) => `${input}`.padStart(2, '0');
   const columns: { display: string; field: StepperField; label: string }[] = [
-    { display: `${value.getFullYear()}年`, field: 'year', label: '年份' },
-    { display: `${value.getMonth() + 1}月`, field: 'month', label: '月份' },
-    { display: `${value.getDate()}日`, field: 'day', label: '日期' },
-    { display: `${pad(value.getHours())}时`, field: 'hour', label: '小时' },
-    { display: `${pad(value.getMinutes())}分`, field: 'minute', label: '分钟' },
+    { display: `${value.getFullYear()}年`, field: 'year', label: t('auto.bff0b9e4', '年份') },
+    { display: `${value.getMonth() + 1}月`, field: 'month', label: t('auto.a27822d1', '月份') },
+    { display: `${value.getDate()}日`, field: 'day', label: t('auto.70d0c1b3', '日期') },
+    { display: `${pad(value.getHours())}时`, field: 'hour', label: t('auto.3b6fefc5', '小时') },
+    { display: `${pad(value.getMinutes())}分`, field: 'minute', label: t('auto.bd957bc4', '分钟') },
   ];
   return (
     // flex-wrap：字体缩放或窄容器放不下五个字段时自动换行。

@@ -13,6 +13,7 @@ import { cn } from '../../../../lib/utils';
 import { dialogOverlay, dialogPanel } from '../../../../components/ui/motion';
 import { SectionHeader } from '../../SectionHeader';
 import { SettingsGroup } from '../../SettingsGroup';
+import { t } from '../../../../app/i18n';
 
 const ORIGINS = ['builtin', 'user', 'package', 'project'] as const;
 const ORIGIN_LABELS: Record<SkillOrigin, string> = {
@@ -121,7 +122,11 @@ export function SkillsTab() {
     } catch (cause) {
       refresh();
       if (!cancelRequested.current)
-        showToast({ variant: 'error', title: '组件安装未完成', description: errorText(cause) });
+        showToast({
+          variant: 'error',
+          title: t('auto.066e1d0b', '组件安装未完成'),
+          description: errorText(cause),
+        });
     } finally {
       setInstalling(false);
     }
@@ -146,7 +151,7 @@ export function SkillsTab() {
     } catch (cause) {
       showToast({
         variant: 'error',
-        title: 'Python 运行时安装未完成',
+        title: t('auto.f366cef3', 'Python 运行时安装未完成'),
         description: errorText(cause),
       });
     } finally {
@@ -157,7 +162,7 @@ export function SkillsTab() {
   const copyPythonPath = () => {
     if (!python?.path) return;
     void navigator.clipboard.writeText(python.path).then(
-      () => showToast({ variant: 'success', title: '已复制 Python 路径' }),
+      () => showToast({ variant: 'success', title: t('auto.9289d11b', '已复制 Python 路径') }),
       (cause: unknown) =>
         showToast({ variant: 'error', title: errorTitle.copy, description: errorText(cause) }),
     );
@@ -183,18 +188,20 @@ export function SkillsTab() {
 
   // 目录可能已被删除，reveal 失败要经 toast 提示。
   const reveal = (skill: SkillView) => {
-    void window.tiAgent?.capability
-      .revealSkill(skill.id)
-      .catch((cause) =>
-        showToast({ variant: 'error', title: '打开所在位置失败', description: errorText(cause) }),
-      );
+    void window.tiAgent?.capability.revealSkill(skill.id).catch((cause) =>
+      showToast({
+        variant: 'error',
+        title: t('auto.8516fac2', '打开所在位置失败'),
+        description: errorText(cause),
+      }),
+    );
   };
 
   if (!window.tiAgent) {
     return (
       <div className="grid gap-10">
         <SectionHeader title="Skills" />
-        <p className="text-13 text-ink-3">Skills 仅在桌面端可用。</p>
+        <p className="text-13 text-ink-3">{t('auto.fc8c5e4e', 'Skills 仅在桌面端可用。')}</p>
       </div>
     );
   }
@@ -207,7 +214,12 @@ export function SkillsTab() {
     <div className="grid gap-10">
       <SectionHeader
         action={
-          <Button aria-label="刷新技能列表" onClick={refresh} size="icon-sm" variant="ghost">
+          <Button
+            aria-label={t('auto.4f5b0e56', '刷新技能列表')}
+            onClick={refresh}
+            size="icon-sm"
+            variant="ghost"
+          >
             <RefreshCw />
           </Button>
         }
@@ -224,30 +236,33 @@ export function SkillsTab() {
           <span className="text-xs tabular-nums text-ink-3">{visible.length} 项</span>
         </div>
       )}
-      <SettingsGroup title="Python 运行时">
+      <SettingsGroup title={t('auto.60ca90a2', 'Python 运行时')}>
         <div className="flex items-center justify-between gap-4 border-b py-3 last:border-0">
           <div className="grid min-w-0 gap-0.5">
             <strong className="text-13">{python ? `Python ${python.version}` : 'Python'}</strong>
             <span className="truncate font-mono text-xs text-ink-3" title={python?.path}>
-              {python?.ready ? python.path : '未安装'}
+              {python?.ready ? python.path : t('auto.156219e3', '未安装')}
             </span>
             <span className="text-xs text-ink-3">
-              装好后 python 命令在终端与 Agent 的 bash 里都能用；文档解析组件用的也是它。
+              {t(
+                'auto.f833815d',
+                '装好后 python 命令在终端与 Agent 的 bash 里都能用；文档解析组件用的也是它。',
+              )}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {python?.ready ? (
               <Button
-                aria-label="复制 Python 路径"
+                aria-label={t('auto.49cd156f', '复制 Python 路径')}
                 onClick={copyPythonPath}
                 size="sm"
                 variant="ghost"
               >
-                复制路径
+                {t('auto.b97c49ac', '复制路径')}
               </Button>
             ) : (
               <Button disabled={pythonBusy} onClick={() => void installPython()} size="sm">
-                {pythonBusy ? '安装中…' : '安装'}
+                {pythonBusy ? t('auto.19658d9f', '安装中…') : t('auto.e8f88f51', '安装')}
               </Button>
             )}
           </div>
@@ -256,7 +271,9 @@ export function SkillsTab() {
       {skills !== null && skills.length === 0 && (
         <SettingsGroup>
           <div className="grid gap-1 py-3.5">
-            <span className="text-13 font-medium text-ink">还没有发现 Skill</span>
+            <span className="text-13 font-medium text-ink">
+              {t('auto.83c58a82', '还没有发现 Skill')}
+            </span>
             <span className="text-xs leading-relaxed text-ink-3">
               在用户主目录的 .ti-agent/skills 或 .agents/skills，或项目里的
               .agents/skills、.agent/skills 放入包含 SKILL.md 的子文件夹（frontmatter 带 name 与
@@ -267,7 +284,7 @@ export function SkillsTab() {
       )}
       {skills !== null && skills.length > 0 && visible.length === 0 && (
         <SettingsGroup>
-          <p className="py-3.5 text-13 text-ink-3">该范围下没有 Skill。</p>
+          <p className="py-3.5 text-13 text-ink-3">{t('auto.df9c53f9', '该范围下没有 Skill。')}</p>
         </SettingsGroup>
       )}
       {groups.map((group) => (
@@ -292,7 +309,7 @@ export function SkillsTab() {
                   <div className="grid min-w-0 gap-0.5">
                     <strong className="truncate text-13">{skill.name}</strong>
                     <span className="truncate text-xs text-ink-3" title={skill.description}>
-                      {skill.description || '（无描述）'}
+                      {skill.description || t('auto.0042f188', '（无描述）')}
                     </span>
                     <span className="truncate font-mono text-xs text-ink-3" title={skill.path}>
                       {skill.path}
@@ -308,11 +325,11 @@ export function SkillsTab() {
                           role="status"
                           title={skill.dependency.error}
                         >
-                          {skill.dependency.error ?? '组件安装失败'}
+                          {skill.dependency.error ?? t('auto.a768ca56', '组件安装失败')}
                         </span>
                       ) : (
                         <span className="text-xs text-ink-3" role="status">
-                          {skill.dependency.phase ?? '需要安装文档解析组件'}
+                          {skill.dependency.phase ?? t('auto.a8574a25', '需要安装文档解析组件')}
                         </span>
                       ))}
                     {skill.dependency?.status === 'installing' && skill.dependency.total ? (
@@ -330,7 +347,7 @@ export function SkillsTab() {
                     aria-label={`查看 ${skill.name}`}
                     onClick={() => setViewing(skill)}
                     size="icon-sm"
-                    title="查看 SKILL.md"
+                    title={t('auto.e4000bbd', '查看 SKILL.md')}
                     variant="ghost"
                   >
                     <FileText />
@@ -339,7 +356,7 @@ export function SkillsTab() {
                     aria-label={`打开 ${skill.name} 所在位置`}
                     onClick={() => reveal(skill)}
                     size="icon-sm"
-                    title="打开所在位置"
+                    title={t('auto.59389c27', '打开所在位置')}
                     variant="ghost"
                   >
                     <FolderOpen />
@@ -349,7 +366,11 @@ export function SkillsTab() {
                     disabled={!!skill.dependency}
                     onClick={() => setUploading(skill)}
                     size="icon-sm"
-                    title={skill.dependency ? '此组件仅在本机使用' : '上传到远端项目'}
+                    title={
+                      skill.dependency
+                        ? t('auto.21e1a14e', '此组件仅在本机使用')
+                        : t('auto.9495198b', '上传到远端项目')
+                    }
                     variant="ghost"
                   >
                     <CloudUpload />
@@ -361,11 +382,13 @@ export function SkillsTab() {
                         variant="ghost"
                         onClick={() => void cancelInstallation(skill.name)}
                       >
-                        取消安装
+                        {t('auto.191a09e3', '取消安装')}
                       </Button>
                     ) : (
                       <Button size="sm" onClick={() => void install(skill)}>
-                        {skill.dependency.status === 'error' ? '重试安装' : '安装并启用'}
+                        {skill.dependency.status === 'error'
+                          ? t('auto.a6884839', '重试安装')
+                          : t('auto.a8ef0dcc', '安装并启用')}
                       </Button>
                     )
                   ) : (
@@ -446,7 +469,7 @@ function SkillContentView({
             {content === null && !error ? (
               <p className="flex items-center gap-2 text-xs text-ink-3" role="status">
                 <LoaderCircle className="size-4 animate-spin" />
-                正在读取…
+                {t('auto.86b6d0d6', '正在读取…')}
               </p>
             ) : (
               <pre className="font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-ink-2">
@@ -462,10 +485,10 @@ function SkillContentView({
           <div className="mt-3 flex items-center justify-end gap-2">
             <Button onClick={onReveal} size="sm" variant="ghost">
               <FolderOpen />
-              打开所在位置
+              {t('auto.59389c27', '打开所在位置')}
             </Button>
             <Button onClick={onClose} size="sm" variant="secondary">
-              关闭
+              {t('auto.3fd47edc', '关闭')}
             </Button>
           </div>
         </Dialog.Content>
@@ -495,7 +518,12 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
       const message = errorText(cause);
       const exists = message.startsWith(REMOTE_EXISTS_PREFIX);
       setConflict(exists);
-      if (!exists) showToast({ variant: 'error', title: '上传失败', description: message });
+      if (!exists)
+        showToast({
+          variant: 'error',
+          title: t('auto.219481a6', '上传失败'),
+          description: message,
+        });
     } finally {
       setBusy(false);
     }
@@ -506,7 +534,9 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
       <Dialog.Portal>
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-md overflow-y-auto')}>
-          <Dialog.Title className="text-base font-semibold">上传到远端项目</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.9495198b', '上传到远端项目')}
+          </Dialog.Title>
           <Dialog.Description className="mt-1 text-xs leading-relaxed text-ink-3">
             把技能 {skill.name} 的目录（含附属文件）上传到远端项目的 .ti-agent/skills/{skill.name}
             /，远端会话即可使用。
@@ -516,7 +546,7 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
               已上传 {uploaded.files} 个文件到 {uploaded.path}
             </p>
           ) : projects.length === 0 ? (
-            <p className="mt-4 text-xs text-ink-3">还没有远端项目。</p>
+            <p className="mt-4 text-xs text-ink-3">{t('auto.0ece6612', '还没有远端项目。')}</p>
           ) : (
             <ul className="mt-4 grid gap-1">
               {projects.map((entry) => (
@@ -550,7 +580,9 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
           )}
           <div className="mt-4 flex items-center justify-end gap-2">
             {conflict && !uploaded && (
-              <span className="mr-auto text-xs text-ink-2">远端已有同名技能，覆盖吗？</span>
+              <span className="mr-auto text-xs text-ink-2">
+                {t('auto.ba4724f4', '远端已有同名技能，覆盖吗？')}
+              </span>
             )}
             {!uploaded &&
               (conflict ? (
@@ -560,16 +592,16 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
                   size="sm"
                   variant="destructive"
                 >
-                  覆盖
+                  {t('auto.4ce4c98e', '覆盖')}
                 </Button>
               ) : (
                 <Button disabled={busy || !project} onClick={() => void upload(false)} size="sm">
                   {busy && <LoaderCircle className="animate-spin" />}
-                  {busy ? '上传中…' : '上传'}
+                  {busy ? t('auto.ce1c9d61', '上传中…') : t('auto.9e07e3c0', '上传')}
                 </Button>
               ))}
             <Button disabled={busy} onClick={onClose} size="sm" variant="ghost">
-              关闭
+              {t('auto.3fd47edc', '关闭')}
             </Button>
           </div>
         </Dialog.Content>

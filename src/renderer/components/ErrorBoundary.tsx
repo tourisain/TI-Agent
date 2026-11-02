@@ -4,6 +4,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from './ui/button';
 import { errorTitle, showToast } from '../app/toasts';
 import { errorText } from '../workspace/store';
+import { t } from '../app/i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -42,7 +43,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const details = [`${error.name}: ${error.message}`, error.stack].filter(Boolean).join('\n\n');
     try {
       await navigator.clipboard.writeText(details);
-      showToast({ variant: 'success', title: '已复制错误详情' });
+      showToast({ variant: 'success', title: t('auto.029012ee', '已复制错误详情') });
     } catch (cause) {
       showToast({ variant: 'error', title: errorTitle.copy, description: errorText(cause) });
     }
@@ -56,15 +57,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
         role="alert"
       >
-        <p className="text-13 text-ink-3">{this.props.title ?? '此标签遇到错误'}</p>
+        <p className="text-13 text-ink-3">
+          {this.props.title ?? t('auto.a98adbd1', '此标签遇到错误')}
+        </p>
         {/* 只显示消息：堆栈太长，糊在页面上没法读；完整细节走「复制详情」。 */}
         <p className="max-w-md text-xs text-ink-2 [overflow-wrap:anywhere]">{error.message}</p>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={this.retry}>
-            重试
+            {t('auto.b8784c8d', '重试')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void this.copyDetails()}>
-            复制详情
+            {t('auto.347aa91c', '复制详情')}
           </Button>
         </div>
       </div>

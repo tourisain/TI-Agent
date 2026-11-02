@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { Explorer, type ExplorerItem } from '../components/ui/explorer';
 import { useWorkspaceStore } from '../workspace/store';
+import { t } from '../app/i18n';
 
 /** 视频扩展名：这些文件由「视频」页承载。 */
 const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv']);
@@ -76,7 +77,7 @@ export function GeneratedFilesTree({
     <Explorer
       expanded={expanded}
       items={items}
-      label="本机文件"
+      label={t('auto.c8ba484e', '本机文件')}
       onExpand={onExpand}
       onOpenToSide={onOpenToSide}
       onSelect={onOpen}

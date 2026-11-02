@@ -13,6 +13,7 @@ import { CodeViewer } from './CodeViewer';
 import { useContentLoader, type LoadedDocument } from './loader';
 import { OfficeExportBanner, OfficePromptCard } from './OfficePrompt';
 import { parsePreviewTabId } from './tab-id';
+import { t } from '../../app/i18n';
 
 const PdfReader = lazy(() =>
   import('./PdfReader').then((module) => ({ default: module.PdfReader })),
@@ -84,7 +85,7 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
             variant: 'error',
             title: errorTitle.refresh,
             description: errorText(cause),
-            action: { label: '重试', onClick: () => load() },
+            action: { label: t('auto.b8784c8d', '重试'), onClick: () => load() },
           });
       },
     );
@@ -138,13 +139,13 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
           <div role="alert" className="min-w-0">
             <p className="break-words">{error}</p>
             <Button variant="ghost" onClick={() => load()}>
-              重试
+              {t('auto.b8784c8d', '重试')}
             </Button>
           </div>
         ) : (
           <>
             <LoaderCircle className="mr-2 size-4 animate-spin" />
-            正在打开…
+            {t('auto.821ffb8c', '正在打开…')}
           </>
         )}
       </div>
@@ -193,7 +194,11 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       )}
       {branch === 'pdf' &&
         (content.previewUrl ? (
-          <Suspense fallback={<p className="p-4 text-13 text-ink-3">正在加载阅读器…</p>}>
+          <Suspense
+            fallback={
+              <p className="p-4 text-13 text-ink-3">{t('auto.9179e8b2', '正在加载阅读器…')}</p>
+            }
+          >
             <PdfReader
               key={content.previewUrl}
               url={content.previewUrl}
@@ -202,7 +207,7 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
             />
           </Suspense>
         ) : (
-          <p className="p-4 text-13 text-ink-3">正在准备预览…</p>
+          <p className="p-4 text-13 text-ink-3">{t('auto.9cbeebf6', '正在准备预览…')}</p>
         ))}
       {branch === 'image' && (
         <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -211,7 +216,11 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       )}
       {(branch === 'docx' || branch === 'xlsx') &&
         (content.previewUrl ? (
-          <Suspense fallback={<p className="p-4 text-13 text-ink-3">正在加载预览…</p>}>
+          <Suspense
+            fallback={
+              <p className="p-4 text-13 text-ink-3">{t('auto.8e141609', '正在加载预览…')}</p>
+            }
+          >
             {branch === 'docx' ? (
               <DocxPreview key={content.previewUrl} url={content.previewUrl} />
             ) : (
@@ -219,7 +228,7 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
             )}
           </Suspense>
         ) : (
-          <p className="p-4 text-13 text-ink-3">正在准备预览…</p>
+          <p className="p-4 text-13 text-ink-3">{t('auto.9cbeebf6', '正在准备预览…')}</p>
         ))}
       {branch === 'pptx' && (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -231,7 +240,11 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
             />
           )}
           {exported?.previewUrl ? (
-            <Suspense fallback={<p className="p-4 text-13 text-ink-3">正在加载阅读器…</p>}>
+            <Suspense
+              fallback={
+                <p className="p-4 text-13 text-ink-3">{t('auto.9179e8b2', '正在加载阅读器…')}</p>
+              }
+            >
               <PdfReader
                 key={exported.previewUrl}
                 url={exported.previewUrl}
@@ -250,12 +263,15 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       )}
       {branch === 'binary' && (
         <p className="p-6 text-13 text-ink-3">
-          这个文件不是 UTF-8 文本或体积过大，无法内嵌预览，请下载文件或用默认程序打开。
+          {t(
+            'auto.c51b4c88',
+            '这个文件不是 UTF-8 文本或体积过大，无法内嵌预览，请下载文件或用默认程序打开。',
+          )}
         </p>
       )}
       {content.truncated && (branch === 'text' || branch === 'markdown') && (
         <p className="shrink-0 border-b px-4 py-2 text-xs text-ink-3">
-          文件超过 1 MB，这里只显示开头部分。
+          {t('auto.65182a69', '文件超过 1 MB，这里只显示开头部分。')}
         </p>
       )}
       {branch === 'text' && (

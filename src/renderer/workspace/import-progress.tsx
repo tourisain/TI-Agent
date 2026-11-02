@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { Button } from '../components/ui/button';
 import type { ImportProgressEvent } from '../../shared/api';
+import { t } from '../app/i18n';
 
 interface ImportState {
   done: number;
@@ -56,7 +57,7 @@ export function ImportProgressCard() {
         size="sm"
         variant="ghost"
       >
-        取消
+        {t('auto.2cd0f3be', '取消')}
       </Button>
     </div>
   );

@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import type { PackageSettings } from '../../../../shared/api';
 import { Button } from '../../../components/ui/button';
+import { t } from '../../../app/i18n';
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -11,7 +12,7 @@ export function RuntimeStatus({ settings }: { settings: PackageSettings }) {
     return (
       <span className="flex items-center gap-1.5 text-xs text-ink-3" role="status">
         <LoaderCircle className="size-3 animate-spin" />
-        正在检测本机 npm
+        {t('auto.f3369615', '正在检测本机 npm')}
       </span>
     );
   if (runtime.status === 'installing')
@@ -30,7 +31,7 @@ export function RuntimeStatus({ settings }: { settings: PackageSettings }) {
           size="sm"
           variant="ghost"
         >
-          取消
+          {t('auto.2cd0f3be', '取消')}
         </Button>
       </span>
     );
@@ -43,12 +44,16 @@ export function RuntimeStatus({ settings }: { settings: PackageSettings }) {
   if (runtime.status === 'ready')
     return (
       <span className="text-xs text-ink-3">
-        npm {runtime.version}（{runtime.origin === 'system' ? '本机' : 'TI Agent 下载'}）
+        npm {runtime.version}（
+        {runtime.origin === 'system'
+          ? t('auto.8a94c4a1', '本机')
+          : t('auto.19f59d8d', 'TI Agent 下载')}
+        ）
       </span>
     );
   return (
     <span className="text-xs text-ink-3">
-      开启时检测本机 npm，没有则下载 Node 运行时（约 30 MB）。
+      {t('auto.38b27f56', '开启时检测本机 npm，没有则下载 Node 运行时（约 30 MB）。')}
     </span>
   );
 }

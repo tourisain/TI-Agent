@@ -31,6 +31,7 @@ import {
 import { cn } from '../../lib/utils';
 import { showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
+import { t } from '../../app/i18n';
 
 type CalendarMode = 'week' | 'month';
 
@@ -42,8 +43,8 @@ export function TimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
   if (!window.tiAgent) {
     return (
       <DesktopOnlyNotice
-        description="本地课表缓存不会暴露给浏览器。"
-        title="课表仅在 TI Agent 桌面端可用"
+        description={t('auto.ec2543ba', '本地课表缓存不会暴露给浏览器。')}
+        title={t('auto.6eaf7264', '课表仅在 TI Agent 桌面端可用')}
       />
     );
   }
@@ -197,7 +198,11 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
   };
 
   if (!state || !semester) {
-    return <div className="grid h-full place-items-center text-13 text-ink-3">正在读取课表…</div>;
+    return (
+      <div className="grid h-full place-items-center text-13 text-ink-3">
+        {t('auto.21cb5279', '正在读取课表…')}
+      </div>
+    );
   }
 
   const weekEnd = addDays(visibleWeekStart, 6);
@@ -234,7 +239,7 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
           </div>
           <div className="flex items-center rounded-control border border-line bg-surface shadow-hairline">
             <Button
-              aria-label="上一段时间"
+              aria-label={t('auto.376f5d10', '上一段时间')}
               className="rounded-r-none"
               onClick={() => navigate(-1)}
               size="icon-sm"
@@ -243,10 +248,10 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
               <ChevronLeft />
             </Button>
             <Button className="rounded-none border-x" onClick={goToday} size="sm" variant="ghost">
-              {mode === 'week' ? '本周' : '本月'}
+              {mode === 'week' ? t('auto.b4c6c3eb', '本周') : t('auto.0eeecd26', '本月')}
             </Button>
             <Button
-              aria-label="下一段时间"
+              aria-label={t('auto.b7b4709f', '下一段时间')}
               className="rounded-l-none"
               onClick={() => navigate(1)}
               size="icon-sm"
@@ -257,10 +262,10 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <Button
-              aria-label="导入课表"
+              aria-label={t('auto.9fdc3412', '导入课表')}
               onClick={startImport}
               size="icon-sm"
-              title="从文本或截图导入课表"
+              title={t('auto.8f8db1bd', '从文本或截图导入课表')}
               variant="ghost"
             >
               <FileUp className="size-3.5" />
@@ -275,13 +280,13 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
                   key={value}
                   onClick={() => setMode(value)}
                 >
-                  {value === 'week' ? '周' : '月'}
+                  {value === 'week' ? t('auto.5c553ec3', '周') : t('auto.1625179b', '月')}
                 </button>
               ))}
             </div>
             <Button onClick={() => openNewEvent()} size="sm">
               <Plus />
-              新建事件
+              {t('auto.8b92d286', '新建事件')}
             </Button>
           </div>
         </div>
@@ -293,7 +298,7 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
             }}
             value={semester}
           >
-            <SelectTrigger aria-label="学期">
+            <SelectTrigger aria-label={t('auto.79a4ef01', '学期')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -309,7 +314,7 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
               onValueChange={(value) => setSelectedWeek(Number(value))}
               value={String(selectedWeek)}
             >
-              <SelectTrigger aria-label="教学周">
+              <SelectTrigger aria-label={t('auto.3cab37ff', '教学周')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -346,7 +351,10 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
       {!state.lastSyncedAt ? (
         <div className="grid flex-1 place-items-center p-6 text-center">
           <p className="max-w-sm text-13 leading-relaxed text-ink-3">
-            还没有课表。点右上角的「导入课表」按钮，粘贴课表文本或上传一张截图即可生成。
+            {t(
+              'auto.08ef591c',
+              '还没有课表。点右上角的「导入课表」按钮，粘贴课表文本或上传一张截图即可生成。',
+            )}
           </p>
         </div>
       ) : mode === 'week' ? (
@@ -377,8 +385,8 @@ function DesktopTimetableView({ onOpenTodo }: { onOpenTodo?: (todoId: string) =>
             if (!state.lastSyncedAt)
               showToast({
                 variant: 'success',
-                title: '事件已保存',
-                description: '导入课表后会在日历中显示',
+                title: t('auto.b0309afe', '事件已保存'),
+                description: t('auto.1fd2b564', '导入课表后会在日历中显示'),
               });
             void loadEvents();
           }}

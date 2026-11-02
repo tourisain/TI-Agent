@@ -18,6 +18,7 @@ import {
 } from './timetable-format';
 import { menuPanel } from '../../components/ui/menu-styles';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 export function MonthCalendar({
   events,
@@ -68,13 +69,13 @@ export function MonthCalendar({
     <div className="@container min-h-0 flex-1 overflow-auto">
       {!semesterStart ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-inset px-5 py-2 text-xs text-ink-3 max-md:px-3">
-          <span>还没有开学日期，课程暂不显示在月历上。</span>
+          <span>{t('auto.ecd16592', '还没有开学日期，课程暂不显示在月历上。')}</span>
           <button
             className="font-medium text-ink underline-offset-2 hover:underline"
             onClick={onEditSemesterStart}
             type="button"
           >
-            设置开学日期
+            {t('auto.07d13d2c', '设置开学日期')}
           </button>
         </div>
       ) : null}
@@ -189,7 +190,7 @@ export function MonthCalendar({
                       onMouseDown={(event) => event.stopPropagation()}
                     >
                       +{items.length - 3}
-                      <span className="@max-[320px]:hidden"> 更多</span>
+                      <span className="@max-[320px]:hidden">{t('auto.38844b13', '更多')}</span>
                     </Popover.Trigger>
                     <Popover.Portal>
                       <Popover.Content

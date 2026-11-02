@@ -7,6 +7,7 @@ import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
+import { t } from '../../../app/i18n';
 
 /** 暂停期限选项与通知中心一致（同一份 workspace_settings 暂停状态）。 */
 function snoozeUntil(kind: '30m' | '1h' | 'tomorrow'): string {
@@ -124,31 +125,31 @@ export function SystemNotifications() {
     // 「关闭≠停止收集」是防止用户以为关掉后会漏掉通知中心里的消息。
     <div className="grid gap-2">
       <SettingsGroup
-        description="关闭只停用桌面弹窗，通知中心仍会收集。"
+        description={t('auto.919cd0ae', '关闭只停用桌面弹窗，通知中心仍会收集。')}
         settingId="system-notifications"
-        title="系统通知"
+        title={t('auto.94b7513e', '系统通知')}
       >
-        <SettingRow settingId="desktop-notifications" title="桌面通知提醒">
+        <SettingRow settingId="desktop-notifications" title={t('auto.3e7f7290', '桌面通知提醒')}>
           <Switch
             checked={desktop ?? true}
             disabled={desktop === null || busy}
-            label="桌面通知提醒"
+            label={t('auto.3e7f7290', '桌面通知提醒')}
             onChange={(next) => void toggleDesktop(next)}
           />
         </SettingRow>
-        <SettingRow settingId="notify-run-failed" title="任务失败时提醒">
+        <SettingRow settingId="notify-run-failed" title={t('auto.aadc67e1', '任务失败时提醒')}>
           <Switch
             checked={task?.failed ?? true}
             disabled={task === null || busy}
-            label="任务失败时提醒"
+            label={t('auto.aadc67e1', '任务失败时提醒')}
             onChange={(next) => void toggleTask('failed', next)}
           />
         </SettingRow>
-        <SettingRow settingId="notify-run-completed" title="任务完成时提醒">
+        <SettingRow settingId="notify-run-completed" title={t('auto.a27d9dd6', '任务完成时提醒')}>
           <Switch
             checked={task?.completed ?? false}
             disabled={task === null || busy}
-            label="任务完成时提醒"
+            label={t('auto.a27d9dd6', '任务完成时提醒')}
             onChange={(next) => void toggleTask('completed', next)}
           />
         </SettingRow>
@@ -163,7 +164,7 @@ export function SystemNotifications() {
             ) : undefined
           }
           settingId="snooze"
-          title="暂停通知"
+          title={t('auto.2c501982', '暂停通知')}
         >
           <div className="flex flex-wrap items-center gap-2">
             {window.tiAgent ? (
@@ -174,7 +175,7 @@ export function SystemNotifications() {
                   size="sm"
                   variant="secondary"
                 >
-                  30 分钟
+                  {t('auto.a01a28d1', '30 分钟')}
                 </Button>
                 <Button
                   disabled={busy}
@@ -182,7 +183,7 @@ export function SystemNotifications() {
                   size="sm"
                   variant="secondary"
                 >
-                  1 小时
+                  {t('auto.5482d1ab', '1 小时')}
                 </Button>
                 <Button
                   disabled={busy}
@@ -190,7 +191,7 @@ export function SystemNotifications() {
                   size="sm"
                   variant="secondary"
                 >
-                  明早 9 点
+                  {t('auto.3e6447b9', '明早 9 点')}
                 </Button>
                 {snoozedUntil ? (
                   <Button
@@ -200,12 +201,14 @@ export function SystemNotifications() {
                     variant="ghost"
                   >
                     <BellOff />
-                    恢复通知
+                    {t('auto.62d984c3', '恢复通知')}
                   </Button>
                 ) : null}
               </>
             ) : (
-              <span className="text-xs text-ink-3">暂停状态仅在桌面端可用。</span>
+              <span className="text-xs text-ink-3">
+                {t('auto.db6e8f62', '暂停状态仅在桌面端可用。')}
+              </span>
             )}
           </div>
         </SettingRow>

@@ -6,6 +6,7 @@ import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { cn } from '../../../lib/utils';
 import { LLM_MODEL_LIMIT } from '../../../../shared/llm-presets';
 import { capModels, selectedModels } from './model-import';
+import { t } from '../../../app/i18n';
 
 /** 向导 · 导入模型弹层：从检测到的模型列表里勾选要写进配置的那些，默认勾上已导入的。 */
 export function StepModelImportDialog({
@@ -29,7 +30,9 @@ export function StepModelImportDialog({
         {/* 弹层 portal 到 body，脱离向导的 .bui-light 作用域，遮罩与面板需各自带上。 */}
         <Dialog.Overlay className={cn(dialogOverlay, 'bui-light')} />
         <Dialog.Content className={cn(dialogPanel, 'bui-light max-h-[85vh] max-w-md')}>
-          <Dialog.Title className="text-base font-semibold">导入模型</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.c710bb53', '导入模型')}
+          </Dialog.Title>
           <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-ink-3">
             勾选要加入配置的模型，最多保留 {LLM_MODEL_LIMIT} 个。
           </Dialog.Description>
@@ -69,7 +72,7 @@ function Picker({
   return (
     <div className="mt-4 grid gap-3">
       <Input
-        aria-label="搜索模型 ID"
+        aria-label={t('auto.17045a95', '搜索模型 ID')}
         autoFocus
         onChange={(event) => setQuery(event.target.value)}
         placeholder={`搜索 ${options.length} 个模型…`}
@@ -77,7 +80,7 @@ function Picker({
       />
       <div className="max-h-64 overflow-y-auto rounded-card border border-line">
         {visible.length === 0 ? (
-          <p className="px-3 py-4 text-xs text-ink-3">没有匹配的模型</p>
+          <p className="px-3 py-4 text-xs text-ink-3">{t('auto.4b5e0ae1', '没有匹配的模型')}</p>
         ) : (
           visible.map((id) => (
             <label
@@ -103,7 +106,7 @@ function Picker({
       <div className="flex items-center justify-end gap-2">
         <Dialog.Close asChild>
           <Button size="sm" variant="secondary">
-            取消
+            {t('auto.2cd0f3be', '取消')}
           </Button>
         </Dialog.Close>
         <Button disabled={picked.length === 0} onClick={() => onConfirm(picked)} size="sm">

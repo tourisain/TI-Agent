@@ -3,6 +3,7 @@ import type { AgentToolResult } from '../../../shared/api';
 import type { CodePiece, DiffRow } from '@/components/ui/beautifului/primitives/CodeBlock';
 import CodeBlock from '@/components/ui/beautifului/primitives/CodeBlock';
 import { openLightbox } from '@/components/ui/lightbox';
+import { t } from '../../app/i18n';
 
 // 工具卡片的正文视图：按 Pi 内置工具（read/write/edit/bash/grep/find/ls）渲染输入与文本输出，
 // read 读到图片时直接预览图片本体。输出形状见 shared/session.ts 的 AgentToolOutput（text + image + 工具 details）。
@@ -147,7 +148,7 @@ function WriteView({ result, failed }: ViewProps) {
           tone={failed ? 'error' : undefined}
         />
       ) : (
-        <Caption>（空文件）</Caption>
+        <Caption>{t('auto.4348cd94', '（空文件）')}</Caption>
       )}
     </div>
   );
@@ -252,7 +253,7 @@ export function ToolBody({
     <>
       {reasonOutsideBlock && (
         <p className="mb-1.5 break-words whitespace-pre-wrap text-xs leading-5 text-ink-3">
-          {outputText(result) || '工具没有返回原因'}
+          {outputText(result) || t('auto.0e58ead8', '工具没有返回原因')}
         </p>
       )}
       <ToolView failed={failed} result={result} />

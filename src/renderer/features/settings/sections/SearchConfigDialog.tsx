@@ -20,6 +20,7 @@ import { errorText } from '../../../workspace/store';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { Switch } from '../../../components/ui/beautifului/atoms/Switch';
 import { cn } from '../../../lib/utils';
+import { t } from '../../../app/i18n';
 
 /** 各类型展示名（键序即表单类型按钮的排列顺序，DeepSeek 置首）。 */
 const webSearchProviderLabels: Record<WebSearchEntry['provider'], string> = {
@@ -115,12 +116,17 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
       const sources = keySources ?? (await tiAgent.capability.listWebSearchKeySources());
       setKeySources(sources);
       if (sources.length === 0) {
-        setError('没有找到已配置密钥的 DeepSeek 模型供应商，请先在「模型供应商」中添加');
+        setError(
+          t(
+            'auto.5a6a4db5',
+            '没有找到已配置密钥的 DeepSeek 模型供应商，请先在「模型供应商」中添加',
+          ),
+        );
         return;
       }
       const list = await tiAgent.capability.importWebSearchKey(providerId ?? sources[0]!.id);
       if (!list) {
-        setError('导入失败：该供应商没有可用的密钥');
+        setError(t('auto.bb623c90', '导入失败：该供应商没有可用的密钥'));
         return;
       }
       setEntries(list);
@@ -155,9 +161,14 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
             />
           ) : (
             <>
-              <Dialog.Title className="text-base font-semibold">搜索服务</Dialog.Title>
+              <Dialog.Title className="text-base font-semibold">
+                {t('auto.9eb59138', '搜索服务')}
+              </Dialog.Title>
               <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-                管理搜索服务配置；当前使用哪一条在聊天输入框左下角选择。密钥加密存在本机，界面不显示原文。
+                {t(
+                  'auto.5accdb10',
+                  '管理搜索服务配置；当前使用哪一条在聊天输入框左下角选择。密钥加密存在本机，界面不显示原文。',
+                )}
               </Dialog.Description>
               <ul className="mt-4 flex flex-col gap-2">
                 {(entries ?? []).map((entry) => (
@@ -169,7 +180,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                       <span className="truncate text-13 font-medium">{entry.name}</span>
                       <span className="text-xs text-ink-3">
                         {webSearchProviderLabels[entry.provider]}
-                        {entry.provider === 'deepseek' ? ' · 按次计费' : ''}
+                        {entry.provider === 'deepseek' ? t('auto.67d19018', ' · 按次计费') : ''}
                       </span>
                     </div>
                     {confirmDeleteId === entry.id ? (
@@ -179,7 +190,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                         size="sm"
                         variant="destructive"
                       >
-                        确认删除
+                        {t('auto.a3ea3c17', '确认删除')}
                       </Button>
                     ) : (
                       <>
@@ -191,7 +202,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                             setDraft(entry);
                           }}
                           size="icon-xs"
-                          title="编辑"
+                          title={t('auto.05183656', '编辑')}
                           variant="ghost"
                         >
                           <Pencil />
@@ -201,7 +212,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                           disabled={busy}
                           onClick={() => setConfirmDeleteId(entry.id)}
                           size="icon-xs"
-                          title="删除（含密钥，需二次确认）"
+                          title={t('auto.1147d963', '删除（含密钥，需二次确认）')}
                           variant="ghost"
                         >
                           <Trash2 />
@@ -212,7 +223,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                 ))}
                 {entries?.length === 0 && (
                   <li className="py-6 text-center text-13 text-ink-3">
-                    还没有搜索配置，点下方添加。
+                    {t('auto.ddceb2d0', '还没有搜索配置，点下方添加。')}
                   </li>
                 )}
               </ul>
@@ -226,12 +237,15 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                   variant="outline"
                 >
                   <Plus />
-                  添加搜索服务
+                  {t('auto.e55f571a', '添加搜索服务')}
                 </Button>
                 {keySources && keySources.length > 1 ? (
                   <Select onValueChange={(value) => void importFromProvider(value)} value="">
-                    <SelectTrigger aria-label="选择要导入密钥的 DeepSeek 供应商" className="w-full">
-                      <SelectValue placeholder="从模型供应商导入…" />
+                    <SelectTrigger
+                      aria-label={t('auto.53f59455', '选择要导入密钥的 DeepSeek 供应商')}
+                      className="w-full"
+                    >
+                      <SelectValue placeholder={t('auto.12e5cc67', '从模型供应商导入…')} />
                     </SelectTrigger>
                     <SelectContent>
                       {keySources.map((source) => (
@@ -250,7 +264,7 @@ export function SearchConfigDialog({ onClose }: { onClose: () => void }) {
                     type="button"
                     variant="outline"
                   >
-                    从模型供应商导入
+                    {t('auto.53235039', '从模型供应商导入')}
                   </Button>
                 )}
               </div>
@@ -361,10 +375,14 @@ function EntryForm({
       }}
     >
       <Dialog.Title className="text-base font-semibold">
-        {draft.id ? '编辑搜索服务' : '添加搜索服务'}
+        {draft.id ? t('auto.1111a58b', '编辑搜索服务') : t('auto.e55f571a', '添加搜索服务')}
       </Dialog.Title>
       <div className="mt-4 flex flex-col gap-4">
-        <div aria-label="搜索服务类型" className="flex flex-wrap gap-2" role="radiogroup">
+        <div
+          aria-label={t('auto.938f5d03', '搜索服务类型')}
+          className="flex flex-wrap gap-2"
+          role="radiogroup"
+        >
           {providers.map((id) => (
             <Button
               aria-pressed={provider === id}
@@ -385,11 +403,11 @@ function EntryForm({
           ))}
         </div>
         <label className="grid gap-2 text-13">
-          名称
+          {t('auto.d44e9b3d', '名称')}
           <Input
             autoComplete="off"
             onChange={(event) => setName(event.target.value)}
-            placeholder="区分用途或账号，如「学校账号」"
+            placeholder={t('auto.cca5d0f5', '区分用途或账号，如「学校账号」')}
             required
             value={name}
           />
@@ -407,7 +425,10 @@ function EntryForm({
               value={apiKey}
             />
             <span className="text-xs leading-relaxed text-ink-3">
-              走 Brave 为大模型设计的 LLM Context 端点，返回从页面抽取的内容片段。
+              {t(
+                'auto.2bb33c09',
+                '走 Brave 为大模型设计的 LLM Context 端点，返回从页面抽取的内容片段。',
+              )}
             </span>
           </label>
         )}
@@ -426,11 +447,11 @@ function EntryForm({
               />
             </label>
             <label className="grid gap-2 text-13">
-              搜索引擎 ID（cx）
+              {t('auto.23087867', '搜索引擎 ID（cx）')}
               <Input
                 autoComplete="off"
                 onChange={(event) => setCx(event.target.value)}
-                placeholder="Programmable Search 的搜索引擎 ID"
+                placeholder={t('auto.55438a45', 'Programmable Search 的搜索引擎 ID')}
                 required
                 spellCheck={false}
                 value={cx}
@@ -452,19 +473,24 @@ function EntryForm({
                 value={apiKey}
               />
               <span className="text-xs leading-relaxed text-ink-3">
-                按成功请求计费：5 元 / 千次。
+                {t('auto.9e157d65', '按成功请求计费：5 元 / 千次。')}
               </span>
             </label>
             <div className="flex items-start justify-between gap-3 rounded-card border p-3">
               <div className="grid gap-0.5">
-                <span className="text-13 font-medium">网页读取也使用 DeepSeek</span>
+                <span className="text-13 font-medium">
+                  {t('auto.6fa856aa', '网页读取也使用 DeepSeek')}
+                </span>
                 <span className="text-xs leading-relaxed text-ink-3">
-                  web_fetch 改走官方接口，取不到正文或 PDF 时回退本地抓取；同样按次计费。
+                  {t(
+                    'auto.15037e01',
+                    'web_fetch 改走官方接口，取不到正文或 PDF 时回退本地抓取；同样按次计费。',
+                  )}
                 </span>
               </div>
               <Switch
                 checked={useForFetch}
-                label="网页读取也使用 DeepSeek"
+                label={t('auto.6fa856aa', '网页读取也使用 DeepSeek')}
                 onChange={setUseForFetch}
               />
             </div>
@@ -473,7 +499,7 @@ function EntryForm({
         {provider === 'custom' && (
           <>
             <label className="grid gap-2 text-13">
-              端点地址
+              {t('auto.66fb194a', '端点地址')}
               <Input
                 autoComplete="off"
                 onChange={(event) => setUrl(event.target.value)}
@@ -488,7 +514,7 @@ function EntryForm({
               </span>
             </label>
             <label className="grid gap-2 text-13">
-              自定义请求头（可选，每行 Key: Value）
+              {t('auto.19895cef', '自定义请求头（可选，每行 Key: Value）')}
               <Textarea
                 className={headerAreaClass}
                 onChange={(event) => setHeaders(event.target.value)}
@@ -512,10 +538,10 @@ function EntryForm({
       )}
       <div className="flex items-center justify-end gap-2 pt-4">
         <Button disabled={busy} onClick={onCancel} type="button" variant="ghost">
-          取消
+          {t('auto.2cd0f3be', '取消')}
         </Button>
         <Button disabled={busy} type="submit">
-          保存
+          {t('auto.a3030bf8', '保存')}
         </Button>
       </div>
     </form>

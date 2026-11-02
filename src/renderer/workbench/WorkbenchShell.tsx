@@ -46,6 +46,7 @@ import { errorTitle, showToast } from '../app/toasts';
 import { referenceEntryCandidates } from '../content/chat/reference-tokens';
 import { currentContainerOf, WorkbenchExplorer } from './WorkbenchExplorer';
 import { openTarget } from './open-target';
+import { t } from '../app/i18n';
 
 // 首页也是懒加载：ChatHome 静态引 ChatTab → ChatThread → markdown（streamdown/shiki/katex），
 // 静态引进来等于让首屏把这三套都解析一遍。
@@ -293,7 +294,7 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
               variant: 'error',
               title: errorTitle.open,
               description: errorText(cause),
-              action: { label: '重试', onClick: open },
+              action: { label: t('auto.b8784c8d', '重试'), onClick: open },
             }),
           );
         open();
@@ -309,7 +310,7 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
                 variant: 'error',
                 title: errorTitle.refresh,
                 description: errorText(cause),
-                action: { label: '重试', onClick: refresh },
+                action: { label: t('auto.b8784c8d', '重试'), onClick: refresh },
               }),
             );
         refresh();

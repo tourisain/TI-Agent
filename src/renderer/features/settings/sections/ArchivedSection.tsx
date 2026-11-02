@@ -16,6 +16,7 @@ import { refreshSessionLists, useSessions, updateSession } from '../../../sessio
 import { useNavigationStore } from '../../../navigation/view';
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
+import { t } from '../../../app/i18n';
 
 /** 项目筛选哨兵：Radix Select 不接受空串，「全部」与「随聊」（无项目）各用一个哨兵值。 */
 const allProjects = '__all__';
@@ -132,9 +133,9 @@ export function ArchivedSection() {
 
   return (
     <div className="grid gap-10">
-      <SectionHeader title="已归档" />
+      <SectionHeader title={t('auto.82395d42', '已归档')} />
       {!window.tiAgent ? (
-        <p className="text-13 text-ink-3">已归档对话管理仅在桌面端可用。</p>
+        <p className="text-13 text-ink-3">{t('auto.7d2321b0', '已归档对话管理仅在桌面端可用。')}</p>
       ) : (
         <>
           <div className="grid gap-3">
@@ -145,19 +146,19 @@ export function ArchivedSection() {
                   className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3"
                 />
                 <Input
-                  aria-label="搜索已归档对话"
+                  aria-label={t('auto.f2695e75', '搜索已归档对话')}
                   className="pl-8"
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="搜索已归档对话"
+                  placeholder={t('auto.f2695e75', '搜索已归档对话')}
                   value={query}
                 />
               </div>
               <Select onValueChange={setProjectFilter} value={projectFilter}>
-                <SelectTrigger aria-label="按项目筛选">
+                <SelectTrigger aria-label={t('auto.60c73cdc', '按项目筛选')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={allProjects}>全部项目</SelectItem>
+                  <SelectItem value={allProjects}>{t('auto.e3040dfd', '全部项目')}</SelectItem>
                   {projectOptions.map((option) => (
                     <SelectItem key={option.id} value={option.id}>
                       {option.name}
@@ -172,7 +173,7 @@ export function ArchivedSection() {
                 variant="ghost"
               >
                 <Trash2 />
-                全部删除
+                {t('auto.9b2ccbb4', '全部删除')}
               </Button>
             </div>
             <p className="text-xs text-ink-3">
@@ -190,10 +191,10 @@ export function ArchivedSection() {
                     size="sm"
                     variant="destructive"
                   >
-                    确认全部删除
+                    {t('auto.36b01fb0', '确认全部删除')}
                   </Button>
                   <Button onClick={() => setConfirm(null)} size="sm" variant="ghost">
-                    取消
+                    {t('auto.2cd0f3be', '取消')}
                   </Button>
                 </div>
               </div>
@@ -205,12 +206,14 @@ export function ArchivedSection() {
             )}
             {sessions !== null && sessions.length === 0 && (
               <SettingsGroup>
-                <p className="py-3.5 text-13 text-ink-3">没有已归档对话</p>
+                <p className="py-3.5 text-13 text-ink-3">{t('auto.a0344a35', '没有已归档对话')}</p>
               </SettingsGroup>
             )}
             {sessions !== null && sessions.length > 0 && groups.length === 0 && (
               <SettingsGroup>
-                <p className="py-3.5 text-13 text-ink-3">没有匹配的已归档对话</p>
+                <p className="py-3.5 text-13 text-ink-3">
+                  {t('auto.8fbc02c7', '没有匹配的已归档对话')}
+                </p>
               </SettingsGroup>
             )}
           </div>
@@ -236,7 +239,7 @@ export function ArchivedSection() {
                     >
                       <div className="grid min-w-0 gap-0.5">
                         <span className="truncate text-13" title={session.title}>
-                          {session.title || '新对话'}
+                          {session.title || t('auto.ea4b29f5', '新对话')}
                         </span>
                         <span className="text-xs text-ink-3">
                           {new Date(session.updatedAt).toLocaleString('zh-CN')}
@@ -251,10 +254,10 @@ export function ArchivedSection() {
                               size="sm"
                               variant="destructive"
                             >
-                              确认永久删除
+                              {t('auto.1df81484', '确认永久删除')}
                             </Button>
                             <Button onClick={() => setConfirm(null)} size="sm" variant="ghost">
-                              取消
+                              {t('auto.2cd0f3be', '取消')}
                             </Button>
                           </>
                         ) : (
@@ -267,7 +270,7 @@ export function ArchivedSection() {
                                   .openChat(session.id, session.projectId ?? null)
                               }
                               size="icon-sm"
-                              title="查看对话"
+                              title={t('auto.0ca06fc3', '查看对话')}
                               variant="ghost"
                             >
                               <Eye />
@@ -278,14 +281,14 @@ export function ArchivedSection() {
                               size="sm"
                               variant="secondary"
                             >
-                              恢复
+                              {t('auto.e0534b8a', '恢复')}
                             </Button>
                             <Button
                               aria-label={`永久删除 ${session.title}`}
                               disabled={busy}
                               onClick={() => setConfirm({ kind: 'one', id: session.id })}
                               size="icon-sm"
-                              title="永久删除"
+                              title={t('auto.4e01a4d2', '永久删除')}
                               variant="ghost"
                             >
                               <Trash2 />

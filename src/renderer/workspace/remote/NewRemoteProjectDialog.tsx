@@ -27,6 +27,7 @@ import { ConnectionForm } from './ConnectionForm';
 import { DirectoryBrowser, tildePath } from './DirectoryBrowser';
 import { SetupProgress } from './SetupProgress';
 import { channelDot, useRemoteState } from './remote-state';
+import { t } from '../../app/i18n';
 
 /** 下拉框的值：已保存连接用 id，ssh config 候选用 `config:<别名>`，新建用哨兵。 */
 const NEW_CONNECTION = '__new__';
@@ -239,7 +240,9 @@ export function NewRemoteProjectDialog({
           className={cn(dialogPanel, 'grid max-h-[85vh] max-w-xl grid-rows-[auto_1fr] gap-4 p-5')}
         >
           <Dialog.Title className="text-base font-semibold">
-            {mode.kind === 'form' ? '远程连接' : '新建远程项目'}
+            {mode.kind === 'form'
+              ? t('auto.678b783f', '远程连接')
+              : t('auto.c95f6075', '新建远程项目')}
           </Dialog.Title>
 
           {mode.kind === 'form' ? (
@@ -266,25 +269,28 @@ export function NewRemoteProjectDialog({
               }}
             >
               <label className="grid gap-1.5 text-xs text-ink-2">
-                项目名称
+                {t('auto.867698fb', '项目名称')}
                 <Input
-                  aria-label="项目名称"
+                  aria-label={t('auto.867698fb', '项目名称')}
                   autoComplete="off"
                   onChange={(event) => {
                     setName(event.target.value);
                     setNameTouched(true);
                   }}
-                  placeholder="默认用目录名"
+                  placeholder={t('auto.c8544ecf', '默认用目录名')}
                   value={name}
                 />
               </label>
 
               <div className="grid gap-1.5 text-xs text-ink-2">
-                服务器
+                {t('auto.2388cbc6', '服务器')}
                 <div className="flex items-center gap-2">
                   <Select onValueChange={chooseValue} value={connectionId ?? ''}>
-                    <SelectTrigger aria-label="服务器" className="w-full flex-1">
-                      <SelectValue placeholder="选择服务器" />
+                    <SelectTrigger
+                      aria-label={t('auto.2388cbc6', '服务器')}
+                      className="w-full flex-1"
+                    >
+                      <SelectValue placeholder={t('auto.cbf02cab', '选择服务器')} />
                     </SelectTrigger>
                     <SelectContent>
                       {(connections ?? []).map((item) => {
@@ -308,7 +314,9 @@ export function NewRemoteProjectDialog({
                         );
                       })}
                       {candidates.length > 0 && (
-                        <p className="px-2 pt-2 pb-1 text-2xs text-ink-3">来自 ~/.ssh/config</p>
+                        <p className="px-2 pt-2 pb-1 text-2xs text-ink-3">
+                          {t('auto.18678c96', '来自 ~/.ssh/config')}
+                        </p>
                       )}
                       {candidates.map((host) => (
                         <SelectItem key={host.alias} value={configValue(host.alias)}>
@@ -324,17 +332,17 @@ export function NewRemoteProjectDialog({
                       <SelectItem value={NEW_CONNECTION}>
                         <span className="flex items-center gap-2">
                           <Plus className="size-3.5" />
-                          新建连接…
+                          {t('auto.8896890b', '新建连接…')}
                         </span>
                       </SelectItem>
                     </SelectContent>
                   </Select>
                   <Button
-                    aria-label="编辑连接"
+                    aria-label={t('auto.a7f143e0', '编辑连接')}
                     disabled={!connection}
                     onClick={() => connection && setMode({ kind: 'form', connection })}
                     size="icon-sm"
-                    title="编辑连接"
+                    title={t('auto.a7f143e0', '编辑连接')}
                     type="button"
                     variant="ghost"
                   >
@@ -346,9 +354,12 @@ export function NewRemoteProjectDialog({
               <div className="grid min-h-0 content-start gap-3">
                 {connections !== null && connections.length === 0 && candidates.length === 0 && (
                   <div className="grid gap-2 rounded-card border border-dashed border-line px-4 py-6 text-center">
-                    <p className="text-13 text-ink-2">还没有可用的服务器</p>
+                    <p className="text-13 text-ink-2">{t('auto.4fe5947c', '还没有可用的服务器')}</p>
                     <p className="text-xs text-ink-3">
-                      新建一个 SSH 连接；在 ~/.ssh/config 里配置过的主机会自动出现在这里。
+                      {t(
+                        'auto.f97d9f27',
+                        '新建一个 SSH 连接；在 ~/.ssh/config 里配置过的主机会自动出现在这里。',
+                      )}
                     </p>
                     <Button
                       className="mx-auto mt-1"
@@ -358,7 +369,7 @@ export function NewRemoteProjectDialog({
                       variant="secondary"
                     >
                       <Plus />
-                      新建连接
+                      {t('auto.2cb204a5', '新建连接')}
                     </Button>
                   </div>
                 )}
@@ -397,17 +408,17 @@ export function NewRemoteProjectDialog({
                       <>
                         项目目录{' '}
                         <code className="font-mono text-ink-2">{tildePath(target, home)}</code>
-                        {existing && '（已是项目，将直接打开）'}
+                        {existing && t('auto.ff57be3a', '（已是项目，将直接打开）')}
                       </>
                     ) : null}
                   </p>
                   <div className="flex shrink-0 items-center gap-2">
                     <Button disabled={importing} onClick={onClose} type="button" variant="ghost">
-                      取消
+                      {t('auto.2cd0f3be', '取消')}
                     </Button>
                     <Button disabled={!ready || !target || importing} type="submit">
                       {importing && <Loader2 className="animate-spin" />}
-                      {existing ? '打开项目' : '添加项目'}
+                      {existing ? t('auto.c565a6aa', '打开项目') : t('auto.8964f53a', '添加项目')}
                     </Button>
                   </div>
                 </div>

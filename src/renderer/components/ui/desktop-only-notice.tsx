@@ -1,3 +1,4 @@
+import { t } from '../../app/i18n';
 type DesktopOnlyNoticeProps = {
   title: string;
   description: string;
@@ -8,7 +9,7 @@ export function DesktopOnlyNotice({ title, description }: DesktopOnlyNoticeProps
   return (
     <div className="grid h-full place-items-center p-8">
       <div className="grid w-full max-w-[28.75rem] gap-2">
-        <p className="text-2xs font-medium text-ink-3">浏览器预览</p>
+        <p className="text-2xs font-medium text-ink-3">{t('auto.3af37d30', '浏览器预览')}</p>
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         <p className="text-13 leading-relaxed text-ink-3">{description}</p>
       </div>

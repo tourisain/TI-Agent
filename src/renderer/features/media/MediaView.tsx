@@ -6,13 +6,14 @@ import { DesktopOnlyNotice } from '../../components/ui/desktop-only-notice';
 import { cn, formatBytes } from '../../lib/utils';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { errorTitle, showToast } from '../../app/toasts';
+import { t } from '../../app/i18n';
 
 export function MediaView() {
   if (!window.tiAgent) {
     return (
       <DesktopOnlyNotice
-        description="本地视频与图片只读取工作区目录，不联网也不需要账号。"
-        title="视图仅在 TI Agent 桌面端可用"
+        description={t('auto.553d1282', '本地视频与图片只读取工作区目录，不联网也不需要账号。')}
+        title={t('auto.a70463bd', '视图仅在 TI Agent 桌面端可用')}
       />
     );
   }
@@ -70,7 +71,7 @@ function DesktopMediaView() {
         if (cancelled) return;
         if (!url) {
           setSelected(null);
-          showToast({ variant: 'error', title: '文件已不存在' });
+          showToast({ variant: 'error', title: t('auto.4eb4467f', '文件已不存在') });
           return;
         }
         setSource(url);
@@ -100,17 +101,19 @@ function DesktopMediaView() {
   return (
     <div className="flex h-full min-h-0 bg-surface">
       <aside
-        aria-label="媒体列表"
+        aria-label={t('auto.6ac9da20', '媒体列表')}
         className="flex w-72 shrink-0 flex-col border-r border-line bg-inset"
       >
         <div className="flex h-10 shrink-0 items-center gap-1 px-2">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink-2">视图</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink-2">
+            {t('auto.1c5c0671', '视图')}
+          </span>
           <Button
-            aria-label="刷新视图"
+            aria-label={t('auto.594770ed', '刷新视图')}
             disabled={loading}
             onClick={() => void refresh()}
             size="icon-xs"
-            title="刷新"
+            title={t('auto.aee88743', '刷新')}
             variant="ghost"
           >
             <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
@@ -124,9 +127,14 @@ function DesktopMediaView() {
           ) : items.length === 0 ? (
             <div className="grid justify-items-center gap-1.5 px-2 py-8 text-center">
               <MonitorPlay aria-hidden className="size-6 text-ink-3 opacity-50" />
-              <p className="text-13 text-ink-2">{loading ? '正在查找…' : '还没有视频或图片'}</p>
+              <p className="text-13 text-ink-2">
+                {loading ? t('auto.1986994f', '正在查找…') : t('auto.596b54d3', '还没有视频或图片')}
+              </p>
               <p className="text-2xs leading-relaxed text-ink-3">
-                把视频或图片放进工作区目录，或让 Agent 在工作区里生成，它们会出现在这里。
+                {t(
+                  'auto.4062396b',
+                  '把视频或图片放进工作区目录，或让 Agent 在工作区里生成，它们会出现在这里。',
+                )}
               </p>
             </div>
           ) : (
@@ -170,7 +178,7 @@ function DesktopMediaView() {
               <span className="min-w-0 flex-1 truncate text-13 text-ink">{selected.name}</span>
               <Button onClick={() => void openExternally(selected)} size="sm" variant="outline">
                 <ExternalLink className="size-4" />
-                用系统默认应用打开
+                {t('auto.f07d1cc6', '用系统默认应用打开')}
               </Button>
             </div>
             <div className="flex min-h-0 flex-1 items-center justify-center bg-inset p-4">
@@ -191,7 +199,7 @@ function DesktopMediaView() {
                   />
                 )
               ) : (
-                <p className="text-13 text-ink-3">正在准备预览…</p>
+                <p className="text-13 text-ink-3">{t('auto.9cbeebf6', '正在准备预览…')}</p>
               )}
             </div>
           </>
@@ -199,8 +207,10 @@ function DesktopMediaView() {
           <div className="grid flex-1 place-items-center p-6">
             <div className="grid justify-items-center gap-2 text-center">
               <MonitorPlay aria-hidden className="size-7 text-ink-3 opacity-45" />
-              <p className="text-13 text-ink-3">从左侧选择一个视频或图片</p>
-              <p className="text-xs text-ink-3">可以在应用内预览，也可以用系统默认应用打开</p>
+              <p className="text-13 text-ink-3">{t('auto.77b51701', '从左侧选择一个视频或图片')}</p>
+              <p className="text-xs text-ink-3">
+                {t('auto.dec07305', '可以在应用内预览，也可以用系统默认应用打开')}
+              </p>
             </div>
           </div>
         )}

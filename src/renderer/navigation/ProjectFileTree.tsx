@@ -35,6 +35,7 @@ import { remoteAccent } from './remote-color';
 import { remoteTitle, useRemoteTree } from './remote-tree';
 import { errorTitle, showToast } from '../app/toasts';
 import { errorText, useWorkspaceStore } from '../workspace/store';
+import { t } from '../app/i18n';
 
 export type { EntryAction };
 
@@ -54,7 +55,7 @@ function ConnectingHint() {
   return (
     <p className="flex items-center gap-2 px-3 py-3 text-xs text-ink-3" role="status">
       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-      正在连接远端…
+      {t('auto.44f21509', '正在连接远端…')}
     </p>
   );
 }
@@ -314,7 +315,7 @@ export function ProjectFileTree({
       }}
     >
       <PanelRightOpen />
-      在侧边打开
+      {t('auto.87f909b6', '在侧边打开')}
     </DropdownMenuItem>
   );
   const remoteMenu = (item: ExplorerItem) => (
@@ -324,17 +325,17 @@ export function ProjectFileTree({
         {item.container ? (
           <DropdownMenuItem onSelect={() => runRemote('upload', item.id)}>
             <Upload />
-            上传本地文件
+            {t('auto.5a08042f', '上传本地文件')}
           </DropdownMenuItem>
         ) : (
           <>
             <DropdownMenuItem onSelect={() => runRemote('download', item.id)}>
               <Download />
-              下载到本地
+              {t('auto.7088e8f0', '下载到本地')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => runRemote('open', item.id)}>
               <ExternalLink />
-              用系统默认程序打开
+              {t('auto.d4de6062', '用系统默认程序打开')}
             </DropdownMenuItem>
           </>
         )}
@@ -351,7 +352,7 @@ export function ProjectFileTree({
       )}
       {query.trim() && searching && (
         <p role="status" className="px-3 py-2 text-xs text-ink-3">
-          正在搜索…
+          {t('auto.c37059a3', '正在搜索…')}
         </p>
       )}
       {remote.degraded && (
@@ -367,7 +368,7 @@ export function ProjectFileTree({
       )}
       {remote.connecting && <ConnectingHint />}
       <Explorer
-        label="我的内容"
+        label={t('auto.90c7cebe', '我的内容')}
         items={filtered}
         selected={selected}
         expanded={open}
@@ -422,24 +423,24 @@ export function ProjectFileTree({
                       onSelect={() => afterMenuClose.defer(() => onAction('folder', item.id))}
                     >
                       <FolderPlus />
-                      新建文件夹
+                      {t('auto.84244abc', '新建文件夹')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => afterMenuClose.defer(() => onAction('note', item.id))}
                     >
                       <FilePlus2 />
-                      新建文件
+                      {t('auto.6ddd1eac', '新建文件')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => onAction('import', item.id)}>
                       <FileInput />
-                      导入本地文件
+                      {t('auto.1623d12d', '导入本地文件')}
                     </DropdownMenuItem>
                   </>
                 )}
                 {item.container && !item.project && (
                   <DropdownMenuItem onSelect={() => onAction('promote', item.id)}>
                     <FolderKanban />
-                    作为项目开展
+                    {t('auto.90041964', '作为项目开展')}
                   </DropdownMenuItem>
                 )}
                 {!item.container && (
@@ -452,7 +453,7 @@ export function ProjectFileTree({
                       }
                     >
                       <FolderOpen />
-                      在文件夹中显示
+                      {t('auto.037c31ec', '在文件夹中显示')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() =>
@@ -462,7 +463,7 @@ export function ProjectFileTree({
                       }
                     >
                       <ExternalLink />
-                      用系统默认程序打开
+                      {t('auto.d4de6062', '用系统默认程序打开')}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -470,18 +471,18 @@ export function ProjectFileTree({
                 {/* 远端项目只能改 TI Agent 里登记的名字（远端目录不动）；移动/归档对它没有意义。 */}
                 <DropdownMenuItem onSelect={() => onAction('rename', item.id)}>
                   <Pencil />
-                  重命名
+                  {t('auto.0d0cbac2', '重命名')}
                 </DropdownMenuItem>
                 {!item.readOnly && (
                   <>
                     <DropdownMenuItem onSelect={() => onAction('move', item.id)}>
                       <FolderInput />
-                      移动到…
+                      {t('auto.0bee1672', '移动到…')}
                     </DropdownMenuItem>
                     {!archived && (
                       <DropdownMenuItem onSelect={() => onAction('archive', item.id)}>
                         <Archive />
-                        归档
+                        {t('auto.5292ab1a', '归档')}
                       </DropdownMenuItem>
                     )}
                   </>
@@ -491,7 +492,7 @@ export function ProjectFileTree({
                   onSelect={() => onAction('remove', item.id)}
                 >
                   <Trash2 />
-                  移除
+                  {t('auto.6135d415', '移除')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

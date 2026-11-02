@@ -10,6 +10,7 @@ import {
   type SocialLinkKind,
 } from '../credits';
 import { SectionHeader } from '../SectionHeader';
+import { t } from '../../../app/i18n';
 
 // lucide 不再提供品牌图标，GitHub 标记内联自 simple-icons。
 function GithubMark() {
@@ -21,13 +22,13 @@ function GithubMark() {
 }
 
 const socialLinkMeta: Record<SocialLinkKind, { icon: ReactNode; label: string }> = {
-  email: { icon: <Mail />, label: '发送邮件' },
-  github: { icon: <GithubMark />, label: 'GitHub 主页' },
-  website: { icon: <Globe />, label: '官网' },
+  email: { icon: <Mail />, label: t('auto.c268c1b1', '发送邮件') },
+  github: { icon: <GithubMark />, label: t('auto.ed7b822a', 'GitHub 主页') },
+  website: { icon: <Globe />, label: t('auto.650738fe', '官网') },
 };
 
 const projectLinks: { icon: ReactNode; label: string; url: string }[] = [
-  { icon: <Globe />, label: '官网', url: 'https://tiagent.net' },
+  { icon: <Globe />, label: t('auto.650738fe', '官网'), url: 'https://tiagent.net' },
 ];
 
 function PersonLinks({ links }: { links: SocialLink[] }) {
@@ -87,12 +88,14 @@ export function AboutSection() {
   const developerSection = creditSections.find((section) => section.title === '开发者');
   return (
     <div className="grid gap-10" data-setting-id="about">
-      <SectionHeader title="关于" />
+      <SectionHeader title={t('auto.52d25a9e', '关于')} />
       <section className="grid justify-items-center gap-1.5 px-6 pb-10 pt-6 text-center">
         <TiAgentBrand className="size-48" />
         <h2 className="text-4xl font-script tracking-tight">TI Agent</h2>
         <p className="text-13 text-ink-3">The world keeps changing. TI Agent stays with you.</p>
-        <p className="mt-5 text-xs text-ink-3">版本 {window.tiAgent?.version ?? '浏览器预览'}</p>
+        <p className="mt-5 text-xs text-ink-3">
+          版本 {window.tiAgent?.version ?? t('auto.3af37d30', '浏览器预览')}
+        </p>
         <div className="mt-1 flex items-center justify-center gap-1.5">
           {projectLinks.map(({ icon, label, url }) => (
             <Button asChild aria-label={label} key={url} size="icon-sm" variant="ghost">

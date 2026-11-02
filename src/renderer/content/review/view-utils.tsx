@@ -2,6 +2,7 @@
 // 路径切片只用于界面呈现，不保证与宿主 path 规则一致。
 import { memo, type ReactNode } from 'react';
 import { FileCode2, FileImage, FileText } from 'lucide-react';
+import { t } from '../../app/i18n';
 
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
 const codeExtensions = new Set([
@@ -54,7 +55,11 @@ export const FileIcon = memo(function FileIcon({ path }: { path: string }) {
   return <Icon aria-hidden className="size-3.5 shrink-0 text-ink-3" />;
 });
 
-export const STATUS_TEXT = { added: '新增', modified: '修改', deleted: '删除' } as const;
+export const STATUS_TEXT = {
+  added: t('auto.0006d696', '新增'),
+  modified: t('auto.37090f45', '修改'),
+  deleted: t('auto.2f9daa82', '删除'),
+} as const;
 
 const lastSeparator = (path: string) => Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
 export const basenameOf = (path: string) => path.slice(lastSeparator(path) + 1) || path;

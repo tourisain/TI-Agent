@@ -27,6 +27,7 @@ import {
   type DayColumnLayout,
 } from './timetable-format';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 // 当前时间线与「今天」高亮的刷新间隔：now 仅在渲染时取值，需定期重渲染保持新鲜。
 const NOW_REFRESH_INTERVAL_MS = 60_000;
@@ -259,7 +260,8 @@ function LessonBlock({
           {/* 教师排在教室之前：并排窄列截断时保证教师可见。矮块隐藏次要行，完整信息看 Tooltip。 */}
           {showMeta && (
             <span className="mt-0.5 block truncate text-2xs leading-none opacity-75">
-              {[lesson.teacher, lesson.classroom].filter(Boolean).join(' · ') || '地点未定'}
+              {[lesson.teacher, lesson.classroom].filter(Boolean).join(' · ') ||
+                t('auto.dcca89cc', '地点未定')}
             </span>
           )}
           {showPeriods && (
@@ -273,7 +275,7 @@ function LessonBlock({
       <TooltipContent className="grid gap-0.5 px-3 py-2 text-left font-normal">
         <strong className="font-semibold">{lesson.courseName}</strong>
         {lesson.teacher ? <span>教师：{lesson.teacher}</span> : null}
-        <span>教室：{lesson.classroom || '地点未定'}</span>
+        <span>教室：{lesson.classroom || t('auto.dcca89cc', '地点未定')}</span>
         <span>周次：{lesson.weeksText}</span>
       </TooltipContent>
     </Tooltip>
@@ -409,7 +411,7 @@ function MobileLesson({
         <p className="mt-1 flex flex-wrap gap-x-3 text-xs opacity-75">
           <span className="inline-flex items-center gap-1">
             <MapPin className="size-3" />
-            {lesson.classroom || '地点未定'}
+            {lesson.classroom || t('auto.dcca89cc', '地点未定')}
           </span>
           {lesson.teacher ? <span>{lesson.teacher}</span> : null}
         </p>

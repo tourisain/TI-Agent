@@ -8,6 +8,7 @@ import { dialogOverlay, dialogPanel } from '../components/ui/motion';
 import { cn } from '../lib/utils';
 import type { RemotePortsState } from '../../shared/api';
 import { errorText } from './store';
+import { t } from '../app/i18n';
 
 export function RemotePortsDialog({
   projectId,
@@ -82,16 +83,21 @@ export function RemotePortsDialog({
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-w-md p-5')}>
           <div className="grid gap-1">
-            <Dialog.Title className="text-13 font-semibold">远端端口</Dialog.Title>
+            <Dialog.Title className="text-13 font-semibold">
+              {t('auto.f85764cf', '远端端口')}
+            </Dialog.Title>
             <Dialog.Description className="text-xs leading-relaxed text-ink-3">
-              远端监听中的端口；「打开」会建立一条 SSH 隧道并在浏览器访问，停止后隧道关闭。
+              {t(
+                'auto.ee4b6603',
+                '远端监听中的端口；「打开」会建立一条 SSH 隧道并在浏览器访问，停止后隧道关闭。',
+              )}
             </Dialog.Description>
           </div>
           <div className="mt-4 grid max-h-80 min-h-0 content-start gap-0.5 overflow-y-auto">
             {state === null && !error ? (
               <p className="flex items-center gap-2 py-4 text-xs text-ink-3" role="status">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                正在读取远端端口…
+                {t('auto.2a29005c', '正在读取远端端口…')}
               </p>
             ) : (
               state?.ports.map((entry) => {
@@ -103,7 +109,7 @@ export function RemotePortsDialog({
                   >
                     <Globe className="size-4 shrink-0 text-ink-3" strokeWidth={1.8} />
                     <span className="min-w-0 flex-1 truncate text-ink-2" title={entry.process}>
-                      {entry.process || '未知进程'}
+                      {entry.process || t('auto.c894cf23', '未知进程')}
                     </span>
                     <span className="shrink-0 font-mono text-xs text-ink-3 tabular-nums">
                       :{entry.port}
@@ -147,7 +153,9 @@ export function RemotePortsDialog({
               })
             )}
             {state && state.ports.length === 0 && state.tunnels.length === 0 && (
-              <p className="px-2 py-4 text-xs text-ink-3">没有发现监听中的端口。</p>
+              <p className="px-2 py-4 text-xs text-ink-3">
+                {t('auto.5cadb63a', '没有发现监听中的端口。')}
+              </p>
             )}
             {state?.tunnels
               .filter((tunnel) => !state.ports.some((entry) => entry.port === tunnel.remotePort))
@@ -190,7 +198,7 @@ export function RemotePortsDialog({
               刷新
             </Button>
             <Button disabled={busyPort !== null} onClick={onClose} size="sm" variant="secondary">
-              关闭
+              {t('auto.3fd47edc', '关闭')}
             </Button>
           </div>
         </Dialog.Content>

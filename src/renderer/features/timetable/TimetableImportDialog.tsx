@@ -4,6 +4,7 @@ import { FileUp, Sparkles } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { errorTitle, showToast } from '../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
+import { t } from '../../app/i18n';
 
 /**
  * 课表导入弹窗：粘贴文本或上传截图生成课表，不需要登录任何学校系统。
@@ -33,7 +34,7 @@ export function TimetableImportDialog({
       return;
     }
     if (!file.type.startsWith('image/')) {
-      showToast({ variant: 'error', title: '请选择图片文件' });
+      showToast({ variant: 'error', title: t('auto.35fc5609', '请选择图片文件') });
       return;
     }
     const reader = new FileReader();
@@ -43,7 +44,7 @@ export function TimetableImportDialog({
 
   const runImport = async () => {
     if (!text.trim() && !image) {
-      showToast({ variant: 'error', title: '请先粘贴课表文本或选择截图' });
+      showToast({ variant: 'error', title: t('auto.579649d8', '请先粘贴课表文本或选择截图') });
       return;
     }
     setBusy(true);
@@ -75,14 +76,16 @@ export function TimetableImportDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={dialogPanel}>
-          <Dialog.Title className="text-base font-semibold">导入课表</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.9fdc3412', '导入课表')}
+          </Dialog.Title>
           <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-ink-3">
             粘贴课表文本，或上传一张课表截图。已接入大模型时由模型识别，否则按「周几 +
             第几节-第几节」的文本规则解析。
           </Dialog.Description>
           <div className="mt-4 grid gap-3">
             <textarea
-              aria-label="课表文本"
+              aria-label={t('auto.7f1de83f', '课表文本')}
               className="min-h-32 w-full resize-y rounded-card border border-line bg-field p-3 text-13 text-ink outline-none placeholder:text-ink-3 focus:border-line-strong"
               onChange={(event) => setText(event.target.value)}
               placeholder={
@@ -92,7 +95,9 @@ export function TimetableImportDialog({
             />
             <label className="inline-flex cursor-pointer items-center gap-2 text-13 text-ink-2">
               <FileUp className="size-4" />
-              {image ? '已选择截图，点击可更换' : '选择课表截图'}
+              {image
+                ? t('auto.0b6de725', '已选择截图，点击可更换')
+                : t('auto.a1703aaf', '选择课表截图')}
               <input
                 accept="image/*"
                 className="hidden"
@@ -102,11 +107,11 @@ export function TimetableImportDialog({
             </label>
             <div className="flex justify-end gap-2">
               <Button disabled={busy} onClick={onClose} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button disabled={busy} onClick={() => void runImport()}>
                 <Sparkles className="size-4" />
-                {busy ? '识别中…' : '生成课表'}
+                {busy ? t('auto.09f0210a', '识别中…') : t('auto.b651c415', '生成课表')}
               </Button>
             </div>
           </div>

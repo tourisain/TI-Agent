@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { OnboardingWindowBar } from './onboarding-window-bar';
+import { t } from '../../app/i18n';
 
 type WizardShellProps = {
   /** 当前步骤下标（0 起）。 */
@@ -80,12 +81,14 @@ export function WizardShell({
                 type="button"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                上一步
+                {t('auto.da336fdc', '上一步')}
               </button>
             )}
           </div>
           {footer ?? (
-            <p className="text-center text-xs text-ink-3">所有数据本地存储，不上传服务器</p>
+            <p className="text-center text-xs text-ink-3">
+              {t('auto.1aed8dbe', '所有数据本地存储，不上传服务器')}
+            </p>
           )}
           {onSkip ? (
             <button
@@ -93,7 +96,7 @@ export function WizardShell({
               onClick={onSkip}
               type="button"
             >
-              跳过
+              {t('auto.fc50a99c', '跳过')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </button>
           ) : (

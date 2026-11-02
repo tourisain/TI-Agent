@@ -64,12 +64,30 @@ import { setChatMediaPreview } from './media';
 import { loadSessionCommands, useExtensionSessionState } from './extension-session';
 import { EffortSlider } from './EffortSlider';
 import { useExperimental, useExperimentEnabled } from '../../features/settings/experimental';
+import { t } from '../../app/i18n';
 
-const builtinCommands = [
-  { name: '日程', prompt: '帮我查看本周的日程安排', hint: '课程与个人事件' },
-  { name: '邮件', prompt: '帮我查找最近的未读邮件', hint: '已缓存的邮件' },
-  { name: '资料', prompt: '帮我在课程资料中查找相关文件', hint: '搜索并读取资料' },
-  { name: '整理', prompt: '帮我把引用资料里的要点整理成一份笔记', hint: '生成并保存笔记' },
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const builtinCommands = () => [
+  {
+    name: t('auto.a14f23af', '日程'),
+    prompt: t('auto.547f6a0e', '帮我查看本周的日程安排'),
+    hint: t('auto.2064da23', '课程与个人事件'),
+  },
+  {
+    name: t('auto.3d708e8e', '邮件'),
+    prompt: t('auto.66ace64e', '帮我查找最近的未读邮件'),
+    hint: t('auto.794e2bd0', '已缓存的邮件'),
+  },
+  {
+    name: t('auto.cba1ec75', '资料'),
+    prompt: t('auto.7ed1292d', '帮我在课程资料中查找相关文件'),
+    hint: t('auto.2e557e44', '搜索并读取资料'),
+  },
+  {
+    name: t('auto.ff093473', '整理'),
+    prompt: t('auto.365bdb1b', '帮我把引用资料里的要点整理成一份笔记'),
+    hint: t('auto.13c4b0fe', '生成并保存笔记'),
+  },
 ];
 
 type MenuState = { kind: 'slash' | 'mention'; query: string; start: number } | null;
@@ -286,8 +304,8 @@ export function ChatComposer({
   const slashItems =
     menu?.kind === 'slash'
       ? [
-          ...builtinCommands,
-          ...customCommands.map((command) => ({ ...command, hint: '自定义' })),
+          ...builtinCommands(),
+          ...customCommands.map((command) => ({ ...command, hint: t('auto.4eafa9e9', '自定义') })),
           // TI Agent 的会话命令：插入 `/name ` 留给参数，发送时由 use-chat 拦下执行。
           ...SESSION_COMMANDS.map((command) => ({
             name: command.name,
@@ -528,7 +546,7 @@ export function ChatComposer({
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-window border-2 border-dashed border-line-strong bg-page/80 text-13 text-ink-3">
-            松开以添加图片或附件
+            {t('auto.e3389404', '松开以添加图片或附件')}
           </div>
         )}
         {(comments.length > 0 || attachments.length > 0) && (
@@ -570,16 +588,28 @@ export function ChatComposer({
           onSend={() => {
             if (canSend && !modelUnavailable) onSend();
           }}
-          placeholderText={hero ? '有什么可以帮你？' : '回复…  @ 引用文件，/ 指令'}
+          placeholderText={
+            hero
+              ? t('auto.e53a71f4', '有什么可以帮你？')
+              : t('auto.863ca88b', '回复…  @ 引用文件，/ 指令')
+          }
           referenceOptions={referenceOptions}
           value={value}
         />
         {extensionState && <ExtensionBar placement="belowEditor" state={extensionState} />}
         <div className="flex items-center gap-1 px-2.5 pb-2.5 pt-1 @max-[160px]:gap-0.5 @max-[160px]:px-1.5">
-          <IconButton aria-label="添加图片或附件" onClick={pickFiles} title="添加图片或附件">
+          <IconButton
+            aria-label={t('auto.90e4a294', '添加图片或附件')}
+            onClick={pickFiles}
+            title={t('auto.90e4a294', '添加图片或附件')}
+          >
             <Paperclip />
           </IconButton>
-          <IconButton aria-label="引用资料" onClick={insertMention} title="引用资料（@）">
+          <IconButton
+            aria-label={t('auto.4d95952e', '引用资料')}
+            onClick={insertMention}
+            title={t('auto.ceac4473', '引用资料（@）')}
+          >
             <AtSign />
           </IconButton>
           <Popover.Root onOpenChange={openSearchPicker} open={searchPickerOpen}>
@@ -588,7 +618,11 @@ export function ChatComposer({
                 aria-label={
                   selectedSearch ? `联网搜索：${selectedSearch.name}` : '联网搜索：未开启'
                 }
-                title={selectedSearch ? `联网搜索：${selectedSearch.name}` : '联网搜索：未开启'}
+                title={
+                  selectedSearch
+                    ? `联网搜索：${selectedSearch.name}`
+                    : t('auto.efa4c2d0', '联网搜索：未开启')
+                }
               >
                 <Globe className={selectedSearch ? 'text-success' : undefined} />
               </IconButton>
@@ -606,12 +640,17 @@ export function ChatComposer({
               >
                 {searchEntries === null ? (
                   <p className="px-2 py-3 text-xs text-ink-3">
-                    {searchFailed ? '搜索配置加载失败' : '正在加载搜索配置…'}
+                    {searchFailed
+                      ? t('auto.d86fa026', '搜索配置加载失败')
+                      : t('auto.f34c7f40', '正在加载搜索配置…')}
                   </p>
                 ) : searchEntries.length === 0 ? (
                   <div className="grid gap-2 px-1.5 py-2">
                     <p className="text-xs text-ink-3">
-                      还没有搜索服务配置，可在设置 › 内置能力 的「网络」分组中添加。
+                      {t(
+                        'auto.584022bd',
+                        '还没有搜索服务配置，可在设置 › 内置能力 的「网络」分组中添加。',
+                      )}
                     </p>
                     <Button
                       className="w-full justify-start [&_svg]:size-3.5"
@@ -623,11 +662,11 @@ export function ChatComposer({
                       variant="outline"
                     >
                       <Settings />
-                      打开设置 › 内置能力
+                      {t('auto.aa9a80e7', '打开设置 › 内置能力')}
                     </Button>
                   </div>
                 ) : (
-                  <ul aria-label="联网搜索">
+                  <ul aria-label={t('auto.f30b4fa1', '联网搜索')}>
                     <li>
                       <button
                         aria-checked={searchSelectedId === null}
@@ -641,7 +680,7 @@ export function ChatComposer({
                         role="radio"
                         type="button"
                       >
-                        <span className="truncate">关闭</span>
+                        <span className="truncate">{t('auto.3fd47edc', '关闭')}</span>
                         {searchSelectedId === null && (
                           <Check className="ms-auto size-3 shrink-0 text-ink" strokeWidth={2.5} />
                         )}
@@ -663,7 +702,9 @@ export function ChatComposer({
                         >
                           <span className="truncate">{entry.name}</span>
                           {entry.provider === 'deepseek' && (
-                            <span className="shrink-0 text-2xs text-ink-3">按次计费</span>
+                            <span className="shrink-0 text-2xs text-ink-3">
+                              {t('auto.7520e642', '按次计费')}
+                            </span>
                           )}
                           {entry.id === searchSelectedId && (
                             <Check className="ms-auto size-3 shrink-0 text-ink" strokeWidth={2.5} />
@@ -688,7 +729,7 @@ export function ChatComposer({
             <Popover.Root onOpenChange={openModelPicker} open={modelPickerOpen}>
               <Popover.Trigger asChild>
                 <button
-                  aria-label="模型服务"
+                  aria-label={t('auto.43de42b3', '模型服务')}
                   className={cn(
                     triggerButton,
                     '@max-[220px]:px-1.5',
@@ -717,14 +758,21 @@ export function ChatComposer({
                 >
                   {providers === null ? (
                     providersFailed ? (
-                      <p className="px-2 py-3 text-xs text-ink-3">模型列表加载失败</p>
+                      <p className="px-2 py-3 text-xs text-ink-3">
+                        {t('auto.91f378ea', '模型列表加载失败')}
+                      </p>
                     ) : (
-                      <p className="px-2 py-3 text-xs text-ink-3">正在加载模型列表…</p>
+                      <p className="px-2 py-3 text-xs text-ink-3">
+                        {t('auto.73a4c15c', '正在加载模型列表…')}
+                      </p>
                     )
                   ) : providers.length === 0 ? (
                     <div className="grid gap-2 px-1.5 py-2">
                       <p className="text-xs text-ink-3">
-                        还没有启用的模型供应商，可在设置 › 模型供应商 中添加或启用。
+                        {t(
+                          'auto.105a46b5',
+                          '还没有启用的模型供应商，可在设置 › 模型供应商 中添加或启用。',
+                        )}
                       </p>
                       <Button
                         className="w-full justify-start [&_svg]:size-3.5"
@@ -736,12 +784,15 @@ export function ChatComposer({
                         variant="outline"
                       >
                         <Settings />
-                        打开设置 › 模型供应商
+                        {t('auto.9a168772', '打开设置 › 模型供应商')}
                       </Button>
                     </div>
                   ) : (
                     <div className="flex gap-0.5">
-                      <ul aria-label="模型服务" className="max-h-64 w-28 shrink-0 overflow-y-auto">
+                      <ul
+                        aria-label={t('auto.43de42b3', '模型服务')}
+                        className="max-h-64 w-28 shrink-0 overflow-y-auto"
+                      >
                         {providers.map((provider) => (
                           <li key={provider.id}>
                             <button
@@ -757,9 +808,9 @@ export function ChatComposer({
                               <span className="truncate">{provider.name}</span>
                               {provider.id === providerId && (
                                 <span
-                                  aria-label="本会话使用"
+                                  aria-label={t('auto.be5d9a09', '本会话使用')}
                                   className="ms-auto size-1.5 shrink-0 rounded-full bg-green"
-                                  title="本会话使用"
+                                  title={t('auto.be5d9a09', '本会话使用')}
                                 />
                               )}
                             </button>
@@ -767,7 +818,7 @@ export function ChatComposer({
                         ))}
                       </ul>
                       <ul
-                        aria-label="模型"
+                        aria-label={t('auto.c98e118e', '模型')}
                         className="max-h-64 min-w-0 flex-1 overflow-y-auto border-l border-line pl-1.5"
                       >
                         {focused?.models.map((item) => (
@@ -806,7 +857,7 @@ export function ChatComposer({
             <Popover.Root onOpenChange={setEffortPickerOpen} open={effortPickerOpen}>
               <Popover.Trigger asChild>
                 <button
-                  aria-label="思考强度"
+                  aria-label={t('auto.9c41b3a9', '思考强度')}
                   // 中窄容器（≤260px）收成图标而非整颗消失，极窄（≤160px）才随次要按钮退场。
                   className={cn(triggerButton, '@max-[260px]:px-1.5 @max-[160px]:hidden')}
                   // 目录里没有的模型：思考能力未知，如实说「未知」而不是显示一个像样的默认值。
@@ -818,7 +869,9 @@ export function ChatComposer({
                   type="button"
                 >
                   <span className="truncate @max-[260px]:hidden">
-                    {effortLevels.length === 0 ? '未知' : effortLevelLabel(effort)}
+                    {effortLevels.length === 0
+                      ? t('auto.4d8c1c5b', '未知')
+                      : effortLevelLabel(effort)}
                   </span>
                   <Sparkles className="hidden size-3.5 @max-[260px]:block" />
                   <ChevronDown className="size-3 @max-[260px]:hidden" />
@@ -851,7 +904,7 @@ export function ChatComposer({
                         variant="outline"
                       >
                         <Settings />
-                        打开设置 › 模型供应商
+                        {t('auto.9a168772', '打开设置 › 模型供应商')}
                       </Button>
                     </div>
                   ) : (
@@ -870,17 +923,17 @@ export function ChatComposer({
           )}
           {busy ? (
             <button
-              aria-label="停止执行"
+              aria-label={t('auto.3bd371fc', '停止执行')}
               className="flex size-7 shrink-0 items-center justify-center rounded-control bg-ink text-surface transition-opacity duration-150 hover:opacity-90 active:scale-[0.94]"
               onClick={onStop}
-              title="停止执行"
+              title={t('auto.3bd371fc', '停止执行')}
               type="button"
             >
               <Square className="size-3 fill-current" />
             </button>
           ) : (
             <button
-              aria-label="发送"
+              aria-label={t('auto.edecf0ae', '发送')}
               className="flex size-7 shrink-0 items-center justify-center rounded-control transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.94]"
               disabled={!sendable}
               onClick={onSend}
@@ -888,7 +941,11 @@ export function ChatComposer({
                 background: sendable ? 'var(--ink)' : 'var(--line-strong)',
                 color: sendable ? 'var(--surface)' : 'var(--ink-2)',
               }}
-              title={modelUnavailable ? '这个会话的模型已停用，请先另选模型' : '发送'}
+              title={
+                modelUnavailable
+                  ? t('auto.4e942597', '这个会话的模型已停用，请先另选模型')
+                  : t('auto.edecf0ae', '发送')
+              }
               type="button"
             >
               <ArrowUp className="size-4" strokeWidth={2.4} />
@@ -1020,7 +1077,7 @@ function ExtensionBar({
   if (!widgets.length && !statuses.length && !working) return null;
   return (
     <div
-      aria-label="扩展状态"
+      aria-label={t('auto.176840fe', '扩展状态')}
       className={cn(
         'grid gap-1 px-3 text-xs text-ink-3',
         placement === 'aboveEditor' ? 'pt-2.5' : 'pb-1',
@@ -1065,7 +1122,7 @@ function ComposerNotice({ message, onDismiss }: { message: string; onDismiss?: (
       <p className="min-w-0 flex-1 break-words">{message}</p>
       {onDismiss && (
         <button
-          aria-label="关闭提示"
+          aria-label={t('auto.d301bc12', '关闭提示')}
           className="-mr-1 flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors hover:bg-surface hover:text-ink"
           onClick={onDismiss}
           type="button"
@@ -1092,9 +1149,9 @@ function ContextIndicator({
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
-          aria-label="上下文占用"
+          aria-label={t('auto.ba08613d', '上下文占用')}
           className="flex size-7 shrink-0 items-center justify-center rounded-control transition-colors duration-150 hover:bg-hover"
-          title="上下文占用"
+          title={t('auto.ba08613d', '上下文占用')}
           type="button"
         >
           <ProgressRing progress={(usage.percent ?? 0) / 100} size={18} tone={tone} />
@@ -1103,7 +1160,7 @@ function ContextIndicator({
       <Popover.Portal>
         <Popover.Content
           align="center"
-          aria-label="上下文占用"
+          aria-label={t('auto.ba08613d', '上下文占用')}
           className="z-50 w-60 rounded-card bg-surface px-3 py-2.5 shadow-raised"
           side="top"
           sideOffset={6}
@@ -1113,11 +1170,11 @@ function ContextIndicator({
           }}
         >
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-13 font-medium text-ink">上下文</span>
+            <span className="text-13 font-medium text-ink">{t('auto.6fc38ef3', '上下文')}</span>
             <span className="text-xs tabular-nums text-ink-3">
               {usage.tokens === null
                 ? '—'
-                : `${usage.estimated ? '约 ' : ''}${formatTokens(usage.tokens)}`}{' '}
+                : `${usage.estimated ? t('auto.5890c084', '约 ') : ''}${formatTokens(usage.tokens)}`}{' '}
               / {formatTokens(usage.contextWindow)}
               {usage.percent !== null && ` (${usage.percent.toFixed(1).replace(/\.0$/, '')}%)`}
             </span>
@@ -1134,12 +1191,12 @@ function ContextIndicator({
           </div>
           {/* 按本会话累计显示（不是最近一轮）：单轮命中率受该轮是否新建缓存影响，波动大、看不出趋势。 */}
           <div className="mt-2 flex items-baseline justify-between gap-3">
-            <span className="text-13 text-ink-2">缓存命中率</span>
+            <span className="text-13 text-ink-2">{t('auto.13b61c5f', '缓存命中率')}</span>
             <span className="text-xs tabular-nums text-ink-3">{cacheHitRateText(usage)}</span>
           </div>
           {costText(usage) && (
             <div className="mt-1 flex items-baseline justify-between gap-3">
-              <span className="text-13 text-ink-2">本会话花费</span>
+              <span className="text-13 text-ink-2">{t('auto.be3a8edf', '本会话花费')}</span>
               <span className="text-xs tabular-nums text-ink-3">{costText(usage)}</span>
             </div>
           )}
@@ -1152,7 +1209,7 @@ function ContextIndicator({
               onClick={onCompact}
               type="button"
             >
-              压缩上下文
+              {t('auto.d36946e0', '压缩上下文')}
             </button>
           )}
         </Popover.Content>
@@ -1194,7 +1251,7 @@ function ApprovalModePicker({ sessionId }: { sessionId: string }) {
     <Popover.Root onOpenChange={setOpen} open={open}>
       <Popover.Trigger asChild>
         <button
-          aria-label="AI 行为授权"
+          aria-label={t('auto.38363f44', 'AI 行为授权')}
           className={cn(triggerButton, '@max-[220px]:px-1.5')}
           title={`AI 行为授权：${APPROVAL_MODE_LABEL[mode]}`}
           type="button"
@@ -1215,7 +1272,11 @@ function ApprovalModePicker({ sessionId }: { sessionId: string }) {
             transformOrigin: 'top center',
           }}
         >
-          <ul aria-label="AI 行为授权档位" className="grid gap-0.5" role="radiogroup">
+          <ul
+            aria-label={t('auto.d8859d3f', 'AI 行为授权档位')}
+            className="grid gap-0.5"
+            role="radiogroup"
+          >
             {APPROVAL_MODES.map((item) => {
               const ItemIcon = approvalModeIcon[item];
               const current = item === mode;

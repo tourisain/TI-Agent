@@ -6,6 +6,7 @@ import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
 import { isSmokeTest } from '../onboarding/onboarding-state';
 import { takePendingUpdate } from './notes';
+import { t } from '../../app/i18n';
 
 export function ReleaseNotesDialog() {
   const [updated] = useState(() => {
@@ -21,13 +22,15 @@ export function ReleaseNotesDialog() {
       <Dialog.Portal>
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-w-md')}>
-          <Dialog.Title className="text-base font-semibold">已更新到最新版本</Dialog.Title>
+          <Dialog.Title className="text-base font-semibold">
+            {t('auto.6358957d', '已更新到最新版本')}
+          </Dialog.Title>
           <Dialog.Description className="mt-2 text-13 leading-relaxed text-ink-3">
             当前版本 {updated}，更新已完成。
           </Dialog.Description>
           <div className="mt-5 flex justify-end">
             <Button autoFocus onClick={() => setOpen(false)}>
-              知道了
+              {t('auto.de32e201', '知道了')}
             </Button>
           </div>
         </Dialog.Content>

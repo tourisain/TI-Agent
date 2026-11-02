@@ -6,6 +6,7 @@ import { useNavigationStore } from '../../navigation/view';
 import { useSessions } from '../../sessions/store';
 import { errorText } from '../../workspace/store';
 import { ChatTab } from './ChatTab';
+import { t } from '../../app/i18n';
 
 /**
  * 首页要打开的会话，优先级：指定历史 > 显式新对话 > 上次停留的会话 > 未发送的空会话 > 新建。
@@ -71,7 +72,7 @@ export function ChatHome() {
   if (!session || session.seq !== (request?.seq ?? 0))
     return (
       <div className="flex flex-1 items-center justify-center p-6 text-13 text-ink-3" role="status">
-        {error ?? '正在打开对话…'}
+        {error ?? t('auto.9be61999', '正在打开对话…')}
       </div>
     );
   return <ChatTab key={session.id} tabId={`chat:${session.id}`} groupId="home" />;

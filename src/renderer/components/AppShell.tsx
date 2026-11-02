@@ -51,6 +51,7 @@ import { dialogOverlay, dialogPanel, drawerFromLeft, overlayFade } from './ui/mo
 import { chromeIconButton, navIcon, navRow } from '../navigation/nav-styles';
 import { UpdateBadge } from '../features/settings/UpdateBadge';
 import { navEntryLabel, useVisibleNavEntries } from '../navigation/entries';
+import { t } from '../app/i18n';
 
 /** 侧栏文字随折叠状态淡入/淡出,与宽度过渡同步(参照 Chrome 垂直标签页)。 */
 const labelFade = 'transition-opacity duration-200 ease-out';
@@ -110,7 +111,7 @@ function WindowControls() {
   return (
     <div className="[-webkit-app-region:no-drag] flex h-full">
       <button
-        aria-label="最小化"
+        aria-label={t('auto.ac29e57a', '最小化')}
         className="grid h-full w-12 place-items-center text-ink-2 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
         onClick={() => window.tiAgent?.window.minimize()}
         type="button"
@@ -118,7 +119,7 @@ function WindowControls() {
         <Minus className="size-4" strokeWidth={1.8} />
       </button>
       <button
-        aria-label={maximized ? '还原' : '最大化'}
+        aria-label={maximized ? t('auto.ddde0894', '还原') : t('auto.82c4aa13', '最大化')}
         className="grid h-full w-12 place-items-center text-ink-2 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
         onClick={() => window.tiAgent?.window.toggleMaximize()}
         type="button"
@@ -130,7 +131,7 @@ function WindowControls() {
         )}
       </button>
       <button
-        aria-label="关闭"
+        aria-label={t('auto.3fd47edc', '关闭')}
         className="grid h-full w-12 place-items-center text-ink-2 transition-colors duration-150 hover:bg-[#e81123] hover:text-white"
         onClick={() => window.tiAgent?.window.close()}
         type="button"
@@ -456,7 +457,9 @@ export function AppShell({
           <button
             aria-controls="main-nav"
             aria-expanded={!navHidden}
-            aria-label={navHidden ? '展开侧边栏' : '收起侧边栏'}
+            aria-label={
+              navHidden ? t('auto.eea954b9', '展开侧边栏') : t('auto.ce1d67c2', '收起侧边栏')
+            }
             className={cn(
               chromeIconButton,
               '[-webkit-app-region:no-drag] ml-2',
@@ -467,7 +470,7 @@ export function AppShell({
                 ? onMobileDrawerChange?.(drawer ? null : 'nav')
                 : setSidebarCollapsed((value) => !value)
             }
-            title={navHidden ? '展开侧边栏' : '收起侧边栏'}
+            title={navHidden ? t('auto.eea954b9', '展开侧边栏') : t('auto.ce1d67c2', '收起侧边栏')}
             type="button"
           >
             {navHidden ? (
@@ -481,21 +484,21 @@ export function AppShell({
             )}
           </button>
           <button
-            aria-label="后退"
+            aria-label={t('auto.2d1d8c1e', '后退')}
             className={cn(chromeIconButton, '[-webkit-app-region:no-drag] ml-1.5')}
             disabled={!canBack}
             onClick={onBack}
-            title="后退"
+            title={t('auto.2d1d8c1e', '后退')}
             type="button"
           >
             <ArrowLeft className="size-4" strokeWidth={1.8} />
           </button>
           <button
-            aria-label="前进"
+            aria-label={t('auto.d681c6e2', '前进')}
             className={cn(chromeIconButton, '[-webkit-app-region:no-drag] ml-0.5')}
             disabled={!canForward}
             onClick={onForward}
-            title="前进"
+            title={t('auto.d681c6e2', '前进')}
             type="button"
           >
             <ArrowRight className="size-4" strokeWidth={1.8} />
@@ -505,10 +508,10 @@ export function AppShell({
             <div className="[-webkit-app-region:no-drag] ml-2 flex h-full items-center gap-1">
               <button
                 aria-current={view === 'home' ? 'page' : undefined}
-                aria-label="首页"
+                aria-label={t('auto.203c08e0', '首页')}
                 className={chromeIconButton}
                 onClick={onOpenGeneralChat}
-                title="首页"
+                title={t('auto.203c08e0', '首页')}
                 type="button"
               >
                 <House className="size-4" strokeWidth={1.8} />
@@ -534,10 +537,10 @@ export function AppShell({
               })}
               <button
                 aria-current={view === 'settings' ? 'page' : undefined}
-                aria-label="设置"
+                aria-label={t('auto.df3d58c7', '设置')}
                 className={chromeIconButton}
                 onClick={() => navigate('settings')}
-                title="设置"
+                title={t('auto.df3d58c7', '设置')}
                 type="button"
               >
                 <Settings className="size-4" strokeWidth={1.8} />
@@ -565,11 +568,15 @@ export function AppShell({
                 />
               </button>
               <button
-                aria-label={notificationCount > 0 ? `通知，${notificationCount} 条未读` : '通知'}
+                aria-label={
+                  notificationCount > 0
+                    ? `通知，${notificationCount} 条未读`
+                    : t('auto.4b6ded8a', '通知')
+                }
                 aria-current={view === 'notifications' ? 'page' : undefined}
                 className={cn(chromeIconButton, 'relative')}
                 onClick={() => navigate('notifications')}
-                title="通知"
+                title={t('auto.4b6ded8a', '通知')}
                 type="button"
               >
                 <Bell className="size-4" strokeWidth={1.8} />
@@ -581,10 +588,10 @@ export function AppShell({
                 )}
               </button>
               <button
-                aria-label="搜索"
+                aria-label={t('auto.44ce7ae9', '搜索')}
                 className={chromeIconButton}
                 onClick={onSearch}
-                title="全局搜索 (Ctrl/⌘+K)"
+                title={t('auto.966db787', '全局搜索 (Ctrl/⌘+K)')}
                 type="button"
               >
                 <Search className="size-4" strokeWidth={1.8} />
@@ -618,9 +625,9 @@ export function AppShell({
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <button
-                      aria-label="选择项目打开方式"
+                      aria-label={t('auto.9cbd2794', '选择项目打开方式')}
                       className="grid h-full w-6 place-items-center rounded-r-control border-l border-line text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink data-[state=open]:bg-hover-2"
-                      title="选择项目打开方式"
+                      title={t('auto.9cbd2794', '选择项目打开方式')}
                       type="button"
                     >
                       <ChevronDown className="size-3" />
@@ -643,10 +650,10 @@ export function AppShell({
                 </DropdownMenu>
               </div>
               <button
-                aria-label="打开项目终端"
+                aria-label={t('auto.f54692db', '打开项目终端')}
                 className={chromeIconButton}
                 onClick={() => projectId && useNavigationStore.getState().openTerminal(projectId)}
-                title="打开项目终端"
+                title={t('auto.f54692db', '打开项目终端')}
                 type="button"
               >
                 <SquareTerminal className="size-4" strokeWidth={1.8} />
@@ -656,10 +663,10 @@ export function AppShell({
           {/* 资料页（通用工作台）的聊天入口：新对话落为工作台标签，单组分屏、多组进最右组。 */}
           {view === 'workbench' && projectId === null && window.tiAgent && (
             <button
-              aria-label="新聊天"
+              aria-label={t('auto.a72bea78', '新聊天')}
               className={cn(chromeIconButton, '[-webkit-app-region:no-drag] mr-1')}
               onClick={() => void useNavigationStore.getState().newChat(null)}
-              title="新聊天"
+              title={t('auto.a72bea78', '新聊天')}
               type="button"
             >
               <MessageCirclePlus className="size-4" strokeWidth={1.8} />
@@ -676,14 +683,16 @@ export function AppShell({
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <Dialog.Title className="text-lg font-semibold tracking-tight">快捷键</Dialog.Title>
+                <Dialog.Title className="text-lg font-semibold tracking-tight">
+                  {t('auto.ee263818', '快捷键')}
+                </Dialog.Title>
                 <Dialog.Description className="mt-1 text-13 text-ink-3">
-                  与设置 › 快捷键 同源；工作台类快捷键需焦点在工作区内。
+                  {t('auto.5025ce96', '与设置 › 快捷键 同源；工作台类快捷键需焦点在工作区内。')}
                 </Dialog.Description>
               </div>
               <Dialog.Close asChild>
                 <button
-                  aria-label="关闭"
+                  aria-label={t('auto.3fd47edc', '关闭')}
                   className={cn(chromeIconButton, '-mr-1 -mt-1')}
                   type="button"
                 >
@@ -701,7 +710,7 @@ export function AppShell({
                       : null;
                     return (
                       <ShortcutRow
-                        hint={keys ? undefined : '未绑定'}
+                        hint={keys ? undefined : t('auto.e026c669', '未绑定')}
                         key={action.id}
                         keys={keys ?? undefined}
                         label={action.label}
@@ -710,9 +719,15 @@ export function AppShell({
                   })}
                 </ShortcutSection>
               ))}
-              <ShortcutSection title="鼠标">
-                <ShortcutRow hint="关闭标签" label="中键点击标签" />
-                <ShortcutRow hint="新建文件" label="双击目录空白处" />
+              <ShortcutSection title={t('auto.f93ba1b7', '鼠标')}>
+                <ShortcutRow
+                  hint={t('auto.bad9590d', '关闭标签')}
+                  label={t('auto.92bffca6', '中键点击标签')}
+                />
+                <ShortcutRow
+                  hint={t('auto.6ddd1eac', '新建文件')}
+                  label={t('auto.ca0896c0', '双击目录空白处')}
+                />
               </ShortcutSection>
             </div>
           </Dialog.Content>
@@ -726,7 +741,7 @@ export function AppShell({
         />
       )}
       <aside
-        aria-label="主导航"
+        aria-label={t('auto.9bae6804', '主导航')}
         className={cn(
           // 滚动收敛在 ProjectSessionNav 内部的单一滚动容器，避免 aside/置顶/项目三层滚动嵌套。
           'flex min-h-0 flex-col overflow-hidden bg-page pb-3 text-ink',
@@ -780,7 +795,11 @@ export function AppShell({
               />
             </button>
             <button
-              aria-label={notificationCount > 0 ? `通知，${notificationCount} 条未读` : '通知'}
+              aria-label={
+                notificationCount > 0
+                  ? `通知，${notificationCount} 条未读`
+                  : t('auto.4b6ded8a', '通知')
+              }
               aria-current={view === 'notifications' ? 'page' : undefined}
               className={cn(
                 chromeIconButton,
@@ -788,7 +807,7 @@ export function AppShell({
                 view === 'notifications' && 'bg-hover-2 text-ink',
               )}
               onClick={() => navigate('notifications')}
-              title="通知"
+              title={t('auto.4b6ded8a', '通知')}
               type="button"
             >
               <Bell className="size-4" strokeWidth={1.8} />
@@ -800,13 +819,13 @@ export function AppShell({
               )}
             </button>
             <button
-              aria-label="搜索"
+              aria-label={t('auto.44ce7ae9', '搜索')}
               className={chromeIconButton}
               onClick={() => {
                 onMobileDrawerChange?.(null);
                 onSearch();
               }}
-              title="全局搜索 (Ctrl/⌘+K)"
+              title={t('auto.966db787', '全局搜索 (Ctrl/⌘+K)')}
               type="button"
             >
               <Search className="size-4" strokeWidth={1.8} />
@@ -851,7 +870,7 @@ export function AppShell({
             >
               <Settings className={navIcon(view === 'settings')} strokeWidth={1.8} />
               <span className={cn('truncate', labelFade, sidebarCollapsed && 'opacity-0')}>
-                设置
+                {t('auto.df3d58c7', '设置')}
               </span>
             </button>
           </div>
@@ -864,7 +883,7 @@ export function AppShell({
           // 仅 pointer-events-none 时键盘仍可聚焦，方向键调整是看不见的假反馈。
           (sidebarCollapsed || narrow) && 'hidden',
         )}
-        label="调整侧边栏宽度"
+        label={t('auto.fb73fbc7', '调整侧边栏宽度')}
         // 拖拽绑定用户偏好值与原上限：渲染宽度另有视口钳制，若把钳制值当 max，
         // 窄窗下 min==max==value 会把拖拽完全锁死，还会把钳制值写回偏好。
         max={360}

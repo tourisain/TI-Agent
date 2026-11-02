@@ -7,6 +7,7 @@ import type { ChatComment } from '../../../shared/api';
 import { menuPanel } from '@/components/ui/menu-styles';
 import { cn } from '../../lib/utils';
 import { useChatDrafts } from './drafts';
+import { t } from '../../app/i18n';
 
 /** 浮层与视口边缘、与选区之间的留白（rem）。 */
 const EDGE_REM = 0.5;
@@ -127,7 +128,7 @@ function CommentInput({
   return (
     <div className="flex items-end gap-1">
       <textarea
-        aria-label="评论"
+        aria-label={t('auto.6849b825', '评论')}
         className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-13 leading-5 text-ink outline-none [field-sizing:content] placeholder:text-ink-3"
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
@@ -140,16 +141,16 @@ function CommentInput({
             onCancel();
           }
         }}
-        placeholder="添加评论…"
+        placeholder={t('auto.49cb7d57', '添加评论…')}
         ref={fieldRef}
         rows={1}
         value={text}
       />
       <button
-        aria-label="确认"
+        aria-label={t('auto.36f33ada', '确认')}
         className="flex size-7 shrink-0 items-center justify-center rounded-control bg-ink text-surface transition-transform duration-150 active:scale-[0.94]"
         onClick={submit}
-        title="确认"
+        title={t('auto.36f33ada', '确认')}
         type="button"
       >
         <Check className="size-4" strokeWidth={2.4} />
@@ -303,7 +304,7 @@ export function ReplyCommentLayer({
           type="button"
         >
           <MessageSquarePlus aria-hidden />
-          添加到对话
+          {t('auto.63e304d6', '添加到对话')}
         </button>
       )}
     </div>
@@ -363,7 +364,7 @@ function CommentChip({
               style={{ animation: 'pop-in 200ms cubic-bezier(0.23,1,0.32,1) both' }}
             >
               <button
-                aria-label="编辑评论"
+                aria-label={t('auto.64d77674', '编辑评论')}
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 pl-2 text-left"
                 onClick={() => setEditing(true)}
                 type="button"
@@ -373,7 +374,7 @@ function CommentChip({
                 <span className="truncate">{item.comment || item.quote}</span>
               </button>
               <button
-                aria-label="移除评论"
+                aria-label={t('auto.2d6dc72e', '移除评论')}
                 className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink"
                 onClick={onRemove}
                 type="button"

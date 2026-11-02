@@ -8,6 +8,7 @@ import { errorText } from '../../../../workspace/store';
 import { mcpUpdatePatch, parseMcpForm, presetToForm, MCP_PRESETS } from './mcp-logic';
 import { dialogOverlay, dialogPanel } from '../../../../components/ui/motion';
 import { cn } from '../../../../lib/utils';
+import { t } from '../../../../app/i18n';
 
 export type McpEditState = { mode: 'create' } | { mode: 'edit'; server: McpServerView } | null;
 
@@ -62,7 +63,7 @@ export function McpFormDialog({
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-md overflow-y-auto')}>
           <Dialog.Title className="text-base font-semibold">
-            {isEdit ? `编辑 ${editing.server.name}` : '添加 MCP 服务器'}
+            {isEdit ? `编辑 ${editing.server.name}` : t('auto.c5266198', '添加 MCP 服务器')}
           </Dialog.Title>
           <Dialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
             {isEdit
@@ -78,7 +79,9 @@ export function McpFormDialog({
           >
             {!isEdit && (
               <div className="grid gap-2">
-                <span className="text-xs text-ink-3">常用预置（点一下自动填好，再按需改）：</span>
+                <span className="text-xs text-ink-3">
+                  {t('auto.349462fd', '常用预置（点一下自动填好，再按需改）：')}
+                </span>
                 <div className="flex flex-wrap gap-2">
                   {MCP_PRESETS.map((preset) => (
                     <Button
@@ -106,7 +109,7 @@ export function McpFormDialog({
               </div>
             )}
             <label className="grid gap-2 text-13">
-              名称
+              {t('auto.d44e9b3d', '名称')}
               <Input
                 autoComplete="off"
                 onChange={(event) => setName(event.target.value)}
@@ -120,14 +123,14 @@ export function McpFormDialog({
               <Input
                 autoComplete="off"
                 onChange={(event) => setCommand(event.target.value)}
-                placeholder={isEdit ? '留空保持不变' : 'npx'}
+                placeholder={isEdit ? t('auto.32603481', '留空保持不变') : 'npx'}
                 required={!isEdit}
                 spellCheck={false}
                 value={command}
               />
             </label>
             <label className="grid gap-2 text-13">
-              参数（每行一个）
+              {t('auto.f89a77d0', '参数（每行一个）')}
               <Textarea
                 className={codeAreaClass}
                 onChange={(event) => setArgsText(event.target.value)}
@@ -148,7 +151,10 @@ export function McpFormDialog({
                 value={envText}
               />
               <span className="text-xs leading-relaxed text-ink-3">
-                子进程默认继承 TI Agent 进程的环境变量；env 值将以明文保存在本地数据库中。
+                {t(
+                  'auto.728e4e09',
+                  '子进程默认继承 TI Agent 进程的环境变量；env 值将以明文保存在本地数据库中。',
+                )}
               </span>
             </label>
             {error && (
@@ -158,10 +164,10 @@ export function McpFormDialog({
             )}
             <div className="flex items-center justify-end gap-2">
               <Button disabled={busy} onClick={onClose} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button disabled={busy} type="submit">
-                {busy ? '处理中…' : '保存'}
+                {busy ? t('auto.d3d21191', '处理中…') : t('auto.a3030bf8', '保存')}
               </Button>
             </div>
           </form>

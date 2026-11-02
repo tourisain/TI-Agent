@@ -181,7 +181,11 @@ export function AppearanceSection({
       // 系统没装的要先下载：下不成要说清楚，否则用户以为换了字体，其实用的是兜底。
       await ensureFont('ui', next);
     } catch (cause) {
-      showToast({ variant: 'error', title: '字体不可用', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.abbe904a', '字体不可用'),
+        description: errorText(cause),
+      });
     } finally {
       setFontBusy(false);
     }
@@ -196,7 +200,11 @@ export function AppearanceSection({
       });
       await ensureFont('code', next);
     } catch (cause) {
-      showToast({ variant: 'error', title: '字体不可用', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.abbe904a', '字体不可用'),
+        description: errorText(cause),
+      });
     } finally {
       setFontBusy(false);
     }
@@ -209,9 +217,13 @@ export function AppearanceSection({
       <SettingsGroup>
         {/* 主题三选一占满整行：缩略图卡片比色块更能说明「切过去长什么样」。 */}
         <div className="grid gap-3 border-b border-line py-3.5" data-setting-id="theme">
-          <h3 className="text-13 font-medium text-ink">主题</h3>
+          <h3 className="text-13 font-medium text-ink">{t('auto.788db1cf', '主题')}</h3>
           {/* 恒三列：窗口最小宽 600px，三张卡片各约 180px 仍是可读缩略图，比堆成三行更好分辨。 */}
-          <div aria-label="主题" className="grid grid-cols-3 gap-2" role="group">
+          <div
+            aria-label={t('auto.788db1cf', '主题')}
+            className="grid grid-cols-3 gap-2"
+            role="group"
+          >
             {themes.map(({ id, label, labelKey }) => (
               <button
                 aria-pressed={theme === id}
@@ -248,7 +260,7 @@ export function AppearanceSection({
             canDecrease={zoom > zoomLevels[0]}
             canIncrease={zoom < zoomLevels.at(-1)!}
             display={zoomLabel(zoom)}
-            label="页面缩放"
+            label={t('auto.6ea534cb', '页面缩放')}
             onStep={(delta) => {
               const next = zoomLevels[zoomLevels.indexOf(zoom) + delta];
               if (next) selectZoom(next);
@@ -268,13 +280,13 @@ export function AppearanceSection({
               value: fontSize,
               onChange: selectFontSize,
             }}
-            label="字号"
+            label={t('auto.f71561b5', '字号')}
             onStep={(delta) => selectFontSize(fontSize + delta)}
           />
         </SettingRow>
         <SettingRow settingId="language" title={t('appearance.language', '界面语言')}>
           <Select onValueChange={(value) => selectLocale(value as Locale)} value={locale}>
-            <SelectTrigger aria-label="界面语言" className="w-40">
+            <SelectTrigger aria-label={t('auto.3d138685', '界面语言')} className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -303,7 +315,7 @@ export function AppearanceSection({
             onValueChange={(value) => void selectUiFont(value as FontId)}
             value={uiFont}
           >
-            <SelectTrigger aria-label="界面字体" className="w-40">
+            <SelectTrigger aria-label={t('auto.52a039f4', '界面字体')} className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -332,7 +344,7 @@ export function AppearanceSection({
             onValueChange={(value) => void selectCodeFont(value as FontId)}
             value={codeFont}
           >
-            <SelectTrigger aria-label="代码字体" className="w-40">
+            <SelectTrigger aria-label={t('auto.e4210733', '代码字体')} className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -349,7 +361,11 @@ export function AppearanceSection({
           settingId="icon"
           title={t('appearance.icon', '应用图标')}
         >
-          <div aria-label="应用图标" className="flex flex-wrap items-center gap-2" role="group">
+          <div
+            aria-label={t('auto.c96905bc', '应用图标')}
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+          >
             {icons.map(({ id, label, labelKey, src }) => (
               <button
                 aria-label={t(labelKey, label)}

@@ -8,6 +8,7 @@ import type { RemoteConnection, RemoteDraft } from '../../../shared/api';
 import { errorText, useWorkspaceStore } from '../store';
 import { useNavigationStore } from '../../navigation/view';
 import { purgeRemovedEntries } from '../../workbench/removed-cleanup';
+import { t } from '../../app/i18n';
 
 /** 端口上限与 ssh 自身一致；空串表示交给 ssh 按 config 解析。 */
 const MAX_PORT = 65535;
@@ -123,34 +124,34 @@ export function ConnectionForm({
         type="button"
       >
         <ArrowLeft className="size-4" />
-        {connection ? `编辑 ${connection.label}` : '新建连接'}
+        {connection ? `编辑 ${connection.label}` : t('auto.2cb204a5', '新建连接')}
       </button>
       <label className="grid gap-1.5 text-xs text-ink-2">
-        名称
+        {t('auto.d44e9b3d', '名称')}
         <Input
-          aria-label="连接名称"
+          aria-label={t('auto.228c3ac9', '连接名称')}
           autoComplete="off"
           onChange={(event) => setLabel(event.target.value)}
-          placeholder="可选，默认用目的地"
+          placeholder={t('auto.4c335c1b', '可选，默认用目的地')}
           value={label}
         />
       </label>
       <label className="grid gap-1.5 text-xs text-ink-2">
-        SSH 目的地
+        {t('auto.e324fe09', 'SSH 目的地')}
         <Input
-          aria-label="SSH 目的地"
+          aria-label={t('auto.e324fe09', 'SSH 目的地')}
           autoComplete="off"
           autoFocus={!connection}
           onChange={(event) => setHost(event.target.value)}
-          placeholder="user@10.0.0.5 或 ~/.ssh/config 里的别名"
+          placeholder={t('auto.2f4dbcdb', 'user@10.0.0.5 或 ~/.ssh/config 里的别名')}
           value={host}
         />
       </label>
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <label className="grid gap-1.5 text-xs text-ink-2">
-          端口
+          {t('auto.e71ac32b', '端口')}
           <Input
-            aria-label="SSH 端口"
+            aria-label={t('auto.1c22cc57', 'SSH 端口')}
             autoComplete="off"
             inputMode="numeric"
             onChange={(event) => setPort(event.target.value)}
@@ -159,28 +160,33 @@ export function ConnectionForm({
           />
         </label>
         <label className="grid gap-1.5 text-xs text-ink-2">
-          私钥文件
+          {t('auto.5108bde0', '私钥文件')}
           <div className="flex items-center gap-2">
             <Input
-              aria-label="私钥文件"
+              aria-label={t('auto.5108bde0', '私钥文件')}
               autoComplete="off"
               onChange={(event) => setKeyPath(event.target.value)}
-              placeholder="留空由 ssh 按 config 与 agent 解析"
+              placeholder={t('auto.db72c84a', '留空由 ssh 按 config 与 agent 解析')}
               value={keyPath}
             />
             <Button onClick={() => void pickKey()} size="sm" type="button" variant="secondary">
-              选择…
+              {t('auto.4aea6b5f', '选择…')}
             </Button>
           </div>
         </label>
       </div>
       {/* 不提供密码输入：TI Agent 只支持密钥与 ssh agent，放一个点了没用的控件更糟。 */}
       <p className="text-xs leading-relaxed text-ink-3">
-        暂不支持密码登录：请使用密钥或 ssh agent，或在 ~/.ssh/config 中为该主机配置好认证。
+        {t(
+          'auto.3e80ec6a',
+          '暂不支持密码登录：请使用密钥或 ssh agent，或在 ~/.ssh/config 中为该主机配置好认证。',
+        )}
       </p>
       {projects.length > 0 && (
         <div className="grid gap-1 rounded-card bg-inset px-4 py-2">
-          <h3 className="text-13 font-semibold text-ink-2">使用此连接的项目</h3>
+          <h3 className="text-13 font-semibold text-ink-2">
+            {t('auto.a01e4a3f', '使用此连接的项目')}
+          </h3>
           <ul className="grid">
             {projects.map((project) => (
               <li
@@ -202,7 +208,7 @@ export function ConnectionForm({
                   type="button"
                   variant="secondary"
                 >
-                  打开项目
+                  {t('auto.c565a6aa', '打开项目')}
                 </Button>
               </li>
             ))}
@@ -229,7 +235,7 @@ export function ConnectionForm({
               type="button"
               variant="destructive"
             >
-              确认删除
+              {t('auto.a3ea3c17', '确认删除')}
             </Button>
             <Button
               disabled={busy}
@@ -238,7 +244,7 @@ export function ConnectionForm({
               type="button"
               variant="ghost"
             >
-              取消
+              {t('auto.2cd0f3be', '取消')}
             </Button>
           </div>
         </div>
@@ -253,17 +259,17 @@ export function ConnectionForm({
               type="button"
               variant="ghost"
             >
-              删除连接
+              {t('auto.92e11347', '删除连接')}
             </Button>
           )}
         </div>
         <div className="flex items-center gap-2">
           <Button disabled={busy} onClick={onBack} type="button" variant="ghost">
-            取消
+            {t('auto.2cd0f3be', '取消')}
           </Button>
           <Button disabled={busy} type="submit">
             {busy && <Loader2 className="animate-spin" />}
-            {connection ? '保存' : '保存并连接'}
+            {connection ? t('auto.a3030bf8', '保存') : t('auto.107feced', '保存并连接')}
           </Button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Minus, X } from 'lucide-react';
 import { platform } from '../../lib/platform';
+import { t } from '../../app/i18n';
 
 /**
  * 引导期间的窗口栏：titleBarStyle hidden 下 AppShell 标题栏不存在，
@@ -18,7 +19,7 @@ export function OnboardingWindowBar({ children }: { children?: ReactNode }) {
         {window.tiAgent && platform !== 'mac' && (
           <>
             <button
-              aria-label="最小化"
+              aria-label={t('auto.ac29e57a', '最小化')}
               className="grid h-full w-12 place-items-center text-ink-3 transition-colors hover:bg-hover-2 hover:text-ink"
               onClick={() => window.tiAgent?.window.minimize()}
               type="button"
@@ -26,7 +27,7 @@ export function OnboardingWindowBar({ children }: { children?: ReactNode }) {
               <Minus className="size-4" strokeWidth={1.8} />
             </button>
             <button
-              aria-label="关闭"
+              aria-label={t('auto.3fd47edc', '关闭')}
               className="grid h-full w-12 place-items-center text-ink-3 transition-colors hover:bg-[#e81123] hover:text-white"
               onClick={() => window.tiAgent?.window.close()}
               type="button"

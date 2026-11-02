@@ -15,6 +15,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronRight, FileText, Folder, FolderKanban } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { fileIconUrl } from './file-icons';
+import { t } from '../../app/i18n';
 
 export interface ExplorerItem {
   gitIgnored?: boolean;
@@ -519,7 +520,7 @@ export function Explorer({
                 ))}
                 <button
                   type="button"
-                  aria-label={`${open.has(item.id) ? '收起' : '展开'} ${item.name}`}
+                  aria-label={`${open.has(item.id) ? t('auto.afd4b783', '收起') : t('auto.00bd3960', '展开')} ${item.name}`}
                   tabIndex={-1}
                   className={cn('grid size-4 shrink-0 place-items-center', !branch && 'invisible')}
                   onClick={(event) => {
@@ -605,7 +606,11 @@ function PendingRow({ pending, level }: { pending: ExplorerPending; level: numbe
         <Icon className="mr-1 size-4 shrink-0 text-ink-3" strokeWidth={1.8} />
         <input
           autoFocus
-          aria-label={pending.kind === 'folder' ? '新文件夹名称' : '新文件名称'}
+          aria-label={
+            pending.kind === 'folder'
+              ? t('auto.ae51764f', '新文件夹名称')
+              : t('auto.6d984af7', '新文件名称')
+          }
           aria-invalid={error !== null}
           aria-describedby={error ? 'explorer-pending-error' : undefined}
           className={cn(

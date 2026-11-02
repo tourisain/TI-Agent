@@ -49,6 +49,7 @@ import { navIcon, navRow, navSectionTitle, rowActions, rowIconButton } from './n
 import { useRemoteActivity } from './remote-activity';
 import { RemoteConnectionTip } from './remote-connection-tip';
 import { useRemoteConnections } from './remote-connections';
+import { t } from '../app/i18n';
 
 export type { NavSessionSummary, SessionRunBadge };
 
@@ -203,7 +204,7 @@ export function ProjectSessionNav({
         <div className={cn(navRow(rowActive), 'group group/nav relative pl-1.5')}>
           <button
             aria-expanded={expanded}
-            aria-label={`${expanded ? '收起' : '展开'} ${label} 的会话`}
+            aria-label={`${expanded ? t('auto.afd4b783', '收起') : t('auto.00bd3960', '展开')} ${label} 的会话`}
             className="grid size-4 shrink-0 place-items-center text-ink-3"
             onClick={() => toggleProject(key)}
             type="button"
@@ -244,7 +245,7 @@ export function ProjectSessionNav({
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={`${label} 的项目菜单`}
-                    title="项目菜单"
+                    title={t('auto.ef430e30', '项目菜单')}
                     className={rowIconButton}
                     type="button"
                   >
@@ -259,7 +260,7 @@ export function ProjectSessionNav({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => onOpenProject(key)}>
                     <FolderOpen />
-                    打开项目
+                    {t('auto.c565a6aa', '打开项目')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() =>
@@ -267,16 +268,18 @@ export function ProjectSessionNav({
                     }
                   >
                     {preferences[key]?.pinned ? <PinOff /> : <Pin />}
-                    {preferences[key]?.pinned ? '取消置顶' : '置顶'}
+                    {preferences[key]?.pinned
+                      ? t('auto.c92179b7', '取消置顶')
+                      : t('auto.173f88d2', '置顶')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setEntryRequest({ action: 'rename', id: key })}>
                     <Pencil />
-                    编辑项目
+                    {t('auto.577feeef', '编辑项目')}
                   </DropdownMenuItem>
                   <Menu.Sub>
                     <Menu.SubTrigger className={cn(menuItem, 'data-[state=open]:bg-hover')}>
                       <List />
-                      分组
+                      {t('auto.399ee693', '分组')}
                       <ChevronRight className="ml-auto" />
                     </Menu.SubTrigger>
                     <Menu.Portal>
@@ -284,7 +287,7 @@ export function ProjectSessionNav({
                         <DropdownMenuItem
                           onSelect={() => setProjectPreference(key, { section: '' })}
                         >
-                          默认分组
+                          {t('auto.9708949d', '默认分组')}
                         </DropdownMenuItem>
                         {sectionNames.map((name) => (
                           <DropdownMenuItem
@@ -302,7 +305,7 @@ export function ProjectSessionNav({
                           }}
                         >
                           <Plus />
-                          新建分组
+                          {t('auto.3d49d9fc', '新建分组')}
                         </DropdownMenuItem>
                       </Menu.SubContent>
                     </Menu.Portal>
@@ -320,21 +323,21 @@ export function ProjectSessionNav({
                   {/* 「新建对话」由悬停按钮承担，不进菜单；行点击用于展开/折叠会话组。 */}
                   <DropdownMenuItem disabled={archiving} onSelect={() => setConfirmArchive(key)}>
                     <Archive />
-                    归档项目对话
+                    {t('auto.2c3e60a8', '归档项目对话')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
                     onSelect={() => setEntryRequest({ action: 'remove', id: key })}
                   >
                     <Trash2 />
-                    移除项目
+                    {t('auto.84663136', '移除项目')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               {onNewChat && (
                 <button
                   aria-label={`在 ${label} 中新建对话`}
-                  title="新对话"
+                  title={t('auto.ea4b29f5', '新对话')}
                   className={rowIconButton}
                   onClick={() => onNewChat(key)}
                   type="button"
@@ -367,7 +370,7 @@ export function ProjectSessionNav({
                 })
               }
             >
-              确认归档全部对话
+              {t('auto.79ffa73c', '确认归档全部对话')}
             </Button>
           </div>
         )}
@@ -380,7 +383,7 @@ export function ProjectSessionNav({
                 type="button"
               >
                 <SquarePen className="size-3.5 shrink-0" />
-                新建第一个对话
+                {t('auto.f7bf18be', '新建第一个对话')}
               </button>
             )}
             {visible.map((session) => (
@@ -401,7 +404,9 @@ export function ProjectSessionNav({
                 onClick={() => toggleFullSessionList(key)}
                 type="button"
               >
-                {full ? '收起' : `显示更多（${unpinned.length - RECENT_SESSIONS}）`}
+                {full
+                  ? t('auto.afd4b783', '收起')
+                  : `显示更多（${unpinned.length - RECENT_SESSIONS}）`}
               </button>
             )}
           </div>
@@ -413,7 +418,7 @@ export function ProjectSessionNav({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 功能入口、置顶与「项目」标题行固定在顶部；滚动只发生在项目列表项。 */}
-      <nav aria-label="功能入口" className="grid shrink-0 gap-px">
+      <nav aria-label={t('auto.6d78bc49', '功能入口')} className="grid shrink-0 gap-px">
         <button
           aria-current={generalChatActive ? 'page' : undefined}
           className={navRow(generalChatActive)}
@@ -421,7 +426,7 @@ export function ProjectSessionNav({
           type="button"
         >
           <House className={navIcon(generalChatActive)} strokeWidth={1.8} />
-          <span className={hidden}>首页</span>
+          <span className={hidden}>{t('auto.203c08e0', '首页')}</span>
         </button>
         {visibleEntries.map((item) => {
           const Icon = item.icon;
@@ -447,8 +452,10 @@ export function ProjectSessionNav({
         projects.some((project) =>
           sessionsByProject[project.id]?.some((session) => session.pinned),
         )) && (
-        <section aria-label="置顶" className="mt-5 grid shrink-0 gap-px">
-          <p className={cn(navSectionTitle, labelFade, collapsed && 'opacity-0')}>置顶</p>
+        <section aria-label={t('auto.173f88d2', '置顶')} className="mt-5 grid shrink-0 gap-px">
+          <p className={cn(navSectionTitle, labelFade, collapsed && 'opacity-0')}>
+            {t('auto.173f88d2', '置顶')}
+          </p>
           {projects
             .filter((project) => preferences[project.id]?.pinned)
             .map((project) =>
@@ -484,13 +491,13 @@ export function ProjectSessionNav({
           )}
           id="project-session-nav-title"
         >
-          项目
+          {t('auto.79f326be', '项目')}
         </span>
         <button
-          aria-label="新建项目"
+          aria-label={t('auto.0e1a7040', '新建项目')}
           className={rowIconButton}
           onClick={onNewProject}
-          title="新建项目"
+          title={t('auto.0e1a7040', '新建项目')}
           type="button"
         >
           <Plus strokeWidth={1.8} />
@@ -537,9 +544,11 @@ export function ProjectSessionNav({
         <Dialog.Portal>
           <Dialog.Overlay className={dialogOverlay} />
           <Dialog.Content className={cn(dialogPanel, 'max-w-sm')}>
-            <Dialog.Title className="text-base font-semibold">新建项目分组</Dialog.Title>
+            <Dialog.Title className="text-base font-semibold">
+              {t('auto.27f7c64d', '新建项目分组')}
+            </Dialog.Title>
             <Dialog.Description className="mt-1 text-13 text-ink-3">
-              将当前项目放入此分组。
+              {t('auto.f4d8c5b3', '将当前项目放入此分组。')}
             </Dialog.Description>
             <form
               onSubmit={(event) => {
@@ -552,7 +561,7 @@ export function ProjectSessionNav({
               }}
             >
               <Input
-                aria-label="分组名称"
+                aria-label={t('auto.d7e266bd', '分组名称')}
                 className="my-4"
                 value={sectionName}
                 maxLength={80}
@@ -561,10 +570,10 @@ export function ProjectSessionNav({
               />
               <div className="flex justify-end gap-2">
                 <Dialog.Close asChild>
-                  <Button variant="ghost">取消</Button>
+                  <Button variant="ghost">{t('auto.2cd0f3be', '取消')}</Button>
                 </Dialog.Close>
                 <Button type="submit" disabled={!sectionName.trim()}>
-                  创建
+                  {t('auto.cde2cd07', '创建')}
                 </Button>
               </div>
             </form>

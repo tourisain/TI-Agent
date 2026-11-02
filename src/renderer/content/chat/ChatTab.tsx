@@ -17,6 +17,7 @@ import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { openTarget } from '../../workbench/open-target';
 import { errorTitle, showToast } from '../../app/toasts';
 import { reviewTabId } from '../review/tab-id';
+import { t } from '../../app/i18n';
 
 /** 解析 chat:{sessionId} 标签键；无效载荷返回 null。 */
 export function parseChatTabId(tabId: string): string | null {
@@ -38,7 +39,7 @@ export function ChatTab({ tabId }: { tabId: TabId; groupId: string }) {
   if (sessionId === null) {
     return (
       <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6 text-center text-13 text-ink-3">
-        无效的会话标签
+        {t('auto.1075db76', '无效的会话标签')}
       </div>
     );
   }
@@ -190,24 +191,35 @@ const ChatSessionView = memo(function ChatSessionView({
   );
 
   return (
-    <div aria-label="对话" className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface @container">
+    <div
+      aria-label={t('auto.6bf6d3f3', '对话')}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface @container"
+    >
       {/* @container 宿主：空态标题的 @max-[…] 按此宽度生效；ChatComposer 自身另有
           @container 宿主，其内部降级断点测量 composer 实宽（外层 p-3 会造成 24px 死区）。 */}
       {/* 会话切换条：标签标题由 workbench 标签栏承载，这里只留历史与新对话入口。 */}
       <div className="flex h-10 shrink-0 items-center gap-1 px-3">
-        <IconButton aria-label="历史对话" onClick={() => setSessionsOpen(true)} title="历史对话">
+        <IconButton
+          aria-label={t('auto.60636ba2', '历史对话')}
+          onClick={() => setSessionsOpen(true)}
+          title={t('auto.60636ba2', '历史对话')}
+        >
           <History />
         </IconButton>
-        <IconButton aria-label="新对话" onClick={startNewChat} title="新对话">
+        <IconButton
+          aria-label={t('auto.ea4b29f5', '新对话')}
+          onClick={startNewChat}
+          title={t('auto.ea4b29f5', '新对话')}
+        >
           <SquarePen />
         </IconButton>
         {reviewReady && (
           <IconButton
-            aria-label="工作区改动"
+            aria-label={t('auto.b6e57062', '工作区改动')}
             onClick={() =>
               openTarget(reviewTabId({ kind: 'uncommitted', sessionId: active }), { aside: true })
             }
-            title="查看工作区未提交的改动"
+            title={t('auto.de8100c3', '查看工作区未提交的改动')}
           >
             <GitCompare />
           </IconButton>
@@ -216,13 +228,13 @@ const ChatSessionView = memo(function ChatSessionView({
       {/* chat 在 IPC 返回前为 null，需等它就位再判定，否则已配置用户每次进会话都闪现 Key 表单。 */}
       {chat && !chat.configured && (
         <div className="flex items-center gap-2 px-3 text-xs text-ink-3">
-          <span>配置模型供应商后即可开始对话</span>
+          <span>{t('auto.187c2934', '配置模型供应商后即可开始对话')}</span>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => useNavigationStore.getState().openSettings('providers')}
           >
-            配置模型
+            {t('auto.dbd3596e', '配置模型')}
           </Button>
         </div>
       )}
@@ -238,7 +250,7 @@ const ChatSessionView = memo(function ChatSessionView({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-10">
           <div className="my-auto">
             <h1 className="mb-6 text-center text-3xl font-semibold tracking-tight @max-[400px]:text-2xl">
-              现在想聊些什么？
+              {t('auto.0578b4d6', '现在想聊些什么？')}
             </h1>
             {composer(true)}
           </div>

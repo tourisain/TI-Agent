@@ -10,6 +10,7 @@ import { UncommittedReview } from './UncommittedReview';
 import { Centered, STATUS_TEXT, basenameOf, dirnameOf } from './view-utils';
 import { DiffView } from './DiffView';
 import { errorText } from '../../workspace/store';
+import { t } from '../../app/i18n';
 
 export function ReviewTab({ tabId }: { tabId: TabId; groupId: string }) {
   const target = parseReviewTabId(tabId);
@@ -54,7 +55,7 @@ function TurnFileReview({
   if (!sessionId || !turnId || !path)
     return (
       <Shell>
-        <Centered>无效的审阅标签</Centered>
+        <Centered>{t('auto.4ad57f67', '无效的审阅标签')}</Centered>
       </Shell>
     );
   if (error)
@@ -69,7 +70,7 @@ function TurnFileReview({
   if (!detail)
     return (
       <Shell>
-        <Centered role="status">正在读取变更…</Centered>
+        <Centered role="status">{t('auto.6fbf0f32', '正在读取变更…')}</Centered>
       </Shell>
     );
 
@@ -98,7 +99,7 @@ function TurnFileReview({
         {detail.patch ? (
           <DiffView patch={detail.patch} />
         ) : (
-          <Centered>此文件没有可展示的文本差异</Centered>
+          <Centered>{t('auto.5bc66c14', '此文件没有可展示的文本差异')}</Centered>
         )}
       </div>
     </Shell>
@@ -107,7 +108,10 @@ function TurnFileReview({
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <section aria-label="改动审阅" className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
+    <section
+      aria-label={t('auto.f829fc68', '改动审阅')}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface"
+    >
       {children}
     </section>
   );

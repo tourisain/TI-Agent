@@ -12,6 +12,7 @@ import { updateSession } from '../sessions/store';
 import { errorText } from '../workspace/store';
 import { errorTitle, showToast } from '../app/toasts';
 import { navSubRow, rowActions, rowIconButton } from './nav-styles';
+import { t } from '../app/i18n';
 
 export interface NavSessionSummary {
   id: string;
@@ -21,13 +22,13 @@ export interface NavSessionSummary {
 }
 export type SessionRunBadge = RunStatus | null;
 const badgeVisual: Record<RunStatus, { className: string; label: string }> = {
-  pending: { className: 'bg-bui-accent animate-pulse', label: '等待运行' },
-  running: { className: 'bg-bui-accent animate-pulse', label: '运行中' },
-  waiting_input: { className: 'bg-orange', label: '等待输入' },
-  completed: { className: 'bg-green', label: '已完成' },
-  failed: { className: 'bg-red', label: '运行失败' },
-  stopped: { className: 'bg-ink-3', label: '已停止' },
-  interrupted: { className: 'bg-ink-3', label: '已中断' },
+  pending: { className: 'bg-bui-accent animate-pulse', label: t('auto.c58918a1', '等待运行') },
+  running: { className: 'bg-bui-accent animate-pulse', label: t('auto.1f0eb99b', '运行中') },
+  waiting_input: { className: 'bg-orange', label: t('auto.6569c6e6', '等待输入') },
+  completed: { className: 'bg-green', label: t('auto.f28461bb', '已完成') },
+  failed: { className: 'bg-red', label: t('auto.7e537866', '运行失败') },
+  stopped: { className: 'bg-ink-3', label: t('auto.f006455e', '已停止') },
+  interrupted: { className: 'bg-ink-3', label: t('auto.88cf2dc0', '已中断') },
 };
 export function SessionRow({
   session,
@@ -106,7 +107,7 @@ export function SessionRow({
     try {
       await updateSession(session.id, { title: next });
       setRenaming(false);
-      showToast({ variant: 'success', title: '已重命名' });
+      showToast({ variant: 'success', title: t('auto.27586f18', '已重命名') });
     } catch (cause) {
       setRenameError(errorText(cause));
     } finally {
@@ -133,7 +134,12 @@ export function SessionRow({
             <span className={cn('sidebar-title min-w-0 flex-1 text-13', active && 'font-medium')}>
               {title}
             </span>
-            {session.pinned && <Pin className="size-3 shrink-0 text-ink-3" aria-label="已置顶" />}
+            {session.pinned && (
+              <Pin
+                className="size-3 shrink-0 text-ink-3"
+                aria-label={t('auto.fb47db5e', '已置顶')}
+              />
+            )}
           </button>
         </HoverCard.Trigger>
         <HoverCard.Portal>
@@ -146,7 +152,7 @@ export function SessionRow({
             <span className="break-words font-medium">{title}</span>
             <span className="flex items-center gap-1.5 text-ink-3">
               <ProjectIcon className="size-3.5" aria-hidden="true" />
-              {projectName ?? '随聊'}
+              {projectName ?? t('auto.f0603079', '随聊')}
               {visual && ` · ${visual.label}`}
             </span>
           </HoverCard.Content>
@@ -162,14 +168,14 @@ export function SessionRow({
           onBlur={() => setConfirming(false)}
           onClick={() => void change(true)}
         >
-          确认归档
+          {t('auto.7850c90d', '确认归档')}
         </Button>
       ) : (
         <div className={cn(rowActions, active ? 'bg-hover-2' : 'bg-hover')}>
           <button
             disabled={busy}
-            aria-label={`${session.pinned ? '取消置顶' : '置顶'} ${title}`}
-            title={session.pinned ? '取消置顶' : '置顶'}
+            aria-label={`${session.pinned ? t('auto.c92179b7', '取消置顶') : t('auto.173f88d2', '置顶')} ${title}`}
+            title={session.pinned ? t('auto.c92179b7', '取消置顶') : t('auto.173f88d2', '置顶')}
             className={rowIconButton}
             onClick={() => void change(false)}
             type="button"
@@ -179,7 +185,7 @@ export function SessionRow({
           <button
             disabled={busy}
             aria-label={`重命名 ${title}`}
-            title="重命名对话"
+            title={t('auto.26ddc38f', '重命名对话')}
             className={rowIconButton}
             onClick={openRename}
             type="button"
@@ -190,7 +196,7 @@ export function SessionRow({
             <button
               disabled={busy}
               aria-label={`归档 ${title}`}
-              title="归档对话"
+              title={t('auto.8553ed76', '归档对话')}
               className={rowIconButton}
               onClick={() => void change(true)}
               type="button"
@@ -206,17 +212,19 @@ export function SessionRow({
           <Dialog.Portal>
             <Dialog.Overlay className={dialogOverlay} />
             <Dialog.Content className={cn(dialogPanel, 'max-w-md')}>
-              <Dialog.Title className="text-base font-semibold">重命名对话</Dialog.Title>
+              <Dialog.Title className="text-base font-semibold">
+                {t('auto.26ddc38f', '重命名对话')}
+              </Dialog.Title>
               <Dialog.Description className="mt-2 text-xs text-ink-3">
-                标题会显示在会话列表与标签页上。
+                {t('auto.664284a8', '标题会显示在会话列表与标签页上。')}
               </Dialog.Description>
               <form onSubmit={(event) => void saveRename(event)} className="mt-4 grid gap-4">
                 <label className="grid gap-2 text-13">
-                  标题
+                  {t('auto.c3405f8c', '标题')}
                   <Input
                     autoFocus
                     autoComplete="off"
-                    aria-label="新标题"
+                    aria-label={t('auto.2c3242e7', '新标题')}
                     maxLength={60}
                     value={draftTitle}
                     onChange={(event) => setDraftTitle(event.target.value)}
@@ -229,10 +237,10 @@ export function SessionRow({
                 )}
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" disabled={busy} onClick={() => setRenaming(false)}>
-                    取消
+                    {t('auto.2cd0f3be', '取消')}
                   </Button>
                   <Button type="submit" disabled={busy}>
-                    保存
+                    {t('auto.a3030bf8', '保存')}
                   </Button>
                 </div>
               </form>

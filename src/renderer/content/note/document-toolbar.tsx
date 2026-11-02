@@ -1,6 +1,7 @@
 import { ChevronRight, Clock, Code, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 /** Markdown 编辑模式（本次会话内按文档记忆）：即时渲染或纯源码，两者编辑的都是同一份原文。 */
 export type NoteMode = 'live' | 'source';
@@ -36,9 +37,13 @@ export function DocumentToolbar({
     <div
       className="flex min-w-0 shrink-0 items-center gap-2 px-3 py-1.5 text-xs"
       role="toolbar"
-      aria-label="文件操作"
+      aria-label={t('auto.a6a7e454', '文件操作')}
     >
-      <nav aria-label="文件路径" className="min-w-0 flex-1 text-ink-3" title={path.join(' / ')}>
+      <nav
+        aria-label={t('auto.c71200b5', '文件路径')}
+        className="min-w-0 flex-1 text-ink-3"
+        title={path.join(' / ')}
+      >
         <ol className="flex min-w-0 items-center gap-1 overflow-hidden">
           {path.map((name, index) => (
             <li key={index} className="flex min-w-0 items-center gap-1 last:text-ink-2">
@@ -70,7 +75,7 @@ export function DocumentToolbar({
         {saving ? (
           <>
             <LoaderCircle className="size-3 animate-spin" />
-            保存中…
+            {t('auto.ff509c9b', '保存中…')}
           </>
         ) : dirty ? (
           '未保存'
@@ -81,8 +86,12 @@ export function DocumentToolbar({
         <Button
           size="icon-xs"
           variant={mode === 'source' ? 'secondary' : 'ghost'}
-          title={mode === 'source' ? '返回即时渲染' : '源码模式'}
-          aria-label={mode === 'source' ? '返回即时渲染' : '源码模式'}
+          title={
+            mode === 'source' ? t('auto.fc6fd817', '返回即时渲染') : t('auto.11b7fde9', '源码模式')
+          }
+          aria-label={
+            mode === 'source' ? t('auto.fc6fd817', '返回即时渲染') : t('auto.11b7fde9', '源码模式')
+          }
           aria-pressed={mode === 'source'}
           onClick={() => onModeChange(mode === 'source' ? 'live' : 'source')}
         >
@@ -93,8 +102,8 @@ export function DocumentToolbar({
         <Button
           size="icon-xs"
           variant="ghost"
-          title="在文件夹中显示"
-          aria-label="在文件夹中显示"
+          title={t('auto.037c31ec', '在文件夹中显示')}
+          aria-label={t('auto.037c31ec', '在文件夹中显示')}
           onClick={onOpenInFolder}
         >
           <FolderOpen />
@@ -102,8 +111,8 @@ export function DocumentToolbar({
         <Button
           size="icon-xs"
           variant="ghost"
-          title="重新载入"
-          aria-label="重新载入"
+          title={t('auto.35588dcb', '重新载入')}
+          aria-label={t('auto.35588dcb', '重新载入')}
           onClick={onReload}
         >
           <RefreshCw />

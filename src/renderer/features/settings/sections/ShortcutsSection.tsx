@@ -16,6 +16,7 @@ import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { showToast } from '../../../app/toasts';
 import { platform } from '../../../lib/platform';
+import { t } from '../../../app/i18n';
 
 /** 键位串 → 可读文本（错误提示用）。 */
 function acceleratorText(accelerator: string | null, family?: 'digit'): string {
@@ -84,7 +85,7 @@ export function ShortcutsSection() {
       if (!accelerator) return;
       const action = shortcutActions.find((item) => item.id === recording);
       if (action?.family === 'digit' && !isDigitFamily(accelerator)) {
-        setError('该快捷键作用于第 N 个工作组，需要以数字 1…9 结尾。');
+        setError(t('auto.07d5d72b', '该快捷键作用于第 N 个工作组，需要以数字 1…9 结尾。'));
         return;
       }
       void apply(recording, accelerator);
@@ -98,7 +99,7 @@ export function ShortcutsSection() {
   return (
     <div className="grid gap-10" data-setting-id="shortcuts">
       <SectionHeader
-        title="快捷键"
+        title={t('auto.ee263818', '快捷键')}
         action={
           <Button
             disabled={busy}
@@ -111,7 +112,7 @@ export function ShortcutsSection() {
                 .catch((cause) =>
                   showToast({
                     variant: 'error',
-                    title: '恢复默认失败',
+                    title: t('auto.fd6ac536', '恢复默认失败'),
                     description: errorText(cause),
                   }),
                 )
@@ -120,7 +121,7 @@ export function ShortcutsSection() {
             size="sm"
             variant="secondary"
           >
-            全部恢复默认
+            {t('auto.3b6c48ce', '全部恢复默认')}
           </Button>
         }
       />
@@ -166,7 +167,9 @@ export function ShortcutsSection() {
                     type="button"
                   >
                     {isRecording ? (
-                      <span className="text-xs text-ink-3">按下新的按键…</span>
+                      <span className="text-xs text-ink-3">
+                        {t('auto.72a1a88a', '按下新的按键…')}
+                      </span>
                     ) : accelerator ? (
                       <span className="flex items-center gap-1">
                         {acceleratorKeys(accelerator, platform, action.family).map((key) => (
@@ -179,7 +182,7 @@ export function ShortcutsSection() {
                         ))}
                       </span>
                     ) : (
-                      <span className="text-xs text-ink-3">未绑定</span>
+                      <span className="text-xs text-ink-3">{t('auto.e026c669', '未绑定')}</span>
                     )}
                   </button>
                   {accelerator !== action.defaultKeys ? (
@@ -188,7 +191,7 @@ export function ShortcutsSection() {
                       disabled={busy}
                       onClick={() => void apply(action.id, action.defaultKeys)}
                       size="icon-xs"
-                      title="恢复默认"
+                      title={t('auto.ba2e93e7', '恢复默认')}
                       variant="ghost"
                     >
                       <RotateCcw />

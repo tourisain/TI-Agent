@@ -9,6 +9,7 @@ import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
 import { SearchConfigDialog } from './SearchConfigDialog';
 import { MigrationDialog } from './MigrationDialog';
+import { t } from '../../../app/i18n';
 
 /** 按领域聚拢能力（顺序取主进程返回的领域顺序，不依赖同名项相邻）。 */
 function groupByDomain(capabilities: AgentCapabilityView[]) {
@@ -76,20 +77,20 @@ export function CapabilitiesSection() {
         action={
           <Button onClick={() => setMigrationOpen(true)} size="sm" variant="outline">
             <Sparkles className="size-4" />
-            从其它 Agent 迁移
+            {t('auto.c13122fa', '从其它 Agent 迁移')}
           </Button>
         }
-        title="内置能力"
+        title={t('auto.258bab32', '内置能力')}
       />
       {!window.tiAgent ? (
-        <p className="text-13 text-ink-3">内置能力配置仅在桌面端可用。</p>
+        <p className="text-13 text-ink-3">{t('auto.b077f457', '内置能力配置仅在桌面端可用。')}</p>
       ) : (
         <>
           {capabilities === null && !error ? (
             <SettingsGroup>
               <p className="flex items-center gap-2 py-3.5 text-xs text-ink-3" role="status">
                 <LoaderCircle className="size-4 animate-spin" />
-                正在读取能力清单…
+                {t('auto.99cc5a29', '正在读取能力清单…')}
               </p>
             </SettingsGroup>
           ) : null}
@@ -107,8 +108,8 @@ export function CapabilitiesSection() {
                       <div className="flex items-center gap-1">
                         {group.id === 'web' && (
                           <Button
-                            aria-label="配置搜索服务"
-                            title="配置搜索服务"
+                            aria-label={t('auto.cadfd65f', '配置搜索服务')}
+                            title={t('auto.cadfd65f', '配置搜索服务')}
                             variant="ghost"
                             size="icon-sm"
                             onClick={() => setSearchOpen(true)}
@@ -121,7 +122,7 @@ export function CapabilitiesSection() {
                             checked={allEnabled}
                             disabled={busy}
                             indeterminate={!allEnabled && enabledCount > 0}
-                            label={`${group.label}：${allEnabled ? '全部关闭' : '全部开启'}`}
+                            label={`${group.label}：${allEnabled ? t('auto.34f7336d', '全部关闭') : t('auto.ec9886e6', '全部开启')}`}
                             onChange={(next) =>
                               void run(() =>
                                 window.tiAgent!.capability.setBuiltinDomain(group.id, next),
@@ -164,7 +165,7 @@ export function CapabilitiesSection() {
                           // 常驻徽标在容器底色上要再跳一级，否则和容器同色看不见。
                           <span className="flex shrink-0 items-center gap-1 rounded-full bg-hover-2 px-2 py-1 text-xs text-ink-3">
                             <Lock aria-hidden="true" className="size-3" />
-                            常驻
+                            {t('auto.300b6634', '常驻')}
                           </span>
                         ) : (
                           <Switch

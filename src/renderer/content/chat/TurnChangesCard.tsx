@@ -17,6 +17,7 @@ import { FileIcon, basenameOf, dirnameOf } from '../review/view-utils';
 import { fileManagerName } from '../../lib/platform';
 import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
+import { t } from '../../app/i18n';
 
 // 冻结记录写后不变：按「会话:轮次」缓存读取，卡片随展开/收起与切标签重挂载时不重复走 IPC。
 const turnCache = new Map<string, Promise<TurnChanges | null>>();
@@ -83,7 +84,7 @@ const TurnFileRow = memo(function TurnFileRow({
       {reviewEnabled && stat && <StatSpan stat={stat} />}
       {reviewEnabled && (
         <Button className="shrink-0" onClick={review} size="sm" type="button" variant="outline">
-          审阅
+          {t('auto.8deff666', '审阅')}
         </Button>
       )}
       <div className="flex h-7 shrink-0 items-center rounded-control shadow-hairline">
@@ -91,18 +92,20 @@ const TurnFileRow = memo(function TurnFileRow({
           className="grid h-full place-items-center rounded-l-control px-2.5 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
           disabled={deleted}
           onClick={openInTiAgent}
-          title={deleted ? '文件已删除' : '在 TI Agent 中打开'}
+          title={
+            deleted ? t('auto.d3da497e', '文件已删除') : t('auto.6f563f57', '在 TI Agent 中打开')
+          }
           type="button"
         >
-          打开
+          {t('auto.c771248e', '打开')}
         </button>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button
-              aria-label="选择打开方式"
+              aria-label={t('auto.698a1296', '选择打开方式')}
               className="grid h-full w-5 place-items-center rounded-r-control border-l border-line text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
               disabled={deleted}
-              title="选择打开方式"
+              title={t('auto.698a1296', '选择打开方式')}
               type="button"
             >
               <ChevronDown className="size-3" />
@@ -170,7 +173,7 @@ export const TurnChangesCard = memo(function TurnChangesCard({
   );
   return (
     <section
-      aria-label="本轮改动"
+      aria-label={t('auto.43ffbf84', '本轮改动')}
       className="mt-3 overflow-hidden rounded-card border border-line text-13"
     >
       <button

@@ -20,27 +20,27 @@ import type { SettingsSectionId } from '../../../shared/settings';
 import { cn } from '../../lib/utils';
 import { useHorizontalWheel } from '../../lib/use-horizontal-wheel';
 import { settingsGroupLabel, settingsSectionLabel } from './search-index';
-import { useLocaleStore } from '../../app/i18n';
+import { useLocaleStore, t } from '../../app/i18n';
 
 export type { SettingsSectionId };
 
 /** 分区目录：group 为侧栏分组标题（设置内只有一层分类，分组仅作视觉归拢）。 */
 const sections: Array<{ id: SettingsSectionId; group: string; icon: LucideIcon }> = [
-  { id: 'general', group: '基本', icon: SlidersHorizontal },
-  { id: 'appearance', group: '基本', icon: Palette },
-  { id: 'shortcuts', group: '基本', icon: Keyboard },
-  { id: 'workspace', group: '数据', icon: LayoutGrid },
-  { id: 'archived', group: '数据', icon: Archive },
-  { id: 'remotes', group: '数据', icon: Cloud },
-  { id: 'providers', group: '模型', icon: Bot },
-  { id: 'capabilities', group: '模型', icon: Blocks },
-  { id: 'commands', group: '模型', icon: Terminal },
-  { id: 'skills', group: '模型', icon: Puzzle },
-  { id: 'mcp', group: '模型', icon: Server },
-  { id: 'packages', group: '模型', icon: Package },
-  { id: 'about', group: '关于', icon: Info },
-  { id: 'privacy', group: '关于', icon: ShieldCheck },
-  { id: 'terms', group: '关于', icon: ScrollText },
+  { id: 'general', group: t('auto.25c2fd63', '基本'), icon: SlidersHorizontal },
+  { id: 'appearance', group: t('auto.25c2fd63', '基本'), icon: Palette },
+  { id: 'shortcuts', group: t('auto.25c2fd63', '基本'), icon: Keyboard },
+  { id: 'workspace', group: t('auto.5440f742', '数据'), icon: LayoutGrid },
+  { id: 'archived', group: t('auto.5440f742', '数据'), icon: Archive },
+  { id: 'remotes', group: t('auto.5440f742', '数据'), icon: Cloud },
+  { id: 'providers', group: t('auto.c98e118e', '模型'), icon: Bot },
+  { id: 'capabilities', group: t('auto.c98e118e', '模型'), icon: Blocks },
+  { id: 'commands', group: t('auto.c98e118e', '模型'), icon: Terminal },
+  { id: 'skills', group: t('auto.c98e118e', '模型'), icon: Puzzle },
+  { id: 'mcp', group: t('auto.c98e118e', '模型'), icon: Server },
+  { id: 'packages', group: t('auto.c98e118e', '模型'), icon: Package },
+  { id: 'about', group: t('auto.52d25a9e', '关于'), icon: Info },
+  { id: 'privacy', group: t('auto.52d25a9e', '关于'), icon: ShieldCheck },
+  { id: 'terms', group: t('auto.52d25a9e', '关于'), icon: ScrollText },
 ];
 
 /** 按分组切分目录，保持目录顺序。 */
@@ -68,13 +68,13 @@ export function SettingsNav({ value, onSectionChange }: SettingsNavProps) {
 
   return (
     <nav
-      aria-label="设置分区"
+      aria-label={t('auto.dc0173c4', '设置分区')}
       className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-page p-2 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] md:w-[12.5rem] md:flex-col md:gap-4 md:overflow-y-auto md:border-b-0 md:border-r"
       ref={navRef}
     >
       {/* 壳层锚点：分区目录以「设置」标题开头（窄屏横向分区行不放标题）。 */}
       <span className="hidden px-2 pb-1 text-13 font-semibold text-ink md:block">
-        {locale === 'en' ? 'Settings' : '设置'}
+        {locale === 'en' ? 'Settings' : t('auto.df3d58c7', '设置')}
       </span>
       {sectionGroups.map((group, index) => (
         <div className="flex shrink-0 gap-1 md:grid md:gap-1" key={group.title}>

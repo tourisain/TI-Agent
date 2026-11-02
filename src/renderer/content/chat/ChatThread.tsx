@@ -26,6 +26,7 @@ import { ChatMarkdown } from './markdown';
 import { ReplyCommentLayer } from './reply-comment';
 import { ensureChatMediaPreview, getChatMediaPreview } from './media';
 import { TurnChangesCard } from './TurnChangesCard';
+import { t } from '../../app/i18n';
 
 // 使用 Streamdown 默认淡入时长与积压上限；中文按字符渐显，不额外延迟真实数据。
 const textAnimation = { animation: 'fadeIn', sep: 'char' } as const;
@@ -50,17 +51,21 @@ const MessageActions = memo(function MessageActions({
   return (
     <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100">
       <IconButton
-        aria-label="复制回答"
+        aria-label={t('auto.523864d6', '复制回答')}
         onClick={() => {
           void navigator.clipboard.writeText(content);
           setCopied(true);
         }}
-        title="复制"
+        title={t('auto.63d90d97', '复制')}
       >
         {copied ? <Check className="text-green" /> : <Copy />}
       </IconButton>
       {onSaveNote && (
-        <IconButton aria-label="保存为笔记" onClick={() => onSaveNote(content)} title="保存为笔记">
+        <IconButton
+          aria-label={t('auto.b225570b', '保存为笔记')}
+          onClick={() => onSaveNote(content)}
+          title={t('auto.b225570b', '保存为笔记')}
+        >
           <NotebookPen />
         </IconButton>
       )}
@@ -83,7 +88,7 @@ const MessageImage = memo(function MessageImage({ id, name }: { id: string; name
   }, [id, url]);
   return url ? (
     <button
-      aria-label={`放大查看 ${name || '图片'}`}
+      aria-label={`放大查看 ${name || t('auto.d24c10d3', '图片')}`}
       className="cursor-zoom-in"
       onClick={() => openLightbox(url, name)}
       title={name || undefined}
@@ -100,7 +105,7 @@ const MessageImage = memo(function MessageImage({ id, name }: { id: string; name
       className="grid size-20 place-items-center rounded-card border border-line border-line/60 bg-inset text-2xs text-ink-3"
       title={name || undefined}
     >
-      图片
+      {t('auto.d24c10d3', '图片')}
     </span>
   );
 });
@@ -153,16 +158,20 @@ const UserMessage = memo(function UserMessage({
           value={text}
         />
         <div className="mt-1.5 flex items-center gap-1">
-          <IconButton aria-label="取消编辑" onClick={() => setEditing(false)} title="取消">
+          <IconButton
+            aria-label={t('auto.4b29ce8e', '取消编辑')}
+            onClick={() => setEditing(false)}
+            title={t('auto.2cd0f3be', '取消')}
+          >
             <X />
           </IconButton>
           <Button
-            aria-label="重新发送"
+            aria-label={t('auto.9287ac79', '重新发送')}
             className="rounded-full"
             disabled={!text.trim() && !message.images?.length}
             onClick={confirmEdit}
             size="icon-xs"
-            title="重新发送"
+            title={t('auto.9287ac79', '重新发送')}
           >
             <ArrowUp />
           </Button>
@@ -243,24 +252,24 @@ const UserMessage = memo(function UserMessage({
       <div className="mt-0.5 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/user:opacity-100 group-hover/user:opacity-100">
         {message.content ? (
           <IconButton
-            aria-label="复制消息"
+            aria-label={t('auto.5d7fd21f', '复制消息')}
             onClick={() => {
               void navigator.clipboard.writeText(message.content);
               setCopied(true);
             }}
-            title="复制"
+            title={t('auto.63d90d97', '复制')}
           >
             {copied ? <Check className="text-green" /> : <Copy />}
           </IconButton>
         ) : null}
         {editable && (
           <IconButton
-            aria-label="编辑消息"
+            aria-label={t('auto.2f6a58d2', '编辑消息')}
             onClick={() => {
               setText(message.content);
               setEditing(true);
             }}
-            title="编辑并重新发送"
+            title={t('auto.2db071d7', '编辑并重新发送')}
           >
             <Pencil />
           </IconButton>
@@ -298,7 +307,7 @@ function ErrorCard({ reason, onRetry }: { reason: string; onRetry?: () => void }
           className="-my-0.5 flex h-7 shrink-0 items-center gap-1 rounded-control px-2 text-xs font-medium text-ink-2 transition-colors hover:bg-surface hover:text-ink"
         >
           <RotateCcw aria-hidden className="size-3.5" />
-          重试
+          {t('auto.b8784c8d', '重试')}
         </button>
       )}
     </div>
@@ -355,7 +364,7 @@ const AssistantMessage = memo(function AssistantMessage({
       {live && empty && (
         <p className="flex items-center gap-3 text-13 leading-7" role="status">
           <ThinkingDots />
-          <Shimmer>正在思考</Shimmer>
+          <Shimmer>{t('auto.24b3f404', '正在思考')}</Shimmer>
         </p>
       )}
       <ReplyTrace
@@ -375,7 +384,9 @@ const AssistantMessage = memo(function AssistantMessage({
         )}
       />
       {reason && <ErrorCard onRetry={onRetry} reason={reason} />}
-      {message.stopped && !live && <p className="my-2 text-13 text-ink-3">已停止</p>}
+      {message.stopped && !live && (
+        <p className="my-2 text-13 text-ink-3">{t('auto.f006455e', '已停止')}</p>
+      )}
       {!live && sessionId && message.turnId && (
         <TurnChangesCard
           sessionId={sessionId}
@@ -408,7 +419,11 @@ function CompactionDivider({ pending }: { pending?: boolean }) {
     <div className="my-6 flex items-center gap-3 text-xs text-ink-3" role="status">
       <span className="h-px flex-1 bg-line" />
       <Archive aria-hidden className="size-3.5 shrink-0" />
-      {pending ? <Shimmer>正在压缩上下文</Shimmer> : <span>上下文已自动压缩</span>}
+      {pending ? (
+        <Shimmer>{t('auto.97ac8003', '正在压缩上下文')}</Shimmer>
+      ) : (
+        <span>{t('auto.72a4f362', '上下文已自动压缩')}</span>
+      )}
       <span className="h-px flex-1 bg-line" />
     </div>
   );
@@ -525,7 +540,7 @@ export const ChatThread = memo(function ChatThread({
       <div
         ref={scrollRef}
         className="size-full overflow-y-auto [overflow-anchor:none]"
-        aria-label="对话消息"
+        aria-label={t('auto.cd19336f', '对话消息')}
         onScroll={onScroll}
         // 展开过程细节时暂停贴底：内容变高不应把用户正在看的那一行推走。
         onClickCapture={(event) => {
@@ -571,7 +586,7 @@ export const ChatThread = memo(function ChatThread({
       </div>
       {!atBottom && messages.length > 0 && (
         <button
-          aria-label="回到底部"
+          aria-label={t('auto.2fdb6c46', '回到底部')}
           className="absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-line bg-surface text-ink-2 shadow-raised transition-colors hover:bg-hover-2 hover:text-ink"
           onClick={() => {
             followBottom.current = true;

@@ -7,6 +7,7 @@ import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText, useWorkspaceStore } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
+import { t } from '../../../app/i18n';
 
 /** 重置后的默认布局：单组空标签（workbench 的 createDefaultLayout 同构）。 */
 const defaultLayout: WorkbenchLayout = {
@@ -33,7 +34,11 @@ export function WorkspaceSection() {
       .chooseDirectory()
       .then(() => useWorkspaceStore.getState().refresh())
       .catch((cause) =>
-        showToast({ variant: 'error', title: '选择目录失败', description: errorText(cause) }),
+        showToast({
+          variant: 'error',
+          title: t('auto.1df45b02', '选择目录失败'),
+          description: errorText(cause),
+        }),
       );
   };
 
@@ -44,7 +49,11 @@ export function WorkspaceSection() {
     try {
       await window.tiAgent.layout.save(currentProjectId(), defaultLayout);
       setResetConfirm(false);
-      showToast({ variant: 'success', title: '布局已重置', description: '下次进入该项目时生效。' });
+      showToast({
+        variant: 'success',
+        title: t('auto.e2327d5a', '布局已重置'),
+        description: t('auto.d3597615', '下次进入该项目时生效。'),
+      });
     } catch (cause) {
       showToast({ variant: 'error', title: errorTitle.reset, description: errorText(cause) });
     } finally {
@@ -54,20 +63,20 @@ export function WorkspaceSection() {
 
   return (
     <div className="grid gap-10">
-      <SectionHeader title="工作区" />
+      <SectionHeader title={t('auto.37979829', '工作区')} />
       <SettingsGroup>
-        <SettingRow settingId="work-directory" title="工作目录">
+        <SettingRow settingId="work-directory" title={t('auto.3db7b06b', '工作目录')}>
           <div className="flex items-center justify-end gap-3">
             <span className="truncate text-xs text-ink-3" title={directory || undefined}>
-              {directory || '未选择'}
+              {directory || t('auto.1182c545', '未选择')}
             </span>
             <Button onClick={chooseDirectory} size="sm" variant="secondary">
               <Folder />
-              选择
+              {t('auto.c11330b8', '选择')}
             </Button>
           </div>
         </SettingRow>
-        <SettingRow settingId="reset-layout" title="布局重置">
+        <SettingRow settingId="reset-layout" title={t('auto.55d23640', '布局重置')}>
           <div className="grid content-start justify-items-end gap-1.5">
             {resetConfirm ? (
               <div className="flex items-center gap-2">
@@ -77,10 +86,10 @@ export function WorkspaceSection() {
                   size="sm"
                   variant="destructive"
                 >
-                  确认重置
+                  {t('auto.96f2cb4f', '确认重置')}
                 </Button>
                 <Button onClick={() => setResetConfirm(false)} size="sm" variant="ghost">
-                  取消
+                  {t('auto.2cd0f3be', '取消')}
                 </Button>
               </div>
             ) : (
@@ -92,7 +101,7 @@ export function WorkspaceSection() {
                 size="sm"
                 variant="secondary"
               >
-                重置当前项目布局
+                {t('auto.88c5a7c5', '重置当前项目布局')}
               </Button>
             )}
           </div>

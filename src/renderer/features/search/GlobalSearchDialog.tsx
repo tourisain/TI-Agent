@@ -16,20 +16,36 @@ import { GLOBAL_SEARCH_PER_KIND_LIMIT } from '../../../shared/search';
 import { Button } from '../../components/ui/button';
 import { settingsResultsFor } from '../settings/search-index';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
+import { t } from '../../app/i18n';
 
-const resultGroups: ReadonlyArray<{
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const resultGroups = (): ReadonlyArray<{
   kind: GlobalSearchResult['kind'];
   label: string;
   icon: LucideIcon;
   /** 分组说明,标注主进程同步数据的条数上限。 */
   note?: string;
-}> = [
-  { kind: 'project', label: '本地项目', icon: FolderKanban, note: '最多 10 条' },
-  { kind: 'chat', label: '聊天对话', icon: MessageSquare, note: '最多 10 条' },
-  { kind: 'todo', label: 'TODO / 作业', icon: CircleCheckBig, note: '最多 10 条' },
-  { kind: 'setting', label: '设置', icon: Settings },
+}> => [
+  {
+    kind: 'project',
+    label: t('auto.909a4f28', '本地项目'),
+    icon: FolderKanban,
+    note: t('auto.444ecd81', '最多 10 条'),
+  },
+  {
+    kind: 'chat',
+    label: t('auto.a2a1a59a', '聊天对话'),
+    icon: MessageSquare,
+    note: t('auto.444ecd81', '最多 10 条'),
+  },
+  {
+    kind: 'todo',
+    label: t('auto.1c7d1250', 'TODO / 作业'),
+    icon: CircleCheckBig,
+    note: t('auto.444ecd81', '最多 10 条'),
+  },
+  { kind: 'setting', label: t('auto.df3d58c7', '设置'), icon: Settings },
 ];
-
 /** 设置入口是渲染层静态数据（设置域 search-index 单一来源）,与主进程返回的同步数据在本地合并展示。 */
 
 function ResultRow({
@@ -74,7 +90,7 @@ function ResultRow({
 }
 
 function ResultIcon({ kind }: { kind: GlobalSearchResult['kind'] }) {
-  const Icon = resultGroups.find((group) => group.kind === kind)?.icon ?? Search;
+  const Icon = resultGroups().find((group) => group.kind === kind)?.icon ?? Search;
   return <Icon className="size-4 text-ink-3" strokeWidth={1.8} />;
 }
 
@@ -110,7 +126,7 @@ export function GlobalSearchDialog({
       if (!search) {
         if (requestId.current === id) {
           setRefreshing(false);
-          setError('搜索功能暂不可用。');
+          setError(t('auto.af0ef9cc', '搜索功能暂不可用。'));
         }
         return;
       }
@@ -167,7 +183,7 @@ export function GlobalSearchDialog({
     }
   };
 
-  const groupedResults = resultGroups.map((group) => ({
+  const groupedResults = resultGroups().map((group) => ({
     ...group,
     results: allResults.filter((result) => result.kind === group.kind),
   }));
@@ -190,9 +206,9 @@ export function GlobalSearchDialog({
         >
           <div className="flex items-center gap-2.5 border-b px-4 py-2.5">
             <Search aria-hidden="true" className="size-4 shrink-0 text-ink-3" strokeWidth={1.8} />
-            <Dialog.Title className="sr-only">全局搜索</Dialog.Title>
+            <Dialog.Title className="sr-only">{t('auto.f1c10da8', '全局搜索')}</Dialog.Title>
             <Dialog.Description className="sr-only">
-              搜索已同步到本机的项目、聊天、课程资料文件名和设置入口。
+              {t('auto.ce6b61f7', '搜索已同步到本机的项目、聊天、课程资料文件名和设置入口。')}
             </Dialog.Description>
             <input
               aria-activedescendant={
@@ -201,11 +217,11 @@ export function GlobalSearchDialog({
               aria-autocomplete="list"
               aria-controls={resultListId}
               aria-expanded={hasContent}
-              aria-label="全局搜索"
+              aria-label={t('auto.f1c10da8', '全局搜索')}
               className="min-w-0 flex-1 bg-transparent text-13 outline-none placeholder:text-ink-3"
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="搜索项目、聊天或课程资料…"
+              placeholder={t('auto.66129527', '搜索项目、聊天或课程资料…')}
               ref={inputRef}
               role="combobox"
               maxLength={200}
@@ -218,7 +234,7 @@ export function GlobalSearchDialog({
               />
             ) : null}
             <Dialog.Close asChild>
-              <Button aria-label="关闭搜索" size="icon-sm" variant="ghost">
+              <Button aria-label={t('auto.ab008ef1', '关闭搜索')} size="icon-sm" variant="ghost">
                 <X />
               </Button>
             </Dialog.Close>
@@ -232,18 +248,20 @@ export function GlobalSearchDialog({
             {!hasContent && refreshing ? (
               <div className="flex items-center gap-2 px-3 py-5 text-13 text-ink-3" role="status">
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                正在获取本地已同步的数据…
+                {t('auto.7dc79205', '正在获取本地已同步的数据…')}
               </div>
             ) : null}
             {!hasContent && !refreshing && !error ? (
               <p className="px-3 py-5 text-13 text-ink-3">
-                {isRecent ? '还没有可显示的最近记录。' : '没有找到匹配的本地数据。'}
+                {isRecent
+                  ? t('auto.d3a3b11d', '还没有可显示的最近记录。')
+                  : t('auto.5da7d991', '没有找到匹配的本地数据。')}
               </p>
             ) : null}
             {hasContent ? (
               <div id={resultListId} role="listbox">
                 <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-ink-3">
-                  {isRecent ? '本地记录' : '搜索结果'}
+                  {isRecent ? t('auto.0c815c20', '本地记录') : t('auto.88d72ece', '搜索结果')}
                 </p>
                 {groupedResults.map((group) => {
                   if (!group.results.length) return null;
@@ -281,9 +299,9 @@ export function GlobalSearchDialog({
             ) : null}
           </div>
           <div className="flex items-center gap-3 border-t px-4 py-1.5 text-xs text-ink-3">
-            <span>↑↓ 选择</span>
-            <span>↵ 打开</span>
-            <span className="ml-auto">Esc 关闭</span>
+            <span>{t('auto.1eee0ef1', '↑↓ 选择')}</span>
+            <span>{t('auto.1c9dc93d', '↵ 打开')}</span>
+            <span className="ml-auto">{t('auto.412bd6bd', 'Esc 关闭')}</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

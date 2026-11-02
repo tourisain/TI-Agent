@@ -40,3 +40,13 @@ export function useI18n() {
       translate(locale, key, fallback, vars),
   };
 }
+
+/**
+ * 不在组件里也能用的译文：直接读当前语言包。
+ *
+ * 组件里优先用 useI18n() 的 t（它自己订阅语言，切换即重渲染）；模块级的常量、
+ * 映射表与辅助函数用这个 —— 组件订阅了语言就会重渲染，里面的调用随之重新求值。
+ */
+export function t(key: string, fallback: string, vars?: Record<string, string | number>): string {
+  return translate(useLocaleStore.getState().locale, key, fallback, vars);
+}

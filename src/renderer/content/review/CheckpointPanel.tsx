@@ -8,6 +8,7 @@ import type { CheckpointRestoreView, CheckpointView } from '../../../shared/api'
 import { errorText } from '../../workspace/store';
 import { errorTitle, showToast } from '../../app/toasts';
 import { useExperimentEnabled } from '../../features/settings/experimental';
+import { t } from '../../app/i18n';
 
 export function CheckpointPanel({ sessionId }: { sessionId: string }) {
   const enabled = useExperimentEnabled('checkpoint');
@@ -62,11 +63,16 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
   };
 
   return (
-    <div aria-label="本会话检查点" className="shrink-0 border-b border-line px-3 py-2">
+    <div
+      aria-label={t('auto.d3f999d9', '本会话检查点')}
+      className="shrink-0 border-b border-line px-3 py-2"
+    >
       <div className="flex items-center gap-2">
         <History aria-hidden className="size-3.5 shrink-0 text-ink-3" />
-        <span className="text-xs text-ink-3">本会话检查点</span>
-        <span className="text-2xs text-ink-3">每一轮结束留一份，可回到任意一轮</span>
+        <span className="text-xs text-ink-3">{t('auto.d3f999d9', '本会话检查点')}</span>
+        <span className="text-2xs text-ink-3">
+          {t('auto.724bda60', '每一轮结束留一份，可回到任意一轮')}
+        </span>
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {items.map((item) => (
@@ -84,7 +90,7 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
               onClick={() => void preview(item.id)}
               type="button"
             >
-              恢复
+              {t('auto.e0534b8a', '恢复')}
             </button>
           </div>
         ))}
@@ -93,13 +99,20 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(32rem,90vw)] -translate-x-1/2 -translate-y-1/2 rounded-card bg-surface p-5 shadow-raised">
-            <Dialog.Title className="text-15 font-medium">恢复到这个检查点</Dialog.Title>
+            <Dialog.Title className="text-15 font-medium">
+              {t('auto.3fdc71e4', '恢复到这个检查点')}
+            </Dialog.Title>
             <Dialog.Description className="mt-1 text-xs leading-relaxed text-ink-3">
-              只改工作区文件：你的分支、暂存区与提交历史都不动。检查点之后新建的文件不会被删除。
+              {t(
+                'auto.1ebe8bc0',
+                '只改工作区文件：你的分支、暂存区与提交历史都不动。检查点之后新建的文件不会被删除。',
+              )}
             </Dialog.Description>
             <div className="mt-3 max-h-56 overflow-auto rounded-control bg-field px-2.5 py-2 text-xs">
               {pending?.view.files.length === 0 ? (
-                <p className="text-ink-3">工作区与这个检查点一致，没有要写回的文件。</p>
+                <p className="text-ink-3">
+                  {t('auto.f998bbe7', '工作区与这个检查点一致，没有要写回的文件。')}
+                </p>
               ) : (
                 pending?.view.files.map((path) => (
                   <p className="truncate text-ink-2" key={path} title={path}>
@@ -119,7 +132,7 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
                 onClick={() => setPending(null)}
                 type="button"
               >
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </button>
               <button
                 className="flex items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-13 font-medium text-white transition-opacity duration-150 disabled:opacity-50"
@@ -128,7 +141,7 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
                 type="button"
               >
                 <RotateCcw aria-hidden className="size-3.5" />
-                确认恢复
+                {t('auto.51e44d56', '确认恢复')}
               </button>
             </div>
           </Dialog.Content>

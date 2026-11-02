@@ -9,6 +9,7 @@ import { DownloadProgressRow } from '../../components/download-progress';
 import { errorText } from '../../workspace/store';
 import { WizardShell } from './WizardShell';
 import { StepButton } from './steps/step-controls';
+import { t } from '../../app/i18n';
 
 /** 首次配置与未完成能力配置时共用，组件安装继续使用现有 Skills API。 */
 export function CapabilitySetup({
@@ -96,11 +97,11 @@ export function CapabilitySetup({
 
   const content = (
     <div className="grid gap-7">
-      <h2 className="text-2xl font-semibold tracking-tight">能力拓展</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">{t('auto.3b1d8a54', '能力拓展')}</h2>
       <div className="grid gap-3">
         {skills === null && !error && (
           <p role="status" className="text-13 text-ink-3">
-            正在检查组件…
+            {t('auto.89c9d2f0', '正在检查组件…')}
           </p>
         )}
         {skills
@@ -131,7 +132,7 @@ export function CapabilitySetup({
                   ready ? (
                     <span className="flex items-center gap-1.5 text-xs text-ink-3">
                       <Check className="size-4 text-green" />
-                      已启用
+                      {t('auto.dfb80223', '已启用')}
                     </span>
                   ) : (
                     <Button
@@ -158,7 +159,7 @@ export function CapabilitySetup({
                 {downloading && (
                   <div className="mt-3 grid gap-1.5" role="status">
                     <span className="text-xs text-ink-3">
-                      {dependency.phase ?? '正在准备组件…'}
+                      {dependency.phase ?? t('auto.6b4477a5', '正在准备组件…')}
                     </span>
                     {total ? (
                       <DownloadProgressRow
@@ -194,7 +195,7 @@ export function CapabilitySetup({
                 void refresh();
               }}
             >
-              重试
+              {t('auto.b8784c8d', '重试')}
             </Button>
           )}
         </div>
@@ -204,9 +205,9 @@ export function CapabilitySetup({
   const footer = (
     <StepButton
       state={saving ? 'busy' : 'idle'}
-      idleLabel="完成配置"
-      busyLabel="正在保存…"
-      successLabel="完成配置"
+      idleLabel={t('auto.8bfc704e', '完成配置')}
+      busyLabel={t('auto.6bdb4435', '正在保存…')}
+      successLabel={t('auto.8bfc704e', '完成配置')}
       type="button"
       onClick={() => void finish()}
     />
@@ -248,13 +249,16 @@ function PackagesCard({ disabled }: { disabled: boolean }) {
       variant="neutral"
       icon={Package}
       title="Pi Packages"
-      description="安装 Pi 社区的扩展、Skills 与提示模板。扩展与 TI Agent 同权限运行。"
+      description={t(
+        'auto.6b55f8dd',
+        '安装 Pi 社区的扩展、Skills 与提示模板。扩展与 TI Agent 同权限运行。',
+      )}
       className="w-full flex-wrap items-center gap-4 p-4"
       action={
         settings?.enabled ? (
           <span className="flex items-center gap-1.5 text-xs text-ink-3">
             <Check className="size-4 text-green" />
-            已启用
+            {t('auto.dfb80223', '已启用')}
           </span>
         ) : (
           <Button
@@ -263,7 +267,11 @@ function PackagesCard({ disabled }: { disabled: boolean }) {
             size="sm"
             variant="outline"
           >
-            {working ? '准备中…' : runtime === 'error' ? '重试' : '启用'}
+            {working
+              ? t('auto.871be265', '准备中…')
+              : runtime === 'error'
+                ? t('auto.b8784c8d', '重试')
+                : t('auto.f4f0ead1', '启用')}
           </Button>
         )
       }

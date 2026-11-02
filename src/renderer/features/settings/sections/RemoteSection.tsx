@@ -13,6 +13,7 @@ import { channelDot, useRemoteState } from '../../../workspace/remote/remote-sta
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
+import { t } from '../../../app/i18n';
 
 type Editing = { connection?: RemoteConnection } | null;
 
@@ -51,18 +52,26 @@ export function RemoteSection() {
         action={
           <Button onClick={() => setEditing({})} size="sm" variant="secondary">
             <Plus />
-            新建连接
+            {t('auto.2cb204a5', '新建连接')}
           </Button>
         }
-        description="经 SSH 使用远端主机上的目录；TI Agent 只保存目的地与私钥路径，凭据由 ssh 自己读取。~/.ssh/config 里的主机会出现在「新建远程项目」的服务器列表里。"
-        title="远程"
+        description={t(
+          'auto.5c16aff9',
+          '经 SSH 使用远端主机上的目录；TI Agent 只保存目的地与私钥路径，凭据由 ssh 自己读取。~/.ssh/config 里的主机会出现在「新建远程项目」的服务器列表里。',
+        )}
+        title={t('auto.7ba00927', '远程')}
       />
       {connections !== null && connections.length === 0 && (
         <SettingsGroup>
           <div className="grid gap-1 py-3.5">
-            <span className="text-13 font-medium text-ink">还没有 SSH 连接</span>
+            <span className="text-13 font-medium text-ink">
+              {t('auto.55f80cb6', '还没有 SSH 连接')}
+            </span>
             <span className="text-xs leading-relaxed text-ink-3">
-              点「新建连接」填一个目的地，或在新建远程项目时直接选 ~/.ssh/config 里的主机。
+              {t(
+                'auto.f9c30b70',
+                '点「新建连接」填一个目的地，或在新建远程项目时直接选 ~/.ssh/config 里的主机。',
+              )}
             </span>
           </div>
         </SettingsGroup>
@@ -78,7 +87,7 @@ export function RemoteSection() {
                 description={
                   <>
                     <span className="block truncate" title={target}>
-                      {target} · {connection.keyPath ?? 'ssh 默认'}
+                      {target} · {connection.keyPath ?? t('auto.741342c5', 'ssh 默认')}
                     </span>
                     {channel?.state === 'unavailable' && (
                       <span className="block [overflow-wrap:anywhere] text-red" role="alert">
@@ -117,7 +126,7 @@ export function RemoteSection() {
                     size="sm"
                     variant="secondary"
                   >
-                    新建项目
+                    {t('auto.0e1a7040', '新建项目')}
                   </Button>
                   <Button
                     className="text-ink-3 hover:text-ink"
@@ -125,7 +134,7 @@ export function RemoteSection() {
                     size="sm"
                     variant="ghost"
                   >
-                    编辑
+                    {t('auto.05183656', '编辑')}
                   </Button>
                 </div>
               </SettingRow>

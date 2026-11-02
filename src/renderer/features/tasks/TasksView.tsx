@@ -10,6 +10,7 @@ import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { errorTitle, showToast } from '../../app/toasts';
 import { TaskDialog } from './TaskDialog';
 import { formatMoment, scheduleText } from './task-format';
+import { t } from '../../app/i18n';
 
 type TasksTab = 'timetable' | 'tasks';
 
@@ -17,8 +18,8 @@ export function TasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
   if (!window.tiAgent) {
     return (
       <DesktopOnlyNotice
-        description="本地课表与定时任务不会暴露给浏览器。"
-        title="任务仅在 TI Agent 桌面端可用"
+        description={t('auto.e7b94cea', '本地课表与定时任务不会暴露给浏览器。')}
+        title={t('auto.805aebf6', '任务仅在 TI Agent 桌面端可用')}
       />
     );
   }
@@ -80,7 +81,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface">
       <header className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2 max-md:px-3">
-        <h1 className="text-lg font-semibold tracking-tight">任务</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{t('auto.5253040d', '任务')}</h1>
         <div className="flex items-center rounded-control bg-hover-2 p-0.5">
           {(
             [
@@ -103,7 +104,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
         {tab === 'tasks' ? (
           <Button className="ml-auto" onClick={() => setCreating(true)} size="sm">
             <Plus />
-            新建任务
+            {t('auto.6bee2372', '新建任务')}
           </Button>
         ) : null}
       </header>
@@ -123,9 +124,14 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
         ) : null}
         {tasks.length === 0 ? (
           <div className="grid place-items-center gap-1.5 p-8 text-center">
-            <p className="text-13 text-ink-2">{loading ? '正在读取任务…' : '还没有任务'}</p>
+            <p className="text-13 text-ink-2">
+              {loading ? t('auto.9614cad8', '正在读取任务…') : t('auto.bfb19e29', '还没有任务')}
+            </p>
             <p className="max-w-sm text-xs leading-relaxed text-ink-3">
-              新建一个任务，写好提示词与时间；到点后应用会自动建一条会话执行它，结果留在会话里。
+              {t(
+                'auto.28223230',
+                '新建一个任务，写好提示词与时间；到点后应用会自动建一条会话执行它，结果留在会话里。',
+              )}
             </p>
           </div>
         ) : (
@@ -145,7 +151,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                     aria-label={`编辑 ${task.name}`}
                     onClick={() => setEditing(task)}
                     size="icon-xs"
-                    title="编辑"
+                    title={t('auto.05183656', '编辑')}
                     variant="ghost"
                   >
                     <Pencil />
@@ -154,7 +160,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                     aria-label={`删除 ${task.name}`}
                     onClick={() => void remove(task)}
                     size="icon-xs"
-                    title="删除"
+                    title={t('auto.2f9daa82', '删除')}
                     variant="ghost"
                   >
                     <Trash2 />

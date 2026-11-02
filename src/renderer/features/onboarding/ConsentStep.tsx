@@ -3,17 +3,30 @@ import privacy from '../../../../docs/privacy.md?raw';
 import terms from '../../../../docs/terms.md?raw';
 import { LegalMarkdown } from '../../components/legal-markdown';
 import { OnboardingWindowBar } from './onboarding-window-bar';
+import { t } from '../../app/i18n';
 
 /** 正文顶部的「最后更新」就是这一版的日期，接受记录据此回溯同意的是哪一版。 */
 function revisionOf(markdown: string) {
   return /最后更新：(\S+)/.exec(markdown)?.[1] ?? 'unknown';
 }
 
-/** 两份都读到最底部并同意后才放行，这里没有跳过。 */
-const documents = [
-  { key: 'terms', title: '使用条款', markdown: terms, revision: revisionOf(terms) },
-  { key: 'privacy', title: '隐私条款', markdown: privacy, revision: revisionOf(privacy) },
-] as const;
+/** 两份都读到最底部并同意后才放行，这里没有跳过。惰性求值：模块级常量在导入时定型，
+ *  那时语言包还没从主进程加载。 */
+const documents = () =>
+  [
+    {
+      key: 'terms',
+      title: t('auto.c3bc331f', '使用条款'),
+      markdown: terms,
+      revision: revisionOf(terms),
+    },
+    {
+      key: 'privacy',
+      title: t('auto.420e0b8d', '隐私条款'),
+      markdown: privacy,
+      revision: revisionOf(privacy),
+    },
+  ] as const;
 
 // 滚动位置的浮点误差与浏览器取整能差几个像素，留一点容差，别让按钮卡在临界点上。
 const bottomSlackPx = 8;
@@ -45,8 +58,9 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
   const [backup, setBackup] = useState<BackupState>({ kind: 'idle' });
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const current = documents[index]!;
-  const isLast = index === documents.length - 1;
+  const docs = documents();
+  const current = docs[index]!;
+  const isLast = index === docs.length - 1;
   // 界面里能拿到 window.tiAgent 才谈得上导出；浏览器预览下这一页仍然只是只读正文。
   const offersBackup = canBackup && Boolean(window.tiAgent);
 
@@ -147,7 +161,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
         <header className="grid w-full max-w-[42rem] gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
           <p className="text-13 leading-relaxed text-ink-3">
-            第 {index + 1} 份，共 {documents.length} 份 · 阅读至底部后即可继续
+            第 {index + 1} 份，共 {docs.length} 份 · 阅读至底部后即可继续
           </p>
         </header>
         {/* key 让换条款时重建元素：滚动位置在提交前就归零，不必等 effect。 */}
@@ -186,7 +200,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
                   onClick={() => void runBackup()}
                   type="button"
                 >
-                  导出本机数据
+                  {t('auto.0692ba25', '导出本机数据')}
                 </button>
                 <button
                   className="h-10 rounded-card px-5 text-13 text-ink-2 shadow-hairline transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
@@ -194,7 +208,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
                   onClick={() => void runRestore()}
                   type="button"
                 >
-                  从备份恢复
+                  {t('auto.3618afa2', '从备份恢复')}
                 </button>
               </>
             ) : null}
@@ -206,7 +220,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
               }}
               type="button"
             >
-              不同意并退出
+              {t('auto.40b0aade', '不同意并退出')}
             </button>
           </div>
           <button
@@ -215,7 +229,7 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
             onClick={agree}
             type="button"
           >
-            同意并继续
+            {t('auto.81c92013', '同意并继续')}
           </button>
         </div>
       </div>

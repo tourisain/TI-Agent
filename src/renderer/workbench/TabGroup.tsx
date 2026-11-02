@@ -10,6 +10,7 @@ import { walkGroups } from './layout-schema';
 import { useWorkbenchLayout } from './layout-store';
 import { kindOf, registry, titleOf } from './registry';
 import { TabBar } from './TabBar';
+import { t } from '../app/i18n';
 import {
   getCurrentTabDrag,
   hasTabDrag,
@@ -139,7 +140,7 @@ export const TabGroup = memo(function TabGroup({
 
   return (
     <section
-      aria-label={active ? `工作组：${titleOf(active)}` : '工作组'}
+      aria-label={active ? `工作组：${titleOf(active)}` : t('auto.7f7db73c', '工作组')}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @container"
       onPointerDown={() => focusGroup(group.id)}
       onDragOverCapture={onDragOver}
@@ -162,7 +163,7 @@ export const TabGroup = memo(function TabGroup({
             role="tabpanel"
           >
             {/* 单标签崩溃只降级该标签；key 随活动标签切换，旧错误态不污染新标签。 */}
-            <ErrorBoundary key={active} title="此标签遇到错误">
+            <ErrorBoundary key={active} title={t('auto.a98adbd1', '此标签遇到错误')}>
               <GroupTabContent groupId={group.id} tabId={active} />
             </ErrorBoundary>
           </div>

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { sheetUp } from '../../components/ui/motion';
+import { t } from '../../app/i18n';
 
 /** 新建/编辑与详情共用的底部滑出面板壳。 */
 export function TodoSheet({
@@ -57,7 +58,7 @@ export function TodoSheet({
                 {title}
               </Dialog.Title>
               <Button
-                aria-label="关闭"
+                aria-label={t('auto.3fd47edc', '关闭')}
                 className="-mr-2 shrink-0"
                 onClick={onClose}
                 size="icon-sm"

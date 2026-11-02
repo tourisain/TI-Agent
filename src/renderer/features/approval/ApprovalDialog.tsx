@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
 import type { ApprovalRequest } from '../../../shared/permissions';
+import { t } from '../../app/i18n';
 
 /** 按动作类型给标题；summary 说清细节，target 给命令/路径全文。 */
 function titleOf(kind: ApprovalRequest['kind']): string {
@@ -63,21 +64,21 @@ export function ApprovalDialog() {
         <Dialog.Content className={cn(dialogPanel, 'max-w-lg')}>
           <Dialog.Title className="text-base font-semibold">{titleOf(request.kind)}</Dialog.Title>
           <Dialog.Description className="mt-2 text-13 leading-relaxed text-ink-3">
-            {request.summary || '这一步需要你的授权。'}
+            {request.summary || t('auto.c2b9319a', '这一步需要你的授权。')}
           </Dialog.Description>
           {/* 命令可能很长：等宽整段展示，可滚动，不截断。 */}
           <pre className="mt-3 max-h-56 overflow-auto rounded-control bg-field p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-ink-2">
             {request.target}
           </pre>
           <p className="mt-2 text-xs leading-relaxed text-ink-3">
-            拒绝后 AI 这一步会失败，并会把「用户没有批准这个操作」告诉模型。
+            {t('auto.f210d3de', '拒绝后 AI 这一步会失败，并会把「用户没有批准这个操作」告诉模型。')}
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <Button onClick={() => respond(false)} variant="secondary">
-              拒绝
+              {t('auto.136de7a8', '拒绝')}
             </Button>
             <Button autoFocus onClick={() => respond(true)}>
-              允许
+              {t('auto.ce7ef28b', '允许')}
             </Button>
           </div>
         </Dialog.Content>

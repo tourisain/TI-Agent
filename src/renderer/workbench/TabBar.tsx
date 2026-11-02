@@ -16,6 +16,7 @@ import { iconOf, titleOf } from './registry';
 import { ExplorerRevealButton } from './explorer-state';
 import { encodeTabDrag, hasTabDrag, parseTabDrag, setCurrentTabDrag, tabDragType } from './tab-dnd';
 import { GroupToolbar } from './GroupToolbar';
+import { t } from '../app/i18n';
 
 export const TabBar = memo(function TabBar({
   group,
@@ -119,7 +120,9 @@ export const TabBar = memo(function TabBar({
       <div
         ref={listRef}
         role="tablist"
-        aria-label={activeTab ? `标签页：${titleOf(activeTab)}` : '工作组标签页'}
+        aria-label={
+          activeTab ? `标签页：${titleOf(activeTab)}` : t('auto.0a079a5a', '工作组标签页')
+        }
         className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto [scrollbar-width:none]"
         onDragOver={onDragOver}
         onDrop={onDrop}
@@ -203,14 +206,18 @@ export const TabBar = memo(function TabBar({
               </ContextMenuTrigger>
               <ContextMenuContent>
                 {isPreview && (
-                  <ContextMenuItem onSelect={() => keepTab(tab, group.id)}>保留</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => keepTab(tab, group.id)}>
+                    {t('auto.670ec25a', '保留')}
+                  </ContextMenuItem>
                 )}
                 <ContextMenuItem onSelect={() => togglePin(tab, group.id)}>
-                  {isPinned ? '取消固定' : '固定'}
+                  {isPinned ? t('auto.20590a6a', '取消固定') : t('auto.d4b3f49c', '固定')}
                 </ContextMenuItem>
-                <ContextMenuItem onSelect={() => closeTab(tab, group.id)}>关闭</ContextMenuItem>
+                <ContextMenuItem onSelect={() => closeTab(tab, group.id)}>
+                  {t('auto.3fd47edc', '关闭')}
+                </ContextMenuItem>
                 <ContextMenuItem onSelect={() => closeTabs(group.id, 'others', tab)}>
-                  关闭其他
+                  {t('auto.b92d86f4', '关闭其他')}
                 </ContextMenuItem>
                 {/* 锚点右侧没有未固定标签时无对象可关（固定区受保护），与 closeTabs 的空切片一致。 */}
                 <ContextMenuItem
@@ -221,7 +228,7 @@ export const TabBar = memo(function TabBar({
                   }
                   onSelect={() => closeTabs(group.id, 'right', tab)}
                 >
-                  关闭右侧
+                  {t('auto.9594d770', '关闭右侧')}
                 </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>

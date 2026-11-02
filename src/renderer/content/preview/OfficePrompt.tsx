@@ -10,6 +10,7 @@ import type {
   OfficeExportProgress,
 } from '../../../shared/api';
 import type { ResourceRef } from '../../../shared/resources';
+import { t } from '../../app/i18n';
 
 function progressText(progress: OfficeExportProgress | null, opening = false): string {
   if (opening) return '导出完成，正在打开…';
@@ -148,11 +149,16 @@ export function OfficePromptCard({ title, officeRef, onExported }: OfficePromptP
       <Presentation className="size-10 text-ink-3" aria-hidden />
       <div>
         <p className="text-13 font-medium">{title}</p>
-        <p className="mt-1 text-xs text-ink-3">PowerPoint 演示文稿 · 只读，应用内不直接渲染</p>
+        <p className="mt-1 text-xs text-ink-3">
+          {t('auto.00d84618', 'PowerPoint 演示文稿 · 只读，应用内不直接渲染')}
+        </p>
       </div>
       {!supported && (
         <p className="max-w-md text-xs text-ink-3">
-          你可以用系统默认应用打开原文件。当前平台不提供 PPTX 转 PDF，也可以导入已转换的 PDF 阅读。
+          {t(
+            'auto.45a44a3b',
+            '你可以用系统默认应用打开原文件。当前平台不提供 PPTX 转 PDF，也可以导入已转换的 PDF 阅读。',
+          )}
         </p>
       )}
       {exporting ? (
@@ -166,12 +172,12 @@ export function OfficePromptCard({ title, officeRef, onExported }: OfficePromptP
           {supported && (
             <Button size="sm" onClick={run}>
               <FileDown aria-hidden />
-              导出为 PDF 预览
+              {t('auto.aa39ef4b', '导出为 PDF 预览')}
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={openExternally}>
             <ExternalLink aria-hidden />
-            在外部打开
+            {t('auto.52a368d0', '在外部打开')}
           </Button>
         </div>
       )}
@@ -205,7 +211,7 @@ export function OfficeExportBanner({
         )}
         <Button size="sm" variant="ghost" onClick={run} disabled={exporting}>
           {exporting ? <Loader2 aria-hidden className="animate-spin" /> : <RefreshCw aria-hidden />}
-          {exporting ? progressText(progress, opening) : '重新导出'}
+          {exporting ? progressText(progress, opening) : t('auto.516c4d99', '重新导出')}
         </Button>
       </div>
     );
@@ -216,14 +222,14 @@ export function OfficeExportBanner({
       className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-2xs text-ink-3"
     >
       <span>已打开导出的 {exported.title}</span>
-      <span className="text-ink">源文件在导出后更新过，内容可能过期</span>
+      <span className="text-ink">{t('auto.127ffc4f', '源文件在导出后更新过，内容可能过期')}</span>
       {supported ? (
         <Button size="sm" variant="ghost" onClick={run} disabled={exporting}>
           {exporting ? <Loader2 aria-hidden className="animate-spin" /> : <RefreshCw aria-hidden />}
-          {exporting ? progressText(progress, opening) : '重新导出'}
+          {exporting ? progressText(progress, opening) : t('auto.516c4d99', '重新导出')}
         </Button>
       ) : (
-        <span>当前平台暂不支持重新导出</span>
+        <span>{t('auto.4c2ecda5', '当前平台暂不支持重新导出')}</span>
       )}
       {error && (
         <span role="alert" className="text-red">

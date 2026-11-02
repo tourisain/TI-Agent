@@ -1,5 +1,6 @@
 import { LayoutGrid, SquarePen } from 'lucide-react';
 import { Button } from '../components/ui/button';
+import { t } from '../app/i18n';
 
 /** 组空态：中央提示可拖入标签，并提供「新建对话」（与侧栏同一入口，回调由装配层注入）。
  *  窄组按容器查询降级（容器标记在 TabGroup 根 section）：≤280px 收起副文案；≤180px 再缩
@@ -10,12 +11,14 @@ export function EmptyState({ onNewChat }: { onNewChat: () => void }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-13 text-ink-3">
       <LayoutGrid className="size-7 opacity-45 @max-[180px]:size-5" />
       <p className="@max-[180px]:max-w-full @max-[180px]:truncate @max-[180px]:text-xs">
-        此组没有打开的标签
+        {t('auto.fae130f3', '此组没有打开的标签')}
       </p>
-      <p className="text-xs text-ink-3 @max-[280px]:hidden">拖动标签到此组，或从导航打开内容</p>
+      <p className="text-xs text-ink-3 @max-[280px]:hidden">
+        {t('auto.41cbffeb', '拖动标签到此组，或从导航打开内容')}
+      </p>
       <Button className="mt-1" onClick={onNewChat} size="sm" variant="secondary">
         <SquarePen className="size-3.5" />
-        新建对话
+        {t('auto.6897a8ef', '新建对话')}
       </Button>
     </div>
   );

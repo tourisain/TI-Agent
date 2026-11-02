@@ -10,6 +10,7 @@ import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { cn } from '../../lib/utils';
 import { platform } from '../../lib/platform';
 import '@xterm/xterm/css/xterm.css';
+import { t } from '../../app/i18n';
 
 const activeByProject = new Map<string, string>();
 const BUFFER_LIMIT = 1024 * 1024;
@@ -143,7 +144,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
 
   useEffect(() => {
     if (!api) {
-      setError('内置终端仅在桌面应用中可用');
+      setError(t('auto.ee88fd0e', '内置终端仅在桌面应用中可用'));
       setBusy(false);
       return;
     }
@@ -334,7 +335,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
     <div className="flex min-h-0 flex-1 flex-col bg-surface">
       <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1">
         <div
-          aria-label="终端会话"
+          aria-label={t('auto.a6ce5c93', '终端会话')}
           className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
           role="tablist"
         >
@@ -355,11 +356,13 @@ export function TerminalTab({ tabId }: TabComponentProps) {
               >
                 <SquareTerminal className="size-4" />
                 {session.title} {index + 1}
-                {session.exitCode !== null && <span className="text-xs text-ink-3">已结束</span>}
+                {session.exitCode !== null && (
+                  <span className="text-xs text-ink-3">{t('auto.d79b1d0e', '已结束')}</span>
+                )}
               </button>
               <Button
                 aria-label={`关闭终端 ${index + 1}`}
-                title="关闭终端"
+                title={t('auto.16707b59', '关闭终端')}
                 variant="ghost"
                 size="icon-xs"
                 onClick={() => void close(session.id)}
@@ -370,8 +373,12 @@ export function TerminalTab({ tabId }: TabComponentProps) {
           ))}
         </div>
         <Button
-          aria-label="复制终端选区"
-          title={platform === 'mac' ? '复制选区（⌘C）' : '复制选区（Ctrl+Shift+C）'}
+          aria-label={t('auto.1aea3ffe', '复制终端选区')}
+          title={
+            platform === 'mac'
+              ? t('auto.2e36adb9', '复制选区（⌘C）')
+              : t('auto.89637336', '复制选区（Ctrl+Shift+C）')
+          }
           disabled={!hasSelection}
           variant="ghost"
           size="icon-sm"
@@ -380,8 +387,12 @@ export function TerminalTab({ tabId }: TabComponentProps) {
           <Copy />
         </Button>
         <Button
-          aria-label="粘贴到终端"
-          title={platform === 'mac' ? '粘贴（⌘V）' : '粘贴（Ctrl+Shift+V）'}
+          aria-label={t('auto.dfc1aad7', '粘贴到终端')}
+          title={
+            platform === 'mac'
+              ? t('auto.fd71ebb9', '粘贴（⌘V）')
+              : t('auto.5f3d79d6', '粘贴（Ctrl+Shift+V）')
+          }
           disabled={!active || active.exitCode !== null}
           variant="ghost"
           size="icon-sm"
@@ -390,8 +401,8 @@ export function TerminalTab({ tabId }: TabComponentProps) {
           <ClipboardPaste />
         </Button>
         <Button
-          aria-label="新建终端"
-          title="新建终端"
+          aria-label={t('auto.14ee5380', '新建终端')}
+          title={t('auto.14ee5380', '新建终端')}
           disabled={busy}
           variant="ghost"
           size="icon-sm"
@@ -412,14 +423,14 @@ export function TerminalTab({ tabId }: TabComponentProps) {
       )}
       {!activeId && !bashCard && (
         <div className="flex flex-1 items-center justify-center text-13 text-ink-3">
-          {busy ? '正在打开终端…' : '点击 + 新建终端'}
+          {busy ? t('auto.f8717105', '正在打开终端…') : t('auto.649972fb', '点击 + 新建终端')}
         </div>
       )}
       {bashCard && bash && (
         <div className="flex min-h-0 flex-1 items-center justify-center p-6">
           <div className="flex w-full max-w-[23.75rem] flex-col items-center gap-3 text-center">
             <Download className="size-7 opacity-45" />
-            <p className="text-13 text-ink">缺少终端运行时 Git Bash</p>
+            <p className="text-13 text-ink">{t('auto.d4f6601e', '缺少终端运行时 Git Bash')}</p>
             <p className="text-xs text-ink-3">
               {
                 '内置终端与 Agent 的命令执行依赖 Git Bash。可一键安装 TI Agent 运行时（Git for Windows 官方 MinGit，约 40 MB，装入用户目录，无需管理员权限），或自行安装 Git for Windows。'
@@ -440,7 +451,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
                       : '正在解压…'}
                   </span>
                   <Button onClick={cancelInstall} size="sm" variant="ghost">
-                    取消
+                    {t('auto.2cd0f3be', '取消')}
                   </Button>
                 </div>
               </>
@@ -450,12 +461,12 @@ export function TerminalTab({ tabId }: TabComponentProps) {
                   {bash.install.error}
                 </p>
                 <Button onClick={installRuntime} size="sm" variant="default">
-                  重试安装
+                  {t('auto.a6884839', '重试安装')}
                 </Button>
               </>
             ) : (
               <Button onClick={installRuntime} size="sm" variant="default">
-                一键安装
+                {t('auto.c5a01527', '一键安装')}
               </Button>
             )}
           </div>
@@ -463,7 +474,7 @@ export function TerminalTab({ tabId }: TabComponentProps) {
       )}
       <div
         ref={host}
-        title="拖动选取文本；Alt+单击移动输入光标；右键复制选区或粘贴"
+        title={t('auto.a27ba35a', '拖动选取文本；Alt+单击移动输入光标；右键复制选区或粘贴')}
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();

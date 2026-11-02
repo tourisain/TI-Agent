@@ -26,6 +26,7 @@ import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 // 点击周视图条目后的详情弹窗：排版参考 Google Calendar 的事件卡
 // （色点标题 + 小图标信息行）。课程只读；自建事件的删除需二次确认；
@@ -94,7 +95,12 @@ export function EventDetailDialog({
               {detail.kind === 'lesson' ? detail.lesson.courseName : detail.event.title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
-              <Button aria-label="关闭" className="-mr-2 -mt-1" size="icon-sm" variant="ghost">
+              <Button
+                aria-label={t('auto.3fd47edc', '关闭')}
+                className="-mr-2 -mt-1"
+                size="icon-sm"
+                variant="ghost"
+              >
                 <X />
               </Button>
             </DialogPrimitive.Close>
@@ -112,7 +118,7 @@ export function EventDetailDialog({
             {detail.kind === 'todo' ? (
               <div className="flex items-start gap-2">
                 <CircleCheckBig className="mt-0.5 size-4 shrink-0 text-ink-3" />
-                <span>来自个人待办的截止时间</span>
+                <span>{t('auto.93b36f9d', '来自个人待办的截止时间')}</span>
               </div>
             ) : null}
             {detail.kind !== 'lesson' ? (
@@ -155,14 +161,14 @@ export function EventDetailDialog({
             <div className="mt-5 flex items-center gap-1.5">
               {confirming ? (
                 <>
-                  <span className="text-xs text-ink-3">确认删除？</span>
+                  <span className="text-xs text-ink-3">{t('auto.7e18d073', '确认删除？')}</span>
                   <Button
                     disabled={deleting}
                     onClick={() => void deleteEvent(detail.event)}
                     size="sm"
                     variant="destructive"
                   >
-                    删除
+                    {t('auto.2f9daa82', '删除')}
                   </Button>
                   <Button
                     disabled={deleting}
@@ -170,7 +176,7 @@ export function EventDetailDialog({
                     size="sm"
                     variant="ghost"
                   >
-                    取消
+                    {t('auto.2cd0f3be', '取消')}
                   </Button>
                 </>
               ) : (
@@ -181,7 +187,7 @@ export function EventDetailDialog({
                   variant="ghost"
                 >
                   <Trash2 className="size-3.5" />
-                  删除
+                  {t('auto.2f9daa82', '删除')}
                 </Button>
               )}
             </div>

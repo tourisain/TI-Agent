@@ -10,6 +10,7 @@ import { roundToMinute } from './timetable-format';
 import { sheetUp } from '../../components/ui/motion';
 import { errorText } from '../../workspace/store';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 const HOUR_MS = 3_600_000;
 
@@ -44,8 +45,9 @@ export function NewEventDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return setError('请输入事件名称');
-    if (endAt.getTime() <= startAt.getTime()) return setError('结束时间必须晚于开始时间');
+    if (!title.trim()) return setError(t('auto.1745a3da', '请输入事件名称'));
+    if (endAt.getTime() <= startAt.getTime())
+      return setError(t('auto.b913e107', '结束时间必须晚于开始时间'));
     setSaving(true);
     setError(null);
     try {
@@ -70,7 +72,7 @@ export function NewEventDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50" />
         <Dialog.Content
-          aria-label="新建事件"
+          aria-label={t('auto.8b92d286', '新建事件')}
           aria-modal="true"
           className={cn(
             sheetUp,
@@ -78,9 +80,11 @@ export function NewEventDialog({
           )}
         >
           <div className="flex items-center justify-between">
-            <Dialog.Title className="text-base font-semibold tracking-tight">新建事件</Dialog.Title>
+            <Dialog.Title className="text-base font-semibold tracking-tight">
+              {t('auto.8b92d286', '新建事件')}
+            </Dialog.Title>
             <Button
-              aria-label="关闭"
+              aria-label={t('auto.3fd47edc', '关闭')}
               className="-mr-2"
               onClick={onClose}
               size="icon-sm"
@@ -95,31 +99,45 @@ export function NewEventDialog({
               className="h-10 px-0 text-15 font-medium"
               maxLength={120}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="例如：小组讨论"
+              placeholder={t('auto.f20cb399', '例如：小组讨论')}
               value={title}
               variant="ghost"
             />
             <div className="grid divide-y overflow-hidden rounded-card border border-line">
               <div className="flex min-h-11 items-center gap-2 px-3">
-                <span className="w-8 shrink-0 text-xs text-ink-3">开始</span>
+                <span className="w-8 shrink-0 text-xs text-ink-3">
+                  {t('auto.d2bb025a', '开始')}
+                </span>
                 <div className="flex-1">
-                  <DateTimeStepper label="开始时间" onChange={changeStart} value={startAt} />
+                  <DateTimeStepper
+                    label={t('auto.6a9906c7', '开始时间')}
+                    onChange={changeStart}
+                    value={startAt}
+                  />
                 </div>
               </div>
               <div className="flex min-h-11 items-center gap-2 px-3">
-                <span className="w-8 shrink-0 text-xs text-ink-3">结束</span>
+                <span className="w-8 shrink-0 text-xs text-ink-3">
+                  {t('auto.c7b24e79', '结束')}
+                </span>
                 <div className="flex-1">
-                  <DateTimeStepper label="结束时间" onChange={setEndAt} value={endAt} />
+                  <DateTimeStepper
+                    label={t('auto.f5027644', '结束时间')}
+                    onChange={setEndAt}
+                    value={endAt}
+                  />
                 </div>
               </div>
               <div className="flex h-11 items-center gap-2 px-3 transition-colors has-[:focus-visible]:bg-hover">
-                <span className="w-8 shrink-0 text-xs text-ink-3">地点</span>
+                <span className="w-8 shrink-0 text-xs text-ink-3">
+                  {t('auto.253ac66f', '地点')}
+                </span>
                 <Input
-                  aria-label="地点"
+                  aria-label={t('auto.253ac66f', '地点')}
                   className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
                   maxLength={120}
                   onChange={(event) => setLocation(event.target.value)}
-                  placeholder="会议室、教室或线上"
+                  placeholder={t('auto.f7b5775c', '会议室、教室或线上')}
                   value={location}
                 />
               </div>
@@ -132,10 +150,10 @@ export function NewEventDialog({
             ) : null}
             <div className="flex justify-end gap-2">
               <Button onClick={onClose} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
               <Button disabled={saving} type="submit">
-                {saving ? '创建中…' : '创建'}
+                {saving ? t('auto.56b63def', '创建中…') : t('auto.cde2cd07', '创建')}
               </Button>
             </div>
           </form>

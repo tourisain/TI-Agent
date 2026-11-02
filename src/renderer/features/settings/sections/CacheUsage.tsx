@@ -7,6 +7,7 @@ import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { showToast } from '../../../app/toasts';
+import { t } from '../../../app/i18n';
 
 /**
  * 通用 › 缓存占用：按类目列出（界面缓存 / 崩溃日志 / 仓库索引），每类能单独清，也能一次全清。
@@ -49,7 +50,11 @@ export function CacheUsage() {
         description: result.blocked ? '部分文件正被占用，重启应用后可再清除。' : undefined,
       });
     } catch (cause) {
-      showToast({ variant: 'error', title: '清除缓存失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.2c87c7a3', '清除缓存失败'),
+        description: errorText(cause),
+      });
     } finally {
       setBusy(null);
     }
@@ -71,7 +76,11 @@ export function CacheUsage() {
         description: result.blocked ? '部分文件正被占用，重启应用后可再清除。' : undefined,
       });
     } catch (cause) {
-      showToast({ variant: 'error', title: '清除缓存失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.2c87c7a3', '清除缓存失败'),
+        description: errorText(cause),
+      });
     } finally {
       setBusy(null);
     }
@@ -80,13 +89,16 @@ export function CacheUsage() {
   return (
     <SettingsGroup settingId="cache-usage">
       <SettingRow
-        description="这些都是能自动重建的东西：清了不会丢资料，只是下次要多花一点时间。"
+        description={t(
+          'auto.49e72676',
+          '这些都是能自动重建的东西：清了不会丢资料，只是下次要多花一点时间。',
+        )}
         settingId="cache-usage"
         title={
           <span className="flex items-baseline gap-2">
             缓存占用{' '}
             <span className="text-xs font-normal tabular-nums text-ink-3">
-              {total === null ? '正在计算…' : (formatBytes(total) ?? '0 B')}
+              {total === null ? t('auto.e1fa1bf0', '正在计算…') : (formatBytes(total) ?? '0 B')}
             </span>
           </span>
         }
@@ -99,7 +111,7 @@ export function CacheUsage() {
               size="sm"
               variant="destructive"
             >
-              确认全部清除
+              {t('auto.84ab169a', '确认全部清除')}
             </Button>
             <Button
               disabled={!!busy}
@@ -107,19 +119,19 @@ export function CacheUsage() {
               size="sm"
               variant="ghost"
             >
-              取消
+              {t('auto.2cd0f3be', '取消')}
             </Button>
           </div>
         ) : (
           <Button
-            aria-label="清除全部缓存"
+            aria-label={t('auto.d2820dbf', '清除全部缓存')}
             disabled={!entries || !!busy}
             onClick={() => setConfirming(true)}
             size="sm"
             variant="outline"
           >
             <Trash2 className="size-4" />
-            全部清除
+            {t('auto.6ef0acce', '全部清除')}
           </Button>
         )}
       </SettingRow>
@@ -146,7 +158,7 @@ export function CacheUsage() {
             variant="ghost"
           >
             <Trash2 className="size-4" />
-            清除
+            {t('auto.bce23772', '清除')}
           </Button>
         </SettingRow>
       ))}

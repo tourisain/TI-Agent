@@ -13,6 +13,7 @@ import { mcpStatusBadge } from './mcp-logic';
 import { McpFormDialog, type McpEditState } from './McpFormDialog';
 import { dialogOverlay, dialogPanel } from '../../../../components/ui/motion';
 import { PackageMcpGroups } from '../PackageResourceGroups';
+import { t } from '../../../../app/i18n';
 
 /** 设置 › MCP Server：stdio 服务器的增删改、启停与连接状态（视图由主进程持有，页面只做镜像与操作）。 */
 export function McpTab() {
@@ -77,7 +78,11 @@ export function McpTab() {
     try {
       settle(await window.tiAgent.capability.refreshMcpServer(id));
     } catch (cause) {
-      showToast({ variant: 'error', title: '重连失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.b249d5ef', '重连失败'),
+        description: errorText(cause),
+      });
     } finally {
       setBusy(false);
     }
@@ -102,7 +107,7 @@ export function McpTab() {
     return (
       <div className="grid gap-10">
         <SectionHeader title="MCP Server" />
-        <p className="text-13 text-ink-3">MCP 管理仅在桌面端可用。</p>
+        <p className="text-13 text-ink-3">{t('auto.4d234e38', 'MCP 管理仅在桌面端可用。')}</p>
       </div>
     );
   }
@@ -113,7 +118,7 @@ export function McpTab() {
         action={
           <Button onClick={() => setDialog({ mode: 'create' })} size="sm" variant="secondary">
             <Plus />
-            添加服务器
+            {t('auto.ebf91996', '添加服务器')}
           </Button>
         }
         title="MCP Server"
@@ -121,9 +126,14 @@ export function McpTab() {
       {servers !== null && servers.length === 0 && (
         <SettingsGroup>
           <div className="grid gap-1 py-3.5">
-            <span className="text-13 font-medium text-ink">还没有 MCP 服务器</span>
+            <span className="text-13 font-medium text-ink">
+              {t('auto.33e09ec0', '还没有 MCP 服务器')}
+            </span>
             <span className="text-xs leading-relaxed text-ink-3">
-              支持以本地命令（如 npx）启动的 stdio 服务器，添加后自动连接并检测工具。
+              {t(
+                'auto.af266280',
+                '支持以本地命令（如 npx）启动的 stdio 服务器，添加后自动连接并检测工具。',
+              )}
             </span>
           </div>
         </SettingsGroup>
@@ -206,7 +216,10 @@ export function McpTab() {
                           删除 {server.name}？
                         </AlertDialog.Title>
                         <AlertDialog.Description className="mt-2 text-xs leading-relaxed text-ink-3">
-                          将移除该服务器配置并断开连接，Agent 不再能使用它的工具。此操作不可撤销。
+                          {t(
+                            'auto.b0559600',
+                            '将移除该服务器配置并断开连接，Agent 不再能使用它的工具。此操作不可撤销。',
+                          )}
                         </AlertDialog.Description>
                         <div className="mt-4 flex items-center justify-end gap-2">
                           <Button
@@ -214,14 +227,14 @@ export function McpTab() {
                             onClick={() => setConfirmId(null)}
                             variant="ghost"
                           >
-                            取消
+                            {t('auto.2cd0f3be', '取消')}
                           </Button>
                           <Button
                             disabled={busy}
                             onClick={() => void remove(server.id)}
                             variant="destructive"
                           >
-                            {busy ? '删除中…' : '删除'}
+                            {busy ? t('auto.5e8e7af5', '删除中…') : t('auto.2f9daa82', '删除')}
                           </Button>
                         </div>
                       </AlertDialog.Content>

@@ -4,6 +4,7 @@ import logo from '../../../../assets/TI_Agent_Logo.png';
 import { HandwritingLine } from './intro-handwriting';
 import { OnboardingWindowBar } from './onboarding-window-bar';
 import { cn } from '../../lib/utils';
+import { t } from '../../app/i18n';
 
 // 氛围视频（854×474、静音、9.5s）：铺满整窗裁切不拉伸；品牌层出现后用高斯模糊退为背景，
 // 不叠白色蒙版。
@@ -95,7 +96,7 @@ export function IntroSequence({ onStart }: { onStart: () => void }) {
             onClick={leave}
             type="button"
           >
-            跳过
+            {t('auto.fc50a99c', '跳过')}
           </button>
 
           <div className="relative flex flex-col items-center">
@@ -147,7 +148,7 @@ export function IntroSequence({ onStart }: { onStart: () => void }) {
             transition={{ delay: ctaAtSeconds, duration: ctaSeconds, ease: 'easeOut' }}
             type="button"
           >
-            开始配置个人资料
+            {t('auto.d9db0b45', '开始配置个人资料')}
           </motion.button>
         </div>
       </motion.div>

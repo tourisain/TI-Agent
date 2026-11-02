@@ -51,6 +51,7 @@ import { RemotePortsDialog } from '../workspace/remote-ports-dialog';
 import { useExplorerState, useViewportWidth } from './explorer-state';
 import { cn } from '../lib/utils';
 import { overlayFade } from '../components/ui/motion';
+import { t } from '../app/i18n';
 
 const SIDEBAR_DEFAULT_WIDTH = 300;
 const SIDEBAR_MIN_WIDTH = 160;
@@ -255,21 +256,23 @@ export function WorkbenchExplorer({
   // 只在通用工作台出现：项目工作台的树是项目内部内容，按项目加载前会短暂为空，不在这里下结论。
   const fileTreeEmpty =
     projectId !== null ? null : query.trim() ? (
-      <p className="px-3 py-6 text-center text-13 text-ink-3">没有匹配的文件</p>
+      <p className="px-3 py-6 text-center text-13 text-ink-3">
+        {t('auto.90df9f72', '没有匹配的文件')}
+      </p>
     ) : (
       <div className="grid justify-items-center gap-1.5 px-3 py-6 text-center">
-        <p className="text-13 text-ink-2">还没有文件</p>
+        <p className="text-13 text-ink-2">{t('auto.8559296b', '还没有文件')}</p>
         <p className="text-2xs leading-relaxed text-ink-3">
-          新建一个文件，或把本地文件导入进来，它们会出现在这里。
+          {t('auto.96ca34b2', '新建一个文件，或把本地文件导入进来，它们会出现在这里。')}
         </p>
         <div className="mt-1 grid w-full gap-1">
           <Button onClick={() => startCreate('file', null)} size="sm">
             <FilePlus2 />
-            新建文件
+            {t('auto.6ddd1eac', '新建文件')}
           </Button>
           <Button onClick={() => importFromDialog(null)} size="sm" variant="secondary">
             <FileInput />
-            导入本地文件
+            {t('auto.1623d12d', '导入本地文件')}
           </Button>
         </div>
       </div>
@@ -306,7 +309,7 @@ export function WorkbenchExplorer({
       )}
       <aside
         ref={drawerRef}
-        aria-label="工作台目录"
+        aria-label={t('auto.ffcc9b8e', '工作台目录')}
         inert={!visible}
         tabIndex={-1}
         className={cn(
@@ -330,13 +333,13 @@ export function WorkbenchExplorer({
             <button
               aria-controls="workspace-explorer"
               aria-expanded={visible}
-              aria-label={visible ? '收起目录' : '展开目录'}
+              aria-label={visible ? t('auto.47c91fad', '收起目录') : t('auto.a49f5287', '展开目录')}
               className="grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
               onClick={() => {
                 if (narrow) useExplorerState.getState().setMobileOpen(false);
                 else useExplorerState.getState().setCollapsed(!collapsed);
               }}
-              title={visible ? '收起目录' : '展开目录'}
+              title={visible ? t('auto.47c91fad', '收起目录') : t('auto.a49f5287', '展开目录')}
               type="button"
             >
               <PanelLeft className="size-3.5" strokeWidth={1.8} />
@@ -351,7 +354,9 @@ export function WorkbenchExplorer({
                   }
                   type="button"
                 >
-                  {projectId ? (root?.name ?? '项目与文件夹') : '资料'}
+                  {projectId
+                    ? (root?.name ?? t('auto.95473576', '项目与文件夹'))
+                    : t('auto.cba1ec75', '资料')}
                 </button>
               </TooltipTrigger>
               {/* 远端项目的标题挂着连接提示：空白期里「连的是哪台、在不在连」在这里能查到。 */}
@@ -371,17 +376,17 @@ export function WorkbenchExplorer({
               {remoteRoot && rootId && (
                 <>
                   <Button
-                    aria-label="预览远端端口"
+                    aria-label={t('auto.f965a999', '预览远端端口')}
                     className="hover:bg-hover-2"
                     onClick={() => setPortsForProject(rootId)}
                     size="icon-xs"
-                    title="预览远端端口"
+                    title={t('auto.f965a999', '预览远端端口')}
                     variant="ghost"
                   >
                     <Globe />
                   </Button>
                   <Button
-                    aria-label="上传本地文件"
+                    aria-label={t('auto.5a08042f', '上传本地文件')}
                     className="hover:bg-hover-2"
                     onClick={() => {
                       const directory = root?.path;
@@ -391,7 +396,7 @@ export function WorkbenchExplorer({
                       });
                     }}
                     size="icon-xs"
-                    title="上传本地文件到项目根目录"
+                    title={t('auto.aa548f08', '上传本地文件到项目根目录')}
                     variant="ghost"
                   >
                     <Upload />
@@ -403,10 +408,10 @@ export function WorkbenchExplorer({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
-                      aria-label="新建"
+                      aria-label={t('auto.50ef2f4c', '新建')}
                       className="hover:bg-hover-2"
                       size="icon-xs"
-                      title="新建"
+                      title={t('auto.50ef2f4c', '新建')}
                       variant="ghost"
                     >
                       <Plus />
@@ -423,7 +428,7 @@ export function WorkbenchExplorer({
                       }}
                     >
                       <FilePlus2 />
-                      新建文件
+                      {t('auto.6ddd1eac', '新建文件')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
@@ -432,21 +437,21 @@ export function WorkbenchExplorer({
                       }}
                     >
                       <FolderPlus />
-                      新建文件夹
+                      {t('auto.84244abc', '新建文件夹')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => importFromDialog(container())}>
                       <FileInput />
-                      导入本地文件
+                      {t('auto.1623d12d', '导入本地文件')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
               <Button
-                aria-label="全部收起"
+                aria-label={t('auto.0d42a164', '全部收起')}
                 className="hover:bg-hover-2"
                 onClick={() => useTreeState.getState().collapseAll()}
                 size="icon-xs"
-                title="全部收起"
+                title={t('auto.0d42a164', '全部收起')}
                 variant="ghost"
               >
                 <ChevronsDownUp />
@@ -457,10 +462,10 @@ export function WorkbenchExplorer({
             <div className="relative mx-2 mb-1">
               <Search className="pointer-events-none absolute left-2 top-2 size-3.5 text-ink-3" />
               <Input
-                aria-label="筛选已同步内容"
+                aria-label={t('auto.ac843505', '筛选已同步内容')}
                 className="h-8 bg-surface pl-7 text-xs"
                 onChange={(e) => useTreeState.getState().setQuery(e.target.value)}
-                placeholder="筛选已同步内容…"
+                placeholder={t('auto.65a0ed23', '筛选已同步内容…')}
                 value={query}
               />
             </div>
@@ -501,7 +506,7 @@ export function WorkbenchExplorer({
               {/* 课程资料只在通用（无项目）工作台显示；项目工作台只呈现项目自己的文件。 */}
               {projectId === null && (
                 <>
-                  <div className={eyebrowClass}>同步</div>
+                  <div className={eyebrowClass}>{t('auto.dcfe516d', '同步')}</div>
                   <div className={sectionClass}>
                     <button
                       aria-expanded={sourcesOpen}
@@ -511,7 +516,7 @@ export function WorkbenchExplorer({
                     >
                       {chevron(sourcesOpen)}
                       <Folder className="size-4" />
-                      本机文件
+                      {t('auto.c8ba484e', '本机文件')}
                     </button>
                   </div>
                   {sourcesOpen && (
@@ -526,7 +531,7 @@ export function WorkbenchExplorer({
                   )}
                 </>
               )}
-              <div className={eyebrowClass}>文件</div>
+              <div className={eyebrowClass}>{t('auto.39932f24', '文件')}</div>
               {visible && (
                 <ProjectFileTree
                   canDrop={(dragId, targetId) => !isDescendant(entries, targetId, dragId)}
@@ -563,7 +568,7 @@ export function WorkbenchExplorer({
               >
                 {chevron(archiveOpen || Boolean(query.trim()))}
                 <Archive className="size-4" />
-                归档
+                {t('auto.5292ab1a', '归档')}
               </button>
               {(archiveOpen || query.trim()) && (
                 <div className="max-h-56 overflow-y-auto pb-1">
@@ -591,7 +596,7 @@ export function WorkbenchExplorer({
       </aside>
       <Resizer
         className={cn('bg-transparent', !visible && 'hidden')}
-        label="调整目录宽度"
+        label={t('auto.d76a6ad1', '调整目录宽度')}
         // 拖拽绑定用户偏好值与原上限：渲染宽度另有视口钳制，若把钳制值当 max，
         // 窄窗下 min==max==value 会把拖拽完全锁死，还会把钳制值写回偏好。
         max={SIDEBAR_MAX_WIDTH}

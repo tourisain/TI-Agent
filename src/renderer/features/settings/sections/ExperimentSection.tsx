@@ -13,6 +13,7 @@ import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
+import { t } from '../../../app/i18n';
 
 /** 子项说明：写清它到底做什么，别让用户靠猜。 */
 const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description: string }[] = [
@@ -72,14 +73,14 @@ export function ExperimentSection() {
       {/* 有主语开关的组：从属子项靠缩进表达层级。 */}
       <SettingsGroup settingId="experimental-features">
         <SettingRow
-          description="允许使用试验阶段的功能；关闭时全部子项停用。"
+          description={t('auto.7432653c', '允许使用试验阶段的功能；关闭时全部子项停用。')}
           settingId="experimental-master"
-          title="试验功能"
+          title={t('auto.f20d21ce', '试验功能')}
         >
           <Switch
             checked={master}
             disabled={experiments === null || busy}
-            label="试验功能"
+            label={t('auto.f20d21ce', '试验功能')}
             onChange={(next) => void toggle('master', next)}
           />
         </SettingRow>
@@ -157,16 +158,19 @@ function ContextStrategyEditor() {
   return (
     <div className="grid gap-2" data-setting-id="context-strategy">
       <div className="grid gap-1">
-        <h3 className="text-13 font-medium text-ink">上下文策略</h3>
+        <h3 className="text-13 font-medium text-ink">{t('auto.d0026fc4', '上下文策略')}</h3>
         <p className="text-xs leading-relaxed text-ink-3">
-          上下文快满时自动压缩成摘要。留的余量越大越早压缩；保留的近期内容越多，进摘要的历史越少。对新开的会话生效。
+          {t(
+            'auto.2571f46f',
+            '上下文快满时自动压缩成摘要。留的余量越大越早压缩；保留的近期内容越多，进摘要的历史越少。对新开的会话生效。',
+          )}
         </p>
       </div>
       <div className="grid gap-3">
         <label className="grid gap-1 text-13">
-          上下文预算
+          {t('auto.19529842', '上下文预算')}
           <select
-            aria-label="上下文预算"
+            aria-label={t('auto.19529842', '上下文预算')}
             className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
             disabled={busy || budget === null}
             onChange={(event) => void updateBudget(event.target.value as ContextBudgetTier)}
@@ -185,9 +189,9 @@ function ContextStrategyEditor() {
           </span>
         </label>
         <label className="grid gap-1 text-13">
-          自动压缩余量（token）
+          {t('auto.fbce09a2', '自动压缩余量（token）')}
           <input
-            aria-label="自动压缩余量"
+            aria-label={t('auto.3ee44882', '自动压缩余量')}
             className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
             disabled={busy}
             min={0}
@@ -198,9 +202,9 @@ function ContextStrategyEditor() {
           />
         </label>
         <label className="grid gap-1 text-13">
-          保留最近内容（token）
+          {t('auto.b70c5e93', '保留最近内容（token）')}
           <input
-            aria-label="保留最近内容"
+            aria-label={t('auto.0af003c9', '保留最近内容')}
             className="w-40 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
             disabled={busy}
             min={0}
@@ -265,7 +269,7 @@ function PricingEditor() {
   return (
     <div className="grid gap-2" data-setting-id="model-pricing">
       <div className="grid gap-1">
-        <h3 className="text-13 font-medium text-ink">模型价格</h3>
+        <h3 className="text-13 font-medium text-ink">{t('auto.192f30d0', '模型价格')}</h3>
         <p className="text-xs leading-relaxed text-ink-3">
           花费默认按模型目录里的官方费率自动算（美元费率按 1 美元 ≈ 7.2 元折算，显示为估算值）。
           这里每行一个模型填人民币单价，填了以你填的为准（目录里没有的模型只能这样算）。
@@ -273,11 +277,11 @@ function PricingEditor() {
         </p>
       </div>
       <textarea
-        aria-label="模型价格"
+        aria-label={t('auto.192f30d0', '模型价格')}
         className="min-h-24 rounded-control bg-field px-2.5 py-1.5 text-13 leading-relaxed text-ink shadow-hairline outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-ink-3 focus-visible:bg-surface focus-visible:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]"
         disabled={text === null || busy}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder={'例如：\ngpt-5 7 42 0.7\ndeepseek-chat 2 8 0.4'}
+        placeholder={t('auto.45f11b11', '例如：\ngpt-5 7 42 0.7\ndeepseek-chat 2 8 0.4')}
         rows={4}
         value={draft}
       />
@@ -293,7 +297,7 @@ function PricingEditor() {
           onClick={() => void save()}
           type="button"
         >
-          保存
+          {t('auto.a3030bf8', '保存')}
         </button>
       </div>
     </div>

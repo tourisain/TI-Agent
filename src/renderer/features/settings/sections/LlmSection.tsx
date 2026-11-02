@@ -30,6 +30,7 @@ import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
+import { t } from '../../../app/i18n';
 
 type Detail = { mode: 'create' } | { mode: 'edit'; id: string };
 
@@ -43,7 +44,7 @@ function ProviderMonogram({ name, size }: { name: string; size: 'sm' | 'md' }) {
         size === 'sm' ? 'size-6 text-2xs' : 'size-8 text-13',
       )}
     >
-      {(name.trim()[0] ?? '新').toUpperCase()}
+      {(name.trim()[0] ?? t('auto.3cc493bc', '新')).toUpperCase()}
     </span>
   );
 }
@@ -84,21 +85,21 @@ function ModelSettingsDialog({
     const output = maxOutputTokens ? Number(maxOutputTokens) : undefined;
     const temp = temperature ? Number(temperature) : undefined;
     if (temp !== undefined && (!Number.isFinite(temp) || temp < 0 || temp > 2)) {
-      setError('采样温度必须在 0 到 2 之间');
+      setError(t('auto.a3dde415', '采样温度必须在 0 到 2 之间'));
       return;
     }
     if (
       (context !== undefined && (!Number.isSafeInteger(context) || context <= 0)) ||
       (output !== undefined && (!Number.isSafeInteger(output) || output <= 0))
     ) {
-      setError('Token 数必须是正整数');
+      setError(t('auto.aa398feb', 'Token 数必须是正整数'));
       return;
     }
     if (
       (context !== undefined || output !== undefined) &&
       (output ?? LLM_DEFAULT_OUTPUT_TOKENS) >= (context ?? LLM_DEFAULT_CONTEXT_WINDOW)
     ) {
-      setError('最大输出必须小于上下文窗口');
+      setError(t('auto.31d9b79b', '最大输出必须小于上下文窗口'));
       return;
     }
     onSave({
@@ -123,15 +124,21 @@ function ModelSettingsDialog({
         <Dialog.Overlay className={dialogOverlay} />
         <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-lg overflow-y-auto')}>
           <div className="flex items-center justify-between gap-2">
-            <Dialog.Title className="text-base font-semibold">编辑模型设置</Dialog.Title>
+            <Dialog.Title className="text-base font-semibold">
+              {t('auto.55a6b1f1', '编辑模型设置')}
+            </Dialog.Title>
             <Dialog.Close asChild>
-              <Button aria-label="关闭模型设置" size="icon-xs" variant="ghost">
+              <Button
+                aria-label={t('auto.f7209ab1', '关闭模型设置')}
+                size="icon-xs"
+                variant="ghost"
+              >
                 <X />
               </Button>
             </Dialog.Close>
           </div>
           <Dialog.Description className="mt-2 text-xs text-ink-3">
-            限制留空时沿用默认值；思考档位须由服务支持。
+            {t('auto.2a1bd882', '限制留空时沿用默认值；思考档位须由服务支持。')}
           </Dialog.Description>
           <form
             className="mt-4 grid gap-4"
@@ -141,13 +148,13 @@ function ModelSettingsDialog({
             }}
           >
             <label className="grid gap-2 text-13">
-              模型 ID
+              {t('auto.8b84338d', '模型 ID')}
               <Input readOnly value={model} />
             </label>
             <label className="grid gap-2 text-13">
-              上下文窗口（tokens）
+              {t('auto.96458384', '上下文窗口（tokens）')}
               <Input
-                aria-label="上下文窗口"
+                aria-label={t('auto.bb074b86', '上下文窗口')}
                 type="number"
                 min="1"
                 step="1"
@@ -157,22 +164,22 @@ function ModelSettingsDialog({
               />
             </label>
             <label className="grid gap-2 text-13">
-              采样温度
+              {t('auto.d998a633', '采样温度')}
               <Input
-                aria-label="采样温度"
+                aria-label={t('auto.d998a633', '采样温度')}
                 type="number"
                 min="0"
                 max="2"
                 step="0.1"
-                placeholder="用服务端默认"
+                placeholder={t('auto.e523cd47', '用服务端默认')}
                 value={temperature}
                 onChange={(event) => setTemperature(event.target.value)}
               />
             </label>
             <label className="grid gap-2 text-13">
-              最大输出（tokens）
+              {t('auto.11756fd8', '最大输出（tokens）')}
               <Input
-                aria-label="最大输出"
+                aria-label={t('auto.d6601037', '最大输出')}
                 type="number"
                 min="1"
                 step="1"
@@ -182,14 +189,14 @@ function ModelSettingsDialog({
               />
             </label>
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-13">输入类型</legend>
+              <legend className="mb-2 text-13">{t('auto.facc4dee', '输入类型')}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {/* 文本输入固定开启：不是开关，是带锁的状态（学 ZCode 的 Text 锁定 chip）。 */}
                 <span
                   className="flex items-center gap-1 rounded-control border border-transparent bg-hover-2 px-2 py-1 text-xs text-accent-foreground"
-                  title="文本输入固定开启"
+                  title={t('auto.7c19be61', '文本输入固定开启')}
                 >
-                  文本
+                  {t('auto.dd818618', '文本')}
                   <Lock aria-hidden="true" className="size-3" />
                 </span>
                 <button
@@ -203,13 +210,15 @@ function ModelSettingsDialog({
                   )}
                   onClick={() => setVision((current) => !current)}
                 >
-                  视觉
+                  {t('auto.209c47b5', '视觉')}
                 </button>
               </div>
-              <p className="text-xs text-ink-3">勾选视觉表示模型可读图片；文本固定开启。</p>
+              <p className="text-xs text-ink-3">
+                {t('auto.4d4a87e6', '勾选视觉表示模型可读图片；文本固定开启。')}
+              </p>
             </fieldset>
             <fieldset className="grid gap-2">
-              <legend className="mb-2 text-13">思考强度档位</legend>
+              <legend className="mb-2 text-13">{t('auto.9dfd2ada', '思考强度档位')}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {offered.map((level) => (
                   <button
@@ -242,12 +251,12 @@ function ModelSettingsDialog({
             </fieldset>
             {levels.length > 0 && (
               <label className="grid gap-2 text-13">
-                默认思考强度
+                {t('auto.22bac85f', '默认思考强度')}
                 <Select
                   value={levels.includes(effort as (typeof levels)[number]) ? effort : levels[0]}
                   onValueChange={setEffort}
                 >
-                  <SelectTrigger aria-label="默认思考强度">
+                  <SelectTrigger aria-label={t('auto.22bac85f', '默认思考强度')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -267,9 +276,9 @@ function ModelSettingsDialog({
             )}
             <div className="flex justify-end gap-2">
               <Button onClick={onClose} variant="ghost">
-                取消
+                {t('auto.2cd0f3be', '取消')}
               </Button>
-              <Button type="submit">应用</Button>
+              <Button type="submit">{t('auto.63c73c47', '应用')}</Button>
             </div>
           </form>
         </Dialog.Content>
@@ -317,7 +326,11 @@ export function LlmSection() {
       await operation();
       refresh();
     } catch (cause) {
-      showToast({ variant: 'error', title: '供应商操作失败', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.8dc63d24', '供应商操作失败'),
+        description: errorText(cause),
+      });
     } finally {
       setBusy(false);
     }
@@ -326,8 +339,8 @@ export function LlmSection() {
   if (!window.tiAgent) {
     return (
       <div className="grid gap-10" data-setting-id="providers">
-        <SectionHeader title="模型供应商" />
-        <p className="text-13 text-ink-3">模型供应商配置仅在桌面端可用。</p>
+        <SectionHeader title={t('auto.4044def8', '模型供应商')} />
+        <p className="text-13 text-ink-3">{t('auto.918641b2', '模型供应商配置仅在桌面端可用。')}</p>
       </div>
     );
   }
@@ -338,7 +351,10 @@ export function LlmSection() {
   const detailProvider = detail?.mode === 'create' ? null : selected;
   const detailOpen = detail?.mode === 'create' || selected !== null;
   const groups = [
-    { label: '预设', items: (providers ?? []).filter(({ presetId }) => findLlmPreset(presetId)) },
+    {
+      label: t('auto.f1de1e26', '预设'),
+      items: (providers ?? []).filter(({ presetId }) => findLlmPreset(presetId)),
+    },
     {
       label: '自定义',
       items: (providers ?? []).filter(({ presetId }) => !findLlmPreset(presetId)),
@@ -362,10 +378,10 @@ export function LlmSection() {
         action={
           <Button onClick={() => setDetail({ mode: 'create' })} size="sm">
             <Plus />
-            添加提供商
+            {t('auto.a9606415', '添加提供商')}
           </Button>
         }
-        title="模型供应商"
+        title={t('auto.4044def8', '模型供应商')}
       />
       {/* 主从两栏：左栏固定 15rem（w-60 档）承载列表，右栏是详情表单；中屏以下改为上下堆叠。 */}
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
@@ -428,7 +444,9 @@ export function LlmSection() {
           </SettingsGroup>
         ) : providers?.length === 0 ? (
           <SettingsGroup>
-            <p className="py-3.5 text-13 text-ink-3">还没有配置提供商。添加一个以启用对话。</p>
+            <p className="py-3.5 text-13 text-ink-3">
+              {t('auto.b618f711', '还没有配置提供商。添加一个以启用对话。')}
+            </p>
           </SettingsGroup>
         ) : null}
       </div>
@@ -625,13 +643,13 @@ function ProviderDetail({
     if (creating || !window.tiAgent) return;
     const d = formRef.current;
     if (!d.name.trim()) {
-      setError('名称不能为空');
+      setError(t('auto.e8365416', '名称不能为空'));
       return;
     }
     try {
       new URL(d.baseUrl);
     } catch {
-      setError('API 地址格式不正确');
+      setError(t('auto.50237980', 'API 地址格式不正确'));
       return;
     }
     setError(null);
@@ -702,7 +720,7 @@ function ProviderDetail({
         <div className="flex min-w-0 items-center gap-3">
           <ProviderMonogram name={provider?.name ?? name} size="md" />
           <strong className="truncate text-base font-semibold">
-            {provider?.name ?? '新建提供商'}
+            {provider?.name ?? t('auto.a947c3f9', '新建提供商')}
           </strong>
         </div>
         {provider && (
@@ -721,15 +739,15 @@ function ProviderDetail({
                   size="sm"
                   variant="destructive"
                 >
-                  确认删除
+                  {t('auto.a3ea3c17', '确认删除')}
                 </Button>
                 <Button
-                  aria-label="取消删除"
+                  aria-label={t('auto.a6926595', '取消删除')}
                   onClick={() => setConfirmDelete(false)}
                   size="sm"
                   variant="ghost"
                 >
-                  取消
+                  {t('auto.2cd0f3be', '取消')}
                 </Button>
               </>
             ) : (
@@ -756,14 +774,14 @@ function ProviderDetail({
       >
         {creating && (
           <div className="grid gap-2 text-13">
-            预设
+            {t('auto.f1de1e26', '预设')}
             <Select
               onValueChange={(value) =>
                 applyPreset(llmProviderPresets.find((item) => item.id === value)!)
               }
               value={presetId}
             >
-              <SelectTrigger aria-label="预设">
+              <SelectTrigger aria-label={t('auto.f1de1e26', '预设')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -777,7 +795,7 @@ function ProviderDetail({
           </div>
         )}
         <label className="grid gap-2 text-13">
-          名称
+          {t('auto.d44e9b3d', '名称')}
           <Input
             autoComplete="off"
             onBlur={() => persistIfChanged()}
@@ -791,7 +809,7 @@ function ProviderDetail({
         </label>
         <div className="grid gap-2">
           <label className="grid gap-2 text-13">
-            API 地址
+            {t('auto.d94c3fb8', 'API 地址')}
             <Input
               autoComplete="off"
               onBlur={() => persistIfChanged()}
@@ -821,7 +839,7 @@ function ProviderDetail({
                 rel="noreferrer"
                 target="_blank"
               >
-                获取密钥
+                {t('auto.4ab9f5af', '获取密钥')}
               </a>
             )}
           </div>
@@ -833,14 +851,14 @@ function ProviderDetail({
               setApiKey(event.target.value);
               invalidateDetection();
             }}
-            placeholder={creating ? 'sk-…' : '已保存，留空保持不变'}
+            placeholder={creating ? 'sk-…' : t('auto.4ae398eb', '已保存，留空保持不变')}
             required={creating}
             type="password"
             value={apiKey}
           />
           {/* 密钥去向无法从输入框本身看出，需要就地说明。 */}
           <p className="text-xs leading-relaxed text-ink-3">
-            密钥经系统加密保存在本机，不会回传页面。留空即沿用已保存的密钥。
+            {t('auto.24380826', '密钥经系统加密保存在本机，不会回传页面。留空即沿用已保存的密钥。')}
           </p>
         </div>
         <div className="grid gap-2 text-13">
@@ -860,7 +878,7 @@ function ProviderDetail({
                 variant="secondary"
               >
                 {verifying ? <LoaderCircle className="animate-spin" /> : null}
-                {verifying ? '检测中…' : '检测模型'}
+                {verifying ? t('auto.3a1abf34', '检测中…') : t('auto.6b209970', '检测模型')}
               </Button>
               <Button
                 onClick={() => {
@@ -871,7 +889,7 @@ function ProviderDetail({
                 variant="secondary"
               >
                 <Plus />
-                添加模型
+                {t('auto.168e845a', '添加模型')}
               </Button>
             </div>
           </div>
@@ -891,7 +909,7 @@ function ProviderDetail({
                   onClick={() => importModels(verifyResult.models!)}
                   type="button"
                 >
-                  一键导入
+                  {t('auto.edae252a', '一键导入')}
                 </button>
               ) : null}
             </p>
@@ -908,7 +926,7 @@ function ProviderDetail({
                     </span>
                     {settings?.vision && (
                       <StatusPill className="h-5 px-2 text-xs" dot={false}>
-                        视觉
+                        {t('auto.209c47b5', '视觉')}
                       </StatusPill>
                     )}
                     {settings?.contextWindow && (
@@ -924,7 +942,7 @@ function ProviderDetail({
                         disabled={!baseUrl || result === 'pending'}
                         onClick={() => void verifyModel(id)}
                         size="icon-xs"
-                        title="检测可用性"
+                        title={t('auto.584ab75d', '检测可用性')}
                         variant="ghost"
                       >
                         {result === 'pending' ? (
@@ -937,7 +955,7 @@ function ProviderDetail({
                         aria-label={`编辑模型 ${id}`}
                         onClick={() => setEditingModel(id)}
                         size="icon-xs"
-                        title="编辑模型"
+                        title={t('auto.c7ea2c9b', '编辑模型')}
                         variant="ghost"
                       >
                         <Pencil />
@@ -946,7 +964,7 @@ function ProviderDetail({
                         aria-label={`移除模型 ${id}`}
                         onClick={() => removeModel(id)}
                         size="icon-xs"
-                        title="移除模型"
+                        title={t('auto.11c67ef2', '移除模型')}
                         variant="ghost"
                       >
                         <Trash2 />
@@ -979,7 +997,7 @@ function ProviderDetail({
             </p>
           )}
           <p className="text-xs leading-relaxed text-ink-3">
-            列表结果不代表模型可调用，可用性请用模型行的检测按钮确认。
+            {t('auto.9cd896f0', '列表结果不代表模型可调用，可用性请用模型行的检测按钮确认。')}
           </p>
         </div>
         {error && (
@@ -991,10 +1009,10 @@ function ProviderDetail({
         {creating && (
           <div className="flex items-center justify-end gap-2">
             <Button onClick={onCancelCreate} variant="ghost">
-              取消
+              {t('auto.2cd0f3be', '取消')}
             </Button>
             <Button disabled={saving || !models.length} type="submit">
-              {saving ? '处理中…' : '保存'}
+              {saving ? t('auto.d3d21191', '处理中…') : t('auto.a3030bf8', '保存')}
             </Button>
           </div>
         )}
@@ -1010,15 +1028,24 @@ function ProviderDetail({
             <Dialog.Overlay className={dialogOverlay} />
             <Dialog.Content className={cn(dialogPanel, 'max-h-[85vh] max-w-md overflow-y-auto')}>
               <div className="flex items-center justify-between gap-2">
-                <Dialog.Title className="text-base font-semibold">添加模型</Dialog.Title>
+                <Dialog.Title className="text-base font-semibold">
+                  {t('auto.168e845a', '添加模型')}
+                </Dialog.Title>
                 <Dialog.Close asChild>
-                  <Button aria-label="关闭添加模型" size="icon-xs" variant="ghost">
+                  <Button
+                    aria-label={t('auto.188881d3', '关闭添加模型')}
+                    size="icon-xs"
+                    variant="ghost"
+                  >
                     <X />
                   </Button>
                 </Dialog.Close>
               </div>
               <Dialog.Description className="mt-2 text-xs text-ink-3">
-                先检测模型列表，再搜索添加；未提供列表接口时可手动输入模型 ID。
+                {t(
+                  'auto.de5209ba',
+                  '先检测模型列表，再搜索添加；未提供列表接口时可手动输入模型 ID。',
+                )}
               </Dialog.Description>
               <div className="mt-4 grid gap-3">
                 <Button
@@ -1028,13 +1055,13 @@ function ProviderDetail({
                   variant="secondary"
                 >
                   {verifying ? <LoaderCircle className="animate-spin" /> : <Search />}{' '}
-                  {verifying ? '检测中…' : '检测模型'}
+                  {verifying ? t('auto.3a1abf34', '检测中…') : t('auto.6b209970', '检测模型')}
                 </Button>
                 <Input
-                  aria-label="搜索或输入模型 ID"
+                  aria-label={t('auto.ecef8b51', '搜索或输入模型 ID')}
                   value={modelInput}
                   onChange={(event) => setModelInput(event.target.value)}
-                  placeholder="搜索或输入模型 ID…"
+                  placeholder={t('auto.0ac21deb', '搜索或输入模型 ID…')}
                 />
                 <ul className="max-h-60 overflow-y-auto divide-y rounded-card border border-line">
                   {(verifyResult?.models ?? [])
@@ -1076,7 +1103,7 @@ function ProviderDetail({
                       size="sm"
                       variant="secondary"
                     >
-                      一键导入
+                      {t('auto.edae252a', '一键导入')}
                     </Button>
                   ) : null}
                   <Button
@@ -1084,7 +1111,7 @@ function ProviderDetail({
                     onClick={() => addModel(modelInput)}
                     size="sm"
                   >
-                    添加此 ID
+                    {t('auto.f70e8f69', '添加此 ID')}
                   </Button>
                 </div>
               </div>

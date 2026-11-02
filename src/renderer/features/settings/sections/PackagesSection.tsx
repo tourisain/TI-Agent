@@ -16,6 +16,7 @@ import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
 import { PackageInstallDialog } from './PackageInstallDialog';
 import { RuntimeStatus } from './PackageRuntimeStatus';
+import { t } from '../../../app/i18n';
 
 const resourceLabels: Record<keyof PackageResourceToggles, string> = {
   extensions: '扩展',
@@ -73,7 +74,11 @@ export function PackagesSection() {
     try {
       setSettings(await (next ? api.enable() : api.disable()));
     } catch (cause) {
-      showToast({ variant: 'error', title: '无法开启 Pi Packages', description: errorText(cause) });
+      showToast({
+        variant: 'error',
+        title: t('auto.a8dc270e', '无法开启 Pi Packages'),
+        description: errorText(cause),
+      });
     }
   };
 
@@ -81,7 +86,7 @@ export function PackagesSection() {
     return (
       <div className="grid gap-10">
         <SectionHeader title="Pi Packages" />
-        <p className="text-13 text-ink-3">Pi Packages 仅在桌面端可用。</p>
+        <p className="text-13 text-ink-3">{t('auto.916f5bc1', 'Pi Packages 仅在桌面端可用。')}</p>
       </div>
     );
   }
@@ -97,32 +102,39 @@ export function PackagesSection() {
           enabled ? (
             <Button onClick={() => setInstallOpen(true)} size="sm" variant="secondary">
               <Plus />
-              安装包
+              {t('auto.4ef515ab', '安装包')}
             </Button>
           ) : undefined
         }
-        description="安装 Pi 社区的扩展、Skills 与提示模板。扩展与 TI Agent 同权限运行，只安装你信任的来源。"
+        description={t(
+          'auto.aeaa9ea1',
+          '安装 Pi 社区的扩展、Skills 与提示模板。扩展与 TI Agent 同权限运行，只安装你信任的来源。',
+        )}
         title="Pi Packages"
       />
 
       <SettingsGroup>
         <div className="flex items-center justify-between gap-4 py-3.5">
           <div className="grid min-w-0 gap-1">
-            <span className="text-13 font-medium text-ink">启用 Pi Packages</span>
+            <span className="text-13 font-medium text-ink">
+              {t('auto.b6d8de6f', '启用 Pi Packages')}
+            </span>
             {settings && <RuntimeStatus settings={settings} />}
           </div>
           <Switch
             checked={enabled || installing}
             disabled={!settings || installing}
-            label="启用 Pi Packages"
+            label={t('auto.b6d8de6f', '启用 Pi Packages')}
             onChange={(next) => void toggleMaster(next)}
           />
         </div>
         {enabled && settings && (
           <div className="flex items-center justify-between gap-4 border-t py-3.5">
             <div className="grid min-w-0 gap-1">
-              <span className="text-13 font-medium text-ink">npm 源</span>
-              <span className="text-xs text-ink-3">校园网下官方源较慢时可切换到镜像。</span>
+              <span className="text-13 font-medium text-ink">{t('auto.b917e79a', 'npm 源')}</span>
+              <span className="text-xs text-ink-3">
+                {t('auto.51797edc', '校园网下官方源较慢时可切换到镜像。')}
+              </span>
             </div>
             <div className="flex shrink-0 gap-1">
               {(['npmjs', 'npmmirror'] as const).map((registry) => (
@@ -135,7 +147,7 @@ export function PackagesSection() {
                   size="sm"
                   variant={settings.registry === registry ? 'secondary' : 'ghost'}
                 >
-                  {registry === 'npmjs' ? '官方' : 'npmmirror'}
+                  {registry === 'npmjs' ? t('auto.e73e38c1', '官方') : 'npmmirror'}
                 </Button>
               ))}
             </div>
@@ -146,9 +158,11 @@ export function PackagesSection() {
       {enabled && packages !== null && packages.length === 0 && (
         <SettingsGroup>
           <div className="grid gap-1 py-3.5">
-            <span className="text-13 font-medium text-ink">还没有安装包</span>
+            <span className="text-13 font-medium text-ink">
+              {t('auto.203784b2', '还没有安装包')}
+            </span>
             <span className="text-xs leading-relaxed text-ink-3">
-              支持 npm、git 与本地目录。安装后默认关闭，确认来源后再启用。
+              {t('auto.2e699432', '支持 npm、git 与本地目录。安装后默认关闭，确认来源后再启用。')}
             </span>
           </div>
         </SettingsGroup>
@@ -206,7 +220,7 @@ export function PackagesSection() {
                         void window.tiAgent!.packages.reveal(item.id).catch((cause) =>
                           showToast({
                             variant: 'error',
-                            title: '无法打开目录',
+                            title: t('auto.c90ed6fa', '无法打开目录'),
                             description: errorText(cause),
                           }),
                         )
@@ -258,7 +272,10 @@ export function PackagesSection() {
                       ),
                   )}
                   {item.counts.themes > 0 && (
-                    <span className="text-xs text-ink-3" title="终端主题在 TI Agent 中不生效">
+                    <span
+                      className="text-xs text-ink-3"
+                      title={t('auto.c7fd739a', '终端主题在 TI Agent 中不生效')}
+                    >
                       主题 {item.counts.themes}（不适用）
                     </span>
                   )}
@@ -294,7 +311,7 @@ export function PackagesSection() {
                       </AlertDialog.Description>
                       <div className="mt-4 flex items-center justify-end gap-2">
                         <Button disabled={busy} onClick={() => setConfirmId(null)} variant="ghost">
-                          取消
+                          {t('auto.2cd0f3be', '取消')}
                         </Button>
                         <Button
                           disabled={busy}
@@ -308,7 +325,7 @@ export function PackagesSection() {
                           {busy ? (
                             <>
                               <LoaderCircle className="animate-spin" />
-                              卸载中…
+                              {t('auto.ab6354c8', '卸载中…')}
                             </>
                           ) : (
                             '卸载'
@@ -367,7 +384,7 @@ function PackageProvidesList({ item }: { item: PiPackageView }) {
       ))}
       {pending && (
         <div className="contents">
-          <dt className="text-ink-3">扩展</dt>
+          <dt className="text-ink-3">{t('auto.99a4e1e5', '扩展')}</dt>
           <dd className="text-ink-3">
             {item.enabled && item.resources.extensions
               ? '读取失败，见下方诊断'

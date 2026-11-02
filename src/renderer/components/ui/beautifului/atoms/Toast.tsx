@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, Sparkles, X, type LucideIcon } from "lucide-r
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./IconButton";
+import { t } from '../../../../app/i18n';
 
 export type ToastVariant = "error" | "success";
 
@@ -68,7 +69,7 @@ export function ToastCard({
       </div>
       {action}
       {onClose && (
-        <IconButton aria-label="关闭通知" onClick={onClose} className="-mt-0.5">
+        <IconButton aria-label={t('auto.27413c31', '关闭通知')} onClick={onClose} className="-mt-0.5">
           <X />
         </IconButton>
       )}

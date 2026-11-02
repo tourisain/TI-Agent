@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { errorText } from '../../workspace/store';
 import { usePinchZoom } from './use-pinch-zoom';
+import { t } from '../../app/i18n';
 
 // 缩放范围与步进：与 PdfReader 的 10% 步进一致。
 const MIN_ZOOM = 0.5;
@@ -62,18 +63,28 @@ export function DocxPreview({ url }: { url: string }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-center-safe gap-2 overflow-x-auto border-b px-3 py-1 text-xs">
-        <Button size="icon-sm" variant="ghost" aria-label="缩小文档" onClick={() => step(-1)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t('auto.267b211c', '缩小文档')}
+          onClick={() => step(-1)}
+        >
           <Minus />
         </Button>
         <button
-          title="重置缩放到 100%"
-          aria-label="重置缩放到 100%"
+          title={t('auto.972a8ed9', '重置缩放到 100%')}
+          aria-label={t('auto.972a8ed9', '重置缩放到 100%')}
           className="rounded-control px-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bui-accent"
           onClick={() => setZoom(1)}
         >
           {Math.round(zoom * 100)}%
         </button>
-        <Button size="icon-sm" variant="ghost" aria-label="放大文档" onClick={() => step(1)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t('auto.16c459f4', '放大文档')}
+          onClick={() => step(1)}
+        >
           <Plus />
         </Button>
       </div>
@@ -91,13 +102,13 @@ export function DocxPreview({ url }: { url: string }) {
           >
             文档打开失败：{error}
             <button className="ml-2 underline" onClick={() => setAttempt((value) => value + 1)}>
-              重试
+              {t('auto.b8784c8d', '重试')}
             </button>
           </p>
         )}
         {loading && !error && (
           <p role="status" className="absolute inset-x-0 top-0 p-3 text-13 text-ink-3">
-            正在加载文档…
+            {t('auto.2ee8510b', '正在加载文档…')}
           </p>
         )}
       </div>

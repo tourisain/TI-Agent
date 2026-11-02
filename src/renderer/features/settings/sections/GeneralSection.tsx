@@ -17,6 +17,7 @@ import { CacheUsage } from './CacheUsage';
 import { SandboxSection } from './SandboxSection';
 import { ExperimentSection } from './ExperimentSection';
 import { UpdateControl } from '../UpdateControl';
+import { t } from '../../../app/i18n';
 
 export function GeneralSection() {
   // null 表示尚未读到当前状态，开关保持禁用避免闪烁出错误的默认值。
@@ -50,26 +51,26 @@ export function GeneralSection() {
 
   return (
     <div className="grid gap-10">
-      <SectionHeader title="通用" />
+      <SectionHeader title={t('auto.835b700e', '通用')} />
       <div className="grid gap-2">
-        <SettingsGroup title="启动">
-          <SettingRow settingId="open-at-login" title="开机自启动">
+        <SettingsGroup title={t('auto.56410fc6', '启动')}>
+          <SettingRow settingId="open-at-login" title={t('auto.f366b876', '开机自启动')}>
             <Switch
               checked={openAtLogin ?? false}
               disabled={openAtLogin === null || busy}
-              label="开机自启动"
+              label={t('auto.f366b876', '开机自启动')}
               onChange={(next) => void toggleOpenAtLogin(next)}
             />
           </SettingRow>
         </SettingsGroup>
       </div>
       <div className="grid gap-2">
-        <SettingsGroup settingId="nav-entries" title="导航入口">
+        <SettingsGroup settingId="nav-entries" title={t('auto.a4f663c6', '导航入口')}>
           {navEntries.map((entry) => {
             const available = entryAvailable(entry.id);
             return (
               <SettingRow
-                description={available ? undefined : '功能已关闭'}
+                description={available ? undefined : t('auto.97a01d98', '功能已关闭')}
                 key={entry.id}
                 settingId={`nav-entry-${entry.id}`}
                 title={navEntryLabel(entry)}
@@ -86,15 +87,18 @@ export function GeneralSection() {
         </SettingsGroup>
       </div>
       <div className="grid gap-2">
-        <SettingsGroup title="聊天">
+        <SettingsGroup title={t('auto.4b3510b8', '聊天')}>
           <SettingRow
-            description="关掉后回复完成时一次性显示最终结果：长代码生成时界面不会反复重排。"
+            description={t(
+              'auto.fe556db3',
+              '关掉后回复完成时一次性显示最终结果：长代码生成时界面不会反复重排。',
+            )}
             settingId="stream-output"
-            title="流式输出"
+            title={t('auto.c65e6c6e', '流式输出')}
           >
             <Switch
               checked={streamOutput}
-              label="流式输出"
+              label={t('auto.c65e6c6e', '流式输出')}
               onChange={(next) => setStreamOutput(next)}
             />
           </SettingRow>

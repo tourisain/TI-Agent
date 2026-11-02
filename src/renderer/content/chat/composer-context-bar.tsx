@@ -6,6 +6,7 @@ import { useNavigationStore } from '../../navigation/view';
 import { errorTitle, showToast } from '../../app/toasts';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
 import type { ComposerContext } from './composer-context';
+import { t } from '../../app/i18n';
 
 const pill =
   'flex h-7 min-w-0 max-w-[15rem] items-center gap-1.5 rounded-control border border-line bg-surface px-2 text-xs text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink';
@@ -106,7 +107,7 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
     <div className="mb-2 flex min-w-0 items-center gap-1.5">
       <Popover.Root onOpenChange={setProjectOpen} open={projectOpen}>
         <Popover.Trigger asChild>
-          <button aria-label="切换项目" className={pill} type="button">
+          <button aria-label={t('auto.3328125f', '切换项目')} className={pill} type="button">
             {context.remote ? (
               <Cloud aria-hidden className="size-3.5 shrink-0" />
             ) : (
@@ -127,10 +128,10 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
             <label className={searchRow}>
               <Search aria-hidden className="size-3.5 shrink-0" />
               <input
-                aria-label="搜索项目"
+                aria-label={t('auto.dfb59ea2', '搜索项目')}
                 className={searchInput}
                 onChange={(event) => setProjectQuery(event.target.value)}
-                placeholder="搜索项目"
+                placeholder={t('auto.dfb59ea2', '搜索项目')}
                 value={projectQuery}
               />
             </label>
@@ -149,13 +150,15 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
                   {entry.id === projectId && <Check aria-hidden className="size-3.5 shrink-0" />}
                 </button>
               ))}
-              {visibleProjects.length === 0 && <p className={empty}>没有匹配的项目</p>}
+              {visibleProjects.length === 0 && (
+                <p className={empty}>{t('auto.3cc529ee', '没有匹配的项目')}</p>
+              )}
             </div>
             <div className="my-1 h-px bg-line" />
             <button className={option} onClick={() => chooseProject(null)} type="button">
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <MessageSquare aria-hidden className="size-3.5 shrink-0" />
-                <span className="truncate">不在项目里（随聊）</span>
+                <span className="truncate">{t('auto.04ddc36a', '不在项目里（随聊）')}</span>
               </span>
               {projectId === null && <Check aria-hidden className="size-3.5 shrink-0" />}
             </button>
@@ -166,7 +169,7 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
       {current && (
         <Popover.Root onOpenChange={setBranchOpen} open={branchOpen}>
           <Popover.Trigger asChild>
-            <button aria-label="切换分支" className={pill} type="button">
+            <button aria-label={t('auto.27eae3e4', '切换分支')} className={pill} type="button">
               <GitBranch aria-hidden className="size-3.5 shrink-0" />
               <span className="truncate">{current}</span>
               <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60" />
@@ -183,10 +186,10 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
               <label className={searchRow}>
                 <Search aria-hidden className="size-3.5 shrink-0" />
                 <input
-                  aria-label="搜索分支"
+                  aria-label={t('auto.7df38dc7', '搜索分支')}
                   className={searchInput}
                   onChange={(event) => setBranchQuery(event.target.value)}
-                  placeholder="搜索分支"
+                  placeholder={t('auto.7df38dc7', '搜索分支')}
                   value={branchQuery}
                 />
               </label>
@@ -204,9 +207,11 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
                   </button>
                 ))}
                 {branchesFailed ? (
-                  <p className={empty}>分支列表加载失败</p>
+                  <p className={empty}>{t('auto.39d983d9', '分支列表加载失败')}</p>
                 ) : (
-                  visibleBranches.length === 0 && <p className={empty}>没有匹配的分支</p>
+                  visibleBranches.length === 0 && (
+                    <p className={empty}>{t('auto.52e6a55f', '没有匹配的分支')}</p>
+                  )
                 )}
               </div>
             </Popover.Content>

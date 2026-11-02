@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Minus, MoveHorizontal, Plus } from 'lucide-r
 import { Button } from '../../components/ui/button';
 import { errorText } from '../../workspace/store';
 import 'pdfjs-dist/web/pdf_viewer.css';
+import { t } from '../../app/i18n';
 
 declare const __PDF_ASSET_DIR__: string;
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -197,7 +198,7 @@ export function PdfReader({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="上一页"
+          aria-label={t('auto.c9b9ae7a', '上一页')}
           disabled={!pageCount || current === 1}
           onClick={() => go(current - 1)}
         >
@@ -210,7 +211,7 @@ export function PdfReader({
           }}
         >
           <input
-            aria-label="PDF 页码"
+            aria-label={t('auto.d6584c2f', 'PDF 页码')}
             className="w-12 rounded border border-line bg-surface px-1 text-center"
             value={pageInput}
             onChange={(e) => setPageInput(e.target.value)}
@@ -220,7 +221,7 @@ export function PdfReader({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="下一页"
+          aria-label={t('auto.8a8542f6', '下一页')}
           disabled={!pageCount || current === pageCount}
           onClick={() => go(current + 1)}
         >
@@ -229,7 +230,7 @@ export function PdfReader({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="缩小 PDF"
+          aria-label={t('auto.074fb977', '缩小 PDF')}
           disabled={!pageCount}
           onClick={() => viewer.current?.decreaseScale({ drawingDelay: DRAWING_DELAY })}
         >
@@ -237,8 +238,8 @@ export function PdfReader({
         </Button>
         {/* 与 Docx/Sheet 预览统一：点击百分比重置为 100%，适合宽度走独立按钮。 */}
         <button
-          title="重置缩放到 100%"
-          aria-label="重置缩放到 100%"
+          title={t('auto.972a8ed9', '重置缩放到 100%')}
+          aria-label={t('auto.972a8ed9', '重置缩放到 100%')}
           disabled={!pageCount}
           className="rounded-control px-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bui-accent"
           onClick={() => {
@@ -250,8 +251,8 @@ export function PdfReader({
         <Button
           size="icon-sm"
           variant="ghost"
-          title="适合宽度"
-          aria-label="适合宽度"
+          title={t('auto.c1f31e48', '适合宽度')}
+          aria-label={t('auto.c1f31e48', '适合宽度')}
           disabled={!pageCount}
           onClick={() => {
             if (viewer.current) viewer.current.currentScaleValue = 'page-width';
@@ -262,7 +263,7 @@ export function PdfReader({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="放大 PDF"
+          aria-label={t('auto.f93483c9', '放大 PDF')}
           disabled={!pageCount}
           onClick={() => viewer.current?.increaseScale({ drawingDelay: DRAWING_DELAY })}
         >
@@ -290,13 +291,13 @@ export function PdfReader({
                 setAttempt((value) => value + 1);
               }}
             >
-              重试
+              {t('auto.b8784c8d', '重试')}
             </button>
           </p>
         )}
         {!pageCount && !error && (
           <p role="status" className="absolute inset-x-0 top-0 p-3 text-13 text-ink-3">
-            正在加载 PDF…
+            {t('auto.9aed1d2f', '正在加载 PDF…')}
           </p>
         )}
       </div>

@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils';
 import { ChatMarkdown } from './markdown';
 import { ToolBody } from './tool-views';
 import { fadeIn } from '../../components/ui/motion';
+import { t } from '../../app/i18n';
 
 // 回复的行内轨迹（Codex / Claude 式）：思考与工具步骤按发生顺序夹在正文之间，每步一行「动词 + 对象」。
 // 整轮折叠行只报用时：失败标在步骤行尾，整轮失败由错误卡说明。
@@ -14,19 +15,61 @@ type ChatParts = NonNullable<WorkspaceChat['messages'][number]['parts']>;
 type Part = ChatParts[number];
 
 const verbs: Record<string, { doing: string; done: string; noun: string }> = {
-  read: { doing: '正在读取', done: '读取', noun: '个文件' },
-  write: { doing: '正在写入', done: '写入', noun: '个文件' },
-  edit: { doing: '正在编辑', done: '编辑', noun: '个文件' },
-  bash: { doing: '正在运行', done: '运行', noun: '条命令' },
-  grep: { doing: '正在搜索', done: '搜索', noun: '次' },
-  find: { doing: '正在查找', done: '查找', noun: '次' },
-  ls: { doing: '正在查看', done: '查看', noun: '个目录' },
-  web_search: { doing: '正在搜索网页', done: '搜索网页', noun: '次' },
-  web_fetch: { doing: '正在读取网页', done: '读取网页', noun: '个' },
+  read: {
+    doing: t('auto.2d1341db', '正在读取'),
+    done: t('auto.534cb3fa', '读取'),
+    noun: t('auto.2d4a2ac1', '个文件'),
+  },
+  write: {
+    doing: t('auto.2ccafafc', '正在写入'),
+    done: t('auto.5c783c46', '写入'),
+    noun: t('auto.2d4a2ac1', '个文件'),
+  },
+  edit: {
+    doing: t('auto.37dadf48', '正在编辑'),
+    done: t('auto.05183656', '编辑'),
+    noun: t('auto.2d4a2ac1', '个文件'),
+  },
+  bash: {
+    doing: t('auto.9273b8cc', '正在运行'),
+    done: t('auto.75b26949', '运行'),
+    noun: t('auto.4bd4e2f8', '条命令'),
+  },
+  grep: {
+    doing: t('auto.71a70403', '正在搜索'),
+    done: t('auto.44ce7ae9', '搜索'),
+    noun: t('auto.172fb7e6', '次'),
+  },
+  find: {
+    doing: t('auto.130b9a21', '正在查找'),
+    done: t('auto.3003318e', '查找'),
+    noun: t('auto.172fb7e6', '次'),
+  },
+  ls: {
+    doing: t('auto.ee04f93a', '正在查看'),
+    done: t('auto.db8db053', '查看'),
+    noun: t('auto.9d1b1f22', '个目录'),
+  },
+  web_search: {
+    doing: t('auto.704b3b19', '正在搜索网页'),
+    done: t('auto.01aeaf3f', '搜索网页'),
+    noun: t('auto.172fb7e6', '次'),
+  },
+  web_fetch: {
+    doing: t('auto.e21e1d48', '正在读取网页'),
+    done: t('auto.ca49827a', '读取网页'),
+    noun: t('auto.3a116815', '个'),
+  },
 };
 
 function verbOf(name: string) {
-  return verbs[name] ?? { doing: `正在调用 ${name}`, done: `调用 ${name}`, noun: '次' };
+  return (
+    verbs[name] ?? {
+      doing: `正在调用 ${name}`,
+      done: `调用 ${name}`,
+      noun: t('auto.172fb7e6', '次'),
+    }
+  );
 }
 
 function basename(path: string) {
@@ -143,8 +186,8 @@ function StepHead({ result, live }: { result: AgentToolResult; live: boolean }) 
           <span className="text-red">−{stat.removed}</span>
         </span>
       )}
-      {failed && <span className="shrink-0 text-red">失败</span>}
-      {interrupted && <span className="shrink-0">未完成</span>}
+      {failed && <span className="shrink-0 text-red">{t('auto.28384d7a', '失败')}</span>}
+      {interrupted && <span className="shrink-0">{t('auto.6707de42', '未完成')}</span>}
       {/* 每一步的耗时：用户问「这轮为什么慢」，答案就在这几行里。 */}
       {!running && !interrupted && duration !== undefined && (
         <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">{duration}</span>
@@ -198,7 +241,9 @@ function ToolGroup({ results, live }: { results: AgentToolResult[]; live: boolea
         head={
           <>
             <span className="min-w-0 truncate">{summarize(results)}</span>
-            {failed > 0 && <span className="shrink-0 text-red">有失败</span>}
+            {failed > 0 && (
+              <span className="shrink-0 text-red">{t('auto.eedce9bb', '有失败')}</span>
+            )}
           </>
         }
       >
@@ -216,7 +261,13 @@ function Reasoning({ part, live }: { part: Extract<Part, { type: 'reasoning' }>;
     <div className="my-1">
       <Disclosure
         defaultOpen={false}
-        head={live ? <Shimmer>正在思考</Shimmer> : <span>思考过程</span>}
+        head={
+          live ? (
+            <Shimmer>{t('auto.24b3f404', '正在思考')}</Shimmer>
+          ) : (
+            <span>{t('auto.a62acb18', '思考过程')}</span>
+          )
+        }
       >
         <div
           data-reasoning-body
@@ -289,9 +340,9 @@ export function ReplyTrace({
       ? formatDuration(finishedAt - startedAt)
       : null;
   const hasTools = blocks.some(({ part }) => part.type === 'tools');
-  const foldLabel = `${hasTools ? '已处理' : '已思考'}${duration ? ` · 用时 ${duration}` : ''}`;
+  const foldLabel = `${hasTools ? t('auto.59f6c836', '已处理') : t('auto.356e173b', '已思考')}${duration ? ` · 用时 ${duration}` : ''}`;
   return (
-    <div aria-label="对话过程" className="min-w-0">
+    <div aria-label={t('auto.4a3120e8', '对话过程')} className="min-w-0">
       {foldable && (
         <button
           type="button"

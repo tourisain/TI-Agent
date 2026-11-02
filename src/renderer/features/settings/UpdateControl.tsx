@@ -4,6 +4,7 @@ import { DownloadProgressRow } from '../../components/download-progress';
 import { SettingRow } from './SettingRow';
 import { SettingsGroup } from './SettingsGroup';
 import { useUpdateState, runUpdateAction, updateView } from './update';
+import { t } from '../../app/i18n';
 
 /**
  * 通用 › 软件更新。状态由主进程持有、经 update:state 广播，这里只读共享 store（标题栏提示读同一份）
@@ -28,12 +29,12 @@ export function UpdateControl() {
           </span>
         }
         settingId="check-update"
-        title="软件更新"
+        title={t('auto.651f2744', '软件更新')}
       >
         {view.progress !== null ? (
           <DownloadProgressRow
             barClassName="w-16 md:w-40"
-            label="更新下载进度"
+            label={t('auto.d02002a5', '更新下载进度')}
             received={state.transferred}
             total={state.total}
           />
