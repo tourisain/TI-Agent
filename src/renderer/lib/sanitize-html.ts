@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { t } from '../app/i18n';
 
 /**
  * 沙箱 iframe 的阅读样式：iframe 是独立文档，rem 不继承外层根字号，正文尺寸全部由 rem 派生，
@@ -20,7 +21,7 @@ export function sanitizeHtml(
   rootSize: number,
   htmlScrollY: 'hidden' | 'auto' = 'hidden',
 ): string {
-  const clean = DOMPurify.sanitize(text || '<p>此内容没有正文。</p>', {
+  const clean = DOMPurify.sanitize(text || t('auto.320c5966', '<p>此内容没有正文。</p>'), {
     WHOLE_DOCUMENT: true,
     FORBID_TAGS: ['form'],
   });

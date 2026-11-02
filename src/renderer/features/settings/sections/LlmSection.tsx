@@ -519,7 +519,7 @@ function ProviderDetail({
 
   const applyPreset = (preset: LlmProviderPreset) => {
     setPresetId(preset.id);
-    setName(preset.name === '自定义' ? '' : preset.name);
+    setName(preset.id === 'custom' ? '' : preset.name);
     setBaseUrl(preset.baseUrl);
     setModels([...preset.models]);
     setModelConfigs({});
@@ -793,7 +793,7 @@ function ProviderDetail({
               <SelectContent>
                 {llmProviderPresets.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
-                    {item.name}
+                    {item.id === 'custom' ? t('auto.4eafa9e9', '自定义') : item.name}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,6 +1,7 @@
 // MCP 页签的可测纯逻辑：args/env 文本解析、表单校验、编辑补丁与状态徽标映射。
 // 视图契约（McpServerView）不携带 command/args/env，编辑表单因此采用"留空保持原值"的部分补丁。
 import type { McpConnectionStatus } from '../../../../../shared/capabilities';
+import { t } from '../../../../app/i18n';
 
 export function parseArgsText(text: string): string[] {
   return text
@@ -44,10 +45,11 @@ export function parseMcpForm(
   options: { commandRequired: boolean },
 ): McpFormParsed {
   const name = input.name.trim();
-  if (!name) return { ok: false, error: '名称不能为空' };
-  if (/\s/.test(name)) return { ok: false, error: '名称不能包含空格' };
+  if (!name) return { ok: false, error: t('auto.e8365416', '名称不能为空') };
+  if (/\s/.test(name)) return { ok: false, error: t('auto.01c1d7ac', '名称不能包含空格') };
   const command = input.command.trim();
-  if (!command && options.commandRequired) return { ok: false, error: 'command 不能为空' };
+  if (!command && options.commandRequired)
+    return { ok: false, error: t('auto.b3e03ae6', 'command 不能为空') };
   const { env, error } = parseEnvText(input.envText);
   if (error) return { ok: false, error };
   return { ok: true, name, command, args: parseArgsText(input.argsText), env };
@@ -86,43 +88,49 @@ export interface McpPreset {
   requires: string;
 }
 
-export const MCP_PRESETS: McpPreset[] = [
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+export const MCP_PRESETS = (): McpPreset[] => [
   {
     id: 'cua-driver',
-    label: 'Cua Driver（操作桌面）',
+    label: t('auto.cffe9316', 'Cua Driver（操作桌面）'),
     name: 'cua-driver',
     command: 'cua-driver',
     args: ['mcp'],
     env: {},
-    requires: '先装驱动：Windows 执行 irm https://cua.ai/driver/install.ps1 | iex',
+    requires: t(
+      'auto.e39d0b0d',
+      '先装驱动：Windows 执行 irm https://cua.ai/driver/install.ps1 | iex',
+    ),
   },
   {
     id: 'tavily',
-    label: 'Tavily 搜索',
+    label: t('auto.c59d0ae7', 'Tavily 搜索'),
     name: 'tavily',
     command: 'npx',
     args: ['-y', 'tavily-mcp'],
     env: { TAVILY_API_KEY: '' },
-    requires: '需要 Tavily 的 API key',
+    requires: t('auto.7130033a', '需要 Tavily 的 API key'),
   },
   {
     id: 'brave',
-    label: 'Brave 搜索',
+    label: t('auto.c3e72bb5', 'Brave 搜索'),
     name: 'brave-search',
     command: 'npx',
     args: ['-y', '@modelcontextprotocol/server-brave-search'],
     env: { BRAVE_API_KEY: '' },
-    requires: '需要 Brave Search 的 API key',
+    requires: t('auto.7bd141af', '需要 Brave Search 的 API key'),
   },
   {
     id: 'context-mode',
-    label: 'Context Mode（上下文瘦身）',
+    label: t('auto.e3bed61d', 'Context Mode（上下文瘦身）'),
     name: 'context-mode',
     command: 'npx',
     args: ['-y', 'context-mode'],
     env: {},
-    requires:
+    requires: t(
+      'auto.f951b4f3',
       '需要 Node ≥ 22.5（系统 Node，或开启 TI Agent 的包能力后用它自带的 Node）；也可先 npm install -g context-mode 再把命令填成 context-mode',
+    ),
   },
 ];
 
@@ -157,16 +165,23 @@ export function mcpStatusBadge(
 ): McpStatusBadge {
   switch (status) {
     case 'connecting':
-      return { label: '连接中', dotClass: 'text-muted-foreground', spin: true };
+      return { label: t('auto.a898478b', '连接中'), dotClass: 'text-muted-foreground', spin: true };
     case 'connected':
       return {
-        label: toolCount === null ? '已连接' : `已连接 · ${toolCount} 个工具`,
+        label:
+          toolCount === null
+            ? t('auto.5be0323e', '已连接')
+            : t('auto.6bacb4a9', '已连接 · {{0}} 个工具', { 0: toolCount }),
         dotClass: 'bg-success',
         spin: false,
       };
     case 'disconnected':
-      return { label: '未连接', dotClass: 'bg-muted-foreground/40', spin: false };
+      return {
+        label: t('auto.3d52574c', '未连接'),
+        dotClass: 'bg-muted-foreground/40',
+        spin: false,
+      };
     case 'error':
-      return { label: '连接失败', dotClass: 'bg-destructive', spin: false };
+      return { label: t('auto.89c4766a', '连接失败'), dotClass: 'bg-destructive', spin: false };
   }
 }

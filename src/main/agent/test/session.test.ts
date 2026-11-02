@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   messages: [] as AgentMessage[],
   prompts: [] as string[],
   onPrompt: null as (() => void | Promise<void>) | null,
+  /** 假会话的事件回调：用例用它发工具事件（本轮调过哪些工具，验证回路靠这个判断）。 */
+  onEvent: null as ((event: unknown) => void) | null,
   /** 假会话：每建一次实例加一；compact 的行为与是否在压缩由用例设置。 */
   opened: 0,
   disposed: 0,
@@ -64,7 +66,10 @@ vi.mock('../pi', () => ({
     },
     setThinkingLevel: () => {},
     opened: ++state.opened,
-    subscribe: () => () => {},
+    subscribe: (handler: (event: unknown) => void) => {
+      state.onEvent = handler;
+      return () => {};
+    },
     get messages() {
       return state.messages;
     },
@@ -120,7 +125,15 @@ vi.mock('../extensions', () => ({
 vi.mock('../packages', () => ({ packagesEnabled: () => false }));
 // 试验功能的两个外部动作换成桩：验证回路与压缩前的索引刷新。
 const verifier = vi.hoisted(() => ({ run: vi.fn(async () => null) }));
-vi.mock('../verifier', () => ({ VERIFY_MAX_ROUNDS: 2, runVerifier: verifier.run }));
+vi.mock('../verifier', () => ({
+  VERIFY_MAX_ROUNDS: 2,
+  runVerifier: verifier.run,
+  // 真判定换成桩：这里只关心"要不要验"，工具名由用例给。
+  needsVerification: (names: Iterable<string>) => {
+    for (const name of names) if (name !== 'read') return true;
+    return false;
+  },
+}));
 const repoIndex = vi.hoisted(() => ({ refresh: vi.fn(async () => {}) }));
 vi.mock('../repo-index', () => ({ refreshRepoIndex: repoIndex.refresh }));
 import {
@@ -148,6 +161,7 @@ beforeEach(() => {
   state.messages = [];
   state.prompts = [];
   state.onPrompt = null;
+  state.onEvent = null;
   state.opened = 0;
   state.disposed = 0;
   state.compacting = false;
@@ -594,12 +608,25 @@ describe('试验功能：总开关关着时子项一律不生效', () => {
   const ask = (sessionId: string) =>
     askSession(sessionId, { text: '继续', attachments: [], context: [], comments: [] });
 
+  /** 假会话里发一个工具事件：本轮调过什么工具，验证回路靠它决定要不要验。 */
+  function useTool(name: string) {
+    state.onPrompt = async () => {
+      state.onEvent?.({
+        type: 'tool_execution_start',
+        toolCallId: `t-${name}`,
+        toolName: name,
+        args: {},
+      });
+    };
+  }
+
   it('子项开着但总开关关着：检查点、验证回路、索引刷新都不做', async () => {
     state.configured = true;
     disableMaster();
     enableSubs('checkpoint', 'verifier', 'context-strategy');
     const chat = newSession(null, 'chat');
     checkpoint.create.mockClear();
+    useTool('write');
     await ask(chat.sessionId!);
     expect(checkpoint.create).not.toHaveBeenCalled();
     expect(verifier.run).not.toHaveBeenCalled();
@@ -613,11 +640,23 @@ describe('试验功能：总开关关着时子项一律不生效', () => {
     enableSubs('checkpoint', 'verifier', 'context-strategy');
     const chat = newSession(null, 'chat');
     checkpoint.create.mockClear();
+    useTool('write');
     await ask(chat.sessionId!);
     expect(checkpoint.create).toHaveBeenCalledTimes(1);
     expect(verifier.run).toHaveBeenCalledTimes(1);
     await runSessionCommand(chat.sessionId!, 'compact', '');
     expect(repoIndex.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('只读不改的一轮不验：项目原本就红着的测试不该算到这一轮头上', async () => {
+    state.configured = true;
+    enableMaster();
+    enableSubs('verifier');
+    const chat = newSession(null, 'chat');
+    verifier.run.mockClear();
+    useTool('read');
+    await ask(chat.sessionId!);
+    expect(verifier.run).not.toHaveBeenCalled();
   });
 
   it('用量与成本：子项没开时不算花费与检索统计', async () => {

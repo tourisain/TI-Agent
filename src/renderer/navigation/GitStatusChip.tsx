@@ -39,7 +39,8 @@ export function GitStatusChip({
     };
   }, [enabled, projectId]);
 
-  if (!enabled || !status || (!status.branch && status.changed === null)) return null;
+  // 没有会话就没有可看的改动面板：这种项目上不渲染，别给一个点了没反应的按钮。
+  if (!enabled || !sessionId || !status || (!status.branch && status.changed === null)) return null;
   const changed =
     status.changed === null ? null : t('auto.3b9d7a69', '{{0}} 处改动', { 0: status.changed });
   // 领先/落后远端的提交数：只读本地记录的上游位置，不联网。
@@ -56,7 +57,6 @@ export function GitStatusChip({
       aria-label={t('auto.71b9cb91', '{{0}}（查看工作区改动）', { 0: label })}
       className="flex min-w-0 shrink-0 items-center gap-1 rounded-chip px-1.5 py-0.5 text-2xs text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
       onClick={() => {
-        if (!sessionId) return;
         openTarget(reviewTabId({ kind: 'uncommitted', sessionId }), { aside: true });
       }}
       title={label}

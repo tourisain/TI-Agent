@@ -1,3 +1,4 @@
+import { t } from '../../app/i18n';
 export function dateLabel(value: string | null) {
   return value
     ? new Date(value).toLocaleString('zh-CN', {
@@ -6,5 +7,5 @@ export function dateLabel(value: string | null) {
         hour: '2-digit',
         minute: '2-digit',
       })
-    : '无截止日期';
+    : t('auto.6a5e9a88', '无截止日期');
 }

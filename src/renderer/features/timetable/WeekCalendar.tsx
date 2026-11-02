@@ -78,7 +78,7 @@ export function WeekCalendar({
         <div className="sticky top-0 z-30 grid grid-cols-[3.625rem_repeat(7,minmax(6.875rem,1fr))] border-b border-line bg-surface/95 backdrop-blur">
           {/* 防御：滚动条占宽等边缘情况引发横向滚动时，时刻度列常驻左缘。 */}
           <div className="sticky left-0 bg-surface" />
-          {weekDays.map((day, index) => {
+          {weekDays().map((day, index) => {
             const date = weekStart ? addDays(weekStart, index) : null;
             const today = date ? dateKey(date) === dateKey(new Date()) : false;
             return (
@@ -126,7 +126,7 @@ export function WeekCalendar({
               />
             ))}
           </div>
-          {weekDays.map((day, index) => {
+          {weekDays().map((day, index) => {
             const date = weekStart ? addDays(weekStart, index) : null;
             const dailyLessons = lessons.filter((lesson) => lesson.weekday === index + 1);
             const dailyEvents = date ? (groupedEvents.get(dateKey(date)) ?? []) : [];
@@ -174,7 +174,7 @@ export function WeekCalendar({
         </div>
       </div>
       <div className="hidden gap-5 p-3 @max-[860px]:grid">
-        {weekDays.map((day, index) => {
+        {weekDays().map((day, index) => {
           const date = weekStart ? addDays(weekStart, index) : null;
           const dailyLessons = lessons.filter((lesson) => lesson.weekday === index + 1);
           const dailyEvents = date ? (groupedEvents.get(dateKey(date)) ?? []) : [];
@@ -299,7 +299,7 @@ function LocalEventBlock({
   // 参照 Google Calendar / FullCalendar 的连续条：事件真实首末日有圆角收口，
   // 中间日两侧直边；跨过周首/周末时没有相邻的可见列，按周边缘正常收口。
   const leftCap = edges.isStart || dayIndex === 0;
-  const rightCap = edges.isEnd || dayIndex === weekDays.length - 1;
+  const rightCap = edges.isEnd || dayIndex === weekDays().length - 1;
   // 仅独占整列时向相邻列出血连成一条；与课程并排时无法出血，退回独立胶囊。
   const bleedLeft = !leftCap && layout.width === 100;
   const bleedRight = !rightCap && layout.width === 100;

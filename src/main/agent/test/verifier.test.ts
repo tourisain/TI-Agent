@@ -10,6 +10,7 @@ vi.mock('electron', () => ({ app: { getPath: () => tmpdir() } }));
 import {
   detectVerifyCommand,
   detectVerifyCommands,
+  needsVerification,
   runVerifier,
   summarizeFailure,
 } from '../verifier';
@@ -25,6 +26,16 @@ afterEach(() => {
 });
 
 describe('验证器', () => {
+  it('只读的一轮不验；动过工作区的要验', () => {
+    expect(needsVerification([])).toBe(false);
+    expect(needsVerification(['read', 'grep', 'find', 'ls', 'search_code'])).toBe(false);
+    expect(needsVerification(['write'])).toBe(true);
+    expect(needsVerification(['bash'])).toBe(true);
+    // 不认识的名字一律当"可能改过"：宁可多验一轮，也不能漏掉一次真的改动。
+    expect(needsVerification(['mcp_some_server_write'])).toBe(true);
+    expect(needsVerification(['read', 'mcp_some_server_write'])).toBe(true);
+  });
+
   it('Node 项目认 package.json 的 test 脚本（按包管理器选命令）', () => {
     writeFileSync(join(cwd, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }));
     writeFileSync(join(cwd, 'pnpm-lock.yaml'), '');

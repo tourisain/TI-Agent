@@ -87,7 +87,7 @@ function CreditSectionBlock({ section }: { section: CreditSection }) {
 }
 
 export function AboutSection() {
-  const developerSection = creditSections.find((section) => section.title === '开发者');
+  const developerSection = creditSections().find((section) => section.id === 'developer');
   return (
     <div className="grid gap-10" data-setting-id="about">
       <SectionHeader title={t('auto.52d25a9e', '关于')} />

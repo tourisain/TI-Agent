@@ -7,6 +7,7 @@ import { saveChatDrafts } from '../../content/chat/drafts';
 import { saveWorkbenchLayout } from '../../workbench/layout-store';
 import { useRuns, runBadge } from '../../sessions/runs';
 import type { UpdateReason, UpdateSnapshot, UpdateStep } from '../../../shared/update';
+import { t } from '../../app/i18n';
 
 // 渲染层不自行推断状态：文案与可用动作全部由快照的 phase / reason / failedAt 查表得到。
 // 后端的更新状态机（src/main/update/state.ts）新增阶段时，这里只有一个地方要跟上，
@@ -25,14 +26,15 @@ export interface UpdateView {
   progress: number | null;
 }
 
-const REASON_STATUS: Record<UpdateReason, string> = {
-  'not-packaged': '开发运行不支持应用内更新',
-  'platform-unsupported': '当前平台暂未提供应用内更新',
-  'feed-unavailable': '暂时无法获取更新信息，请稍后重试',
-  'invalid-update': '更新文件校验失败，请重新下载',
-  cancelled: '已取消',
-  failed: '更新失败',
-};
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const reasonStatus = (): Record<UpdateReason, string> => ({
+  'not-packaged': t('auto.6c58ff5c', '开发运行不支持应用内更新'),
+  'platform-unsupported': t('auto.f923623c', '当前平台暂未提供应用内更新'),
+  'feed-unavailable': t('auto.84dbc64b', '暂时无法获取更新信息，请稍后重试'),
+  'invalid-update': t('auto.09fe7695', '更新文件校验失败，请重新下载'),
+  cancelled: t('auto.a37778f1', '已取消'),
+  failed: t('auto.ec99e5c4', '更新失败'),
+});
 
 function failureAction(
   reason: UpdateReason,
@@ -40,30 +42,44 @@ function failureAction(
 ): { action: UpdateAction | null; label: string | null } {
   if (reason === 'not-packaged' || reason === 'platform-unsupported')
     return { action: null, label: null };
-  if (failedAt === 'install') return { action: 'open-download', label: '下载安装包' };
-  return { action: failedAt ?? 'check', label: '重试' };
+  if (failedAt === 'install')
+    return { action: 'open-download', label: t('auto.6ee56663', '下载安装包') };
+  return { action: failedAt ?? 'check', label: t('auto.b8784c8d', '重试') };
 }
 
 export function updateView(state: UpdateSnapshot): UpdateView {
   switch (state.phase) {
     case 'idle':
-      return { status: null, action: 'check', label: '检查更新', progress: null };
+      return {
+        status: null,
+        action: 'check',
+        label: t('auto.7f68ebad', '检查更新'),
+        progress: null,
+      };
     case 'checking':
-      return { status: '正在检查…', action: null, label: null, progress: null };
+      return { status: t('auto.6b72c3d6', '正在检查…'), action: null, label: null, progress: null };
     case 'up-to-date':
-      return { status: '已是最新版本', action: 'check', label: '再检查一次', progress: null };
+      return {
+        status: t('auto.bc310480', '已是最新版本'),
+        action: 'check',
+        label: t('auto.953cf090', '再检查一次'),
+        progress: null,
+      };
     case 'available':
       return {
         status: state.version
           ? `必须更新到 ${state.version}，正在自动下载`
-          : '必须更新，正在自动下载',
+          : t('auto.01057c80', '必须更新，正在自动下载'),
         action: null,
         label: null,
         progress: null,
       };
     case 'downloading':
       return {
-        status: state.progress >= 1 ? '下载已传输完成，正在校验并准备安装…' : '必须更新，正在下载…',
+        status:
+          state.progress >= 1
+            ? t('auto.85504fbf', '下载已传输完成，正在校验并准备安装…')
+            : t('auto.3af0e357', '必须更新，正在下载…'),
         action: null,
         label: null,
         progress: state.progress,
@@ -73,14 +89,14 @@ export function updateView(state: UpdateSnapshot): UpdateView {
         status:
           state.backup?.status === 'saved'
             ? `更新已下载，安装前已备份到 ${state.backup.path}`
-            : '更新已下载，安装时将退出 TI Agent 并打开安装向导',
+            : t('auto.51f9fbf8', '更新已下载，安装时将退出 TI Agent 并打开安装向导'),
         action: 'install',
-        label: '立即更新',
+        label: t('auto.12487bef', '立即更新'),
         progress: null,
       };
     case 'installing':
       return {
-        status: '正在打开安装向导，TI Agent 即将退出',
+        status: t('auto.f0f3d843', '正在打开安装向导，TI Agent 即将退出'),
         action: null,
         label: null,
         progress: null,
@@ -91,8 +107,8 @@ export function updateView(state: UpdateSnapshot): UpdateView {
       return {
         status:
           state.failedAt === 'install'
-            ? '无法启动安装向导，请下载安装包后手动安装'
-            : REASON_STATUS[reason],
+            ? t('auto.8d0eec98', '无法启动安装向导，请下载安装包后手动安装')
+            : reasonStatus()[reason],
         ...failureAction(reason, state.failedAt),
         progress: null,
       };
@@ -149,8 +165,9 @@ export const useUpdateState = create<UpdateState>((set, get) => ({
       ) {
         showToast({
           variant: 'error',
-          title: '无法启动安装向导',
-          description: updateView(snapshot).status ?? '请下载安装包后手动安装。',
+          title: t('auto.7bab8584', '无法启动安装向导'),
+          description:
+            updateView(snapshot).status ?? t('auto.fe9b24d4', '请下载安装包后手动安装。'),
         });
       }
     };
@@ -213,8 +230,9 @@ export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
       useUpdateState.setState({ preparingInstall: false });
       showToast({
         variant: 'error',
-        title: '暂时不能安装',
-        description: error instanceof Error ? error.message : '保存工作区失败，请重试。',
+        title: t('auto.a542b74d', '暂时不能安装'),
+        description:
+          error instanceof Error ? error.message : t('auto.3bb65202', '保存工作区失败，请重试。'),
       });
       return false;
     }
@@ -245,7 +263,7 @@ export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
     console.error('Update action failed', error);
     showToast({
       variant: 'error',
-      title: '更新操作失败',
+      title: t('auto.749734ff', '更新操作失败'),
       description: errorText(error),
     });
     return false;
@@ -265,7 +283,7 @@ export async function deferInstall(): Promise<boolean> {
     console.error('Defer update install failed', error);
     showToast({
       variant: 'error',
-      title: '设置提醒失败',
+      title: t('auto.3ba1c59d', '设置提醒失败'),
       description: errorText(error),
     });
     return false;

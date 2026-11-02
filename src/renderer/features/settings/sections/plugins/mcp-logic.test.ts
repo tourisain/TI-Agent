@@ -12,7 +12,7 @@ import {
 
 describe('MCP 预置', () => {
   it('每个预置填进表单都能通过校验', () => {
-    for (const preset of MCP_PRESETS) {
+    for (const preset of MCP_PRESETS()) {
       const parsed = parseMcpForm(presetToForm(preset), { commandRequired: true });
       expect(parsed.ok, preset.id).toBe(true);
       if (parsed.ok) {
@@ -25,11 +25,11 @@ describe('MCP 预置', () => {
   });
 
   it('名称不含空格（名称会拼进工具名前缀）', () => {
-    for (const preset of MCP_PRESETS) expect(preset.name).toMatch(/^\S+$/);
+    for (const preset of MCP_PRESETS()) expect(preset.name).toMatch(/^\S+$/);
   });
 
   it('每个预置都写清了用之前得先备好什么', () => {
-    for (const preset of MCP_PRESETS) expect(preset.requires.length).toBeGreaterThan(0);
+    for (const preset of MCP_PRESETS()) expect(preset.requires.length).toBeGreaterThan(0);
   });
 });
 

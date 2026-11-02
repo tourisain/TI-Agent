@@ -1,4 +1,5 @@
 import type { WorkspaceChat, WorkspaceEntry } from '../../../shared/api';
+import { t } from '../../app/i18n';
 
 /** 输入框上方浮岛要显示的信息：所在项目（通用池为随聊）与远端标记。 */
 export interface ComposerContext {
@@ -18,7 +19,7 @@ export function composerContext(
   if (!chat || busy || chat.running || chat.messages.length > 0) return null;
   return {
     projectId: project?.id ?? null,
-    name: project?.name ?? '随聊',
+    name: project?.name ?? t('auto.f0603079', '随聊'),
     remote: Boolean(project?.remoteId),
   };
 }

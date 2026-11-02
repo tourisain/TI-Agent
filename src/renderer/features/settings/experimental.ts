@@ -28,7 +28,10 @@ export const useExperimental = create<ExperimentalStore>((set, get) => ({
         try {
           set({ state: await window.tiAgent.settings.getExperiments() });
         } catch {
-          set({ state: allOff });
+          // 读失败不当成"全关"缓存住：那会让一次启动抖动（IPC 还没就绪）把试验项整个变成关的，
+          // 而且不会自愈 —— 用户看不出开关是"关"还是"没读到"。保持未读到，下次 load() 再试。
+          set({ state: null });
+          loading = null;
         }
       })();
     }

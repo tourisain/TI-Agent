@@ -6,8 +6,18 @@ import {
   type CalendarEventColor,
   type TimetableLesson,
 } from '../../../shared/api';
+import { t } from '../../app/i18n';
 
-export const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+export const weekDays = () => [
+  t('auto.c430f4c1', '周一'),
+  t('auto.d1378a68', '周二'),
+  t('auto.29611689', '周三'),
+  t('auto.e9d3b01a', '周四'),
+  t('auto.572388f3', '周五'),
+  t('auto.f9aa11db', '周六'),
+  t('auto.ee239f39', '周日'),
+];
 export const dayMilliseconds = 86_400_000;
 export const timelineStart = 8 * 60;
 export const timelineEnd = 24 * 60;
@@ -23,15 +33,16 @@ export function minutesToRem(minutes: number): number {
 export const blockHeights = { min: 1.75, twoRows: 2.75, threeRows: 3.75 } as const;
 
 // 候选配色与 globals.css 的 --cal-* token 对应：低饱和灰调，明暗主题各自成对。
-export const eventPalette: readonly { key: CalendarEventColor; label: string }[] = [
-  { key: 'rose', label: '玫红' },
-  { key: 'peach', label: '杏橙' },
-  { key: 'sand', label: '沙黄' },
-  { key: 'sage', label: '草绿' },
-  { key: 'teal', label: '湖青' },
-  { key: 'blue', label: '雾蓝' },
-  { key: 'lilac', label: '藕紫' },
-  { key: 'slate', label: '石墨' },
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+export const eventPalette = (): readonly { key: CalendarEventColor; label: string }[] => [
+  { key: 'rose', label: t('auto.802a6ea3', '玫红') },
+  { key: 'peach', label: t('auto.ff9a890e', '杏橙') },
+  { key: 'sand', label: t('auto.af74b6a2', '沙黄') },
+  { key: 'sage', label: t('auto.afa25f6a', '草绿') },
+  { key: 'teal', label: t('auto.32800c67', '湖青') },
+  { key: 'blue', label: t('auto.001914d2', '雾蓝') },
+  { key: 'lilac', label: t('auto.064cfb1c', '藕紫') },
+  { key: 'slate', label: t('auto.708c97df', '石墨') },
 ];
 
 export function eventColorStyle(key: CalendarEventColor): CSSProperties {
@@ -96,7 +107,7 @@ export function formatTime(date: Date): string {
 }
 
 export function weekdayName(date: Date): string {
-  return weekDays[(date.getDay() + 6) % 7]!;
+  return weekDays()[(date.getDay() + 6) % 7]!;
 }
 
 export function formatMinuteOfDay(minute: number): string {
@@ -130,8 +141,12 @@ export function eventDayEdges(
 
 export function semesterLabel(semester: string): string {
   const [start, end, term] = semester.split('-');
-  const names: Record<string, string> = { '1': '秋季学期', '2': '春季学期', '3': '夏季学期' };
-  return `${start}-${end} ${names[term ?? ''] ?? `第 ${term} 学期`}`;
+  const names: Record<string, string> = {
+    '1': t('auto.c81b126c', '秋季学期'),
+    '2': t('auto.32618426', '春季学期'),
+    '3': t('auto.841b72c0', '夏季学期'),
+  };
+  return `${start}-${end} ${names[term ?? ''] ?? t('auto.f4984184', '第 {{0}} 学期', { 0: term ?? '' })}`;
 }
 
 export function semesterOptions(current: string): string[] {
@@ -154,13 +169,14 @@ export function semesterOptions(current: string): string[] {
 }
 
 export function formatSyncTime(value: string | null): string {
-  if (!value) return '尚未同步';
-  return `同步于 ${new Intl.DateTimeFormat('zh-CN', {
+  if (!value) return t('auto.439e864e', '尚未同步');
+  const moment = new Intl.DateTimeFormat('zh-CN', {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(value))}`;
+  }).format(new Date(value));
+  return t('auto.98f5a6da', '同步于 {{0}}', { 0: moment });
 }
 
 export function periodBoundary(period: number, edge: 'start' | 'end'): number {
@@ -257,5 +273,5 @@ export function localEventsByDay(events: readonly CalendarEvent[]): Map<string, 
 }
 
 export function formatMonthDay(date: Date): string {
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return t('auto.c117f71e', '{{0}}月{{1}}日', { 0: date.getMonth() + 1, 1: date.getDate() });
 }

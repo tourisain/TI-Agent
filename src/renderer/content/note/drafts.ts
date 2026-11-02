@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { DocumentContent } from '../../../shared/api';
 import { errorText } from '../../workspace/store';
 import { relocateWorkspacePath } from '../../../shared/workspace';
+import { t } from '../../app/i18n';
 
 export type NoteDraft = {
   content: DocumentContent;
@@ -150,7 +151,7 @@ export const useNoteDrafts = create<Store>((set, get) => ({
         if (draft.text === draft.saved) return true;
         if (!window.tiAgent) return false;
         if (!draft.content.revision) {
-          const message = '此文档没有可用的保存版本。';
+          const message = t('auto.01bead80', '此文档没有可用的保存版本。');
           set((s) => ({
             drafts: s.drafts[key]
               ? { ...s.drafts, [key]: { ...s.drafts[key]!, saving: false, error: message } }

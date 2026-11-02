@@ -9,6 +9,7 @@ import type {
   RemoteConnection,
   SshConfigHost,
 } from '../../../shared/api';
+import { t } from '../../app/i18n';
 
 /** localStorage 键：每台服务器（按目的地）上次浏览到的目录。 */
 const LAST_DIRECTORY_KEY = 'ti-agent.remote.lastDirectory';
@@ -91,14 +92,20 @@ export function channelDot(state: RemoteChannelState | undefined): {
 } {
   switch (state?.state) {
     case 'ready':
-      return { className: 'bg-green', label: '可用' };
+      return { className: 'bg-green', label: t('auto.4d99c976', '可用') };
     case 'connecting':
-      return { className: 'bg-orange animate-pulse motion-reduce:animate-none', label: '连接中' };
+      return {
+        className: 'bg-orange animate-pulse motion-reduce:animate-none',
+        label: t('auto.a898478b', '连接中'),
+      };
     case 'reconnecting':
-      return { className: 'bg-orange animate-pulse motion-reduce:animate-none', label: '重连中' };
+      return {
+        className: 'bg-orange animate-pulse motion-reduce:animate-none',
+        label: t('auto.ab7e3afb', '重连中'),
+      };
     case 'unavailable':
-      return { className: 'bg-red', label: '不可用' };
+      return { className: 'bg-red', label: t('auto.460b3574', '不可用') };
     default:
-      return { className: 'bg-ink-3/50', label: '未连接' };
+      return { className: 'bg-ink-3/50', label: t('auto.3d52574c', '未连接') };
   }
 }

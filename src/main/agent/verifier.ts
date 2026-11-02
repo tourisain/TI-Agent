@@ -52,6 +52,35 @@ const MAX_SUMMARY = 2000;
 export const VERIFY_MAX_ROUNDS = 2;
 
 /**
+ * 只读工具：调过它们说明这一轮没碰工作区。
+ *
+ * 不在表里的一律当"可能改过"（bash、MCP 与扩展提供的工具、写入类工具）：
+ * 宁可多验一轮，也不能漏掉一次真的改动。
+ */
+const READ_ONLY_TOOLS = new Set([
+  'read',
+  'grep',
+  'find',
+  'ls',
+  'search_code',
+  'web_fetch',
+  'web_search',
+  'recall_history',
+  'screen_capture',
+]);
+
+/**
+ * 这一轮要不要验：没调过会写文件的工具就不验。
+ *
+ * 界面上的说明是「一轮改完代码后自动跑一遍」——纯问答轮也跑一遍既慢，
+ * 又会把项目原本就红着的测试算到这一轮头上，让模型去改它没碰过的代码。
+ */
+export function needsVerification(toolNames: Iterable<string>): boolean {
+  for (const name of toolNames) if (!READ_ONLY_TOOLS.has(name)) return true;
+  return false;
+}
+
+/**
  * 认项目的验证命令（可多条）。
  *
  * Node 项目看 package.json 的脚本：测试与类型检查最值钱。

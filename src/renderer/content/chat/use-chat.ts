@@ -26,6 +26,7 @@ import {
   type ChatReference,
 } from './drafts';
 import type { ReferenceSource } from './chat-source';
+import { t } from '../../app/i18n';
 
 export type { ChatReference };
 
@@ -177,7 +178,7 @@ export function useChat(
     const requested = sessionId;
     const command = parseSessionCommand(text);
     if (command) {
-      if (comments.length) setError('命令不能附带评论，请先移除评论');
+      if (comments.length) setError(t('auto.44975fff', '命令不能附带评论，请先移除评论'));
       else await runCommand(command.name, command.args, text);
       return;
     }
@@ -230,7 +231,7 @@ export function useChat(
     if (!tiAgent) return;
     const requested = sessionId;
     if (attachments.length) {
-      setError('命令不能附带文件，请先移除附件');
+      setError(t('auto.2728e7d7', '命令不能附带文件，请先移除附件'));
       return;
     }
     setError(null);
@@ -249,12 +250,12 @@ export function useChat(
           .getState()
           .refresh(result.projectId)
           .catch(() => {});
-        showToast({ variant: 'success', title: '已重命名' });
+        showToast({ variant: 'success', title: t('auto.27586f18', '已重命名') });
       } else if (name === 'reload') {
         showToast({
           variant: 'success',
-          title: '已重新加载',
-          description: 'Skills、扩展与 AGENTS.md 已按最新内容加载。',
+          title: t('auto.0a37310a', '已重新加载'),
+          description: t('auto.4429aee1', 'Skills、扩展与 AGENTS.md 已按最新内容加载。'),
         });
       }
     } catch (e) {
@@ -278,7 +279,7 @@ export function useChat(
     try {
       const result = await tiAgent.session.runCommand(sessionId, 'compact', '');
       useSessions.getState().putChat(sessionId, result);
-      showToast({ variant: 'success', title: '已压缩上下文' });
+      showToast({ variant: 'success', title: t('auto.88e6e529', '已压缩上下文') });
     } catch (e) {
       showToast({ variant: 'error', title: errorTitle.operation, description: errorText(e) });
     } finally {

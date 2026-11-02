@@ -6,6 +6,7 @@ import type { TabId, TabKind } from '../../shared/layout';
 import { useSessions } from '../sessions/store';
 import { titleOf as entryTitleOf } from '../workspace/entry-dialogs';
 import { reviewTabTitle } from '../content/review/tab-id';
+import { t } from '../app/i18n';
 
 // 内容域懒加载：组件首次渲染时才求值对应模块（TabGroup 渲染处有 Suspense 骨架兜底）。
 const ChatTab: ComponentType<TabComponentProps> = lazy(() =>
@@ -41,10 +42,12 @@ export interface TabDescriptor {
 function chatTitleOf(sessionId: string): string {
   for (const list of Object.values(useSessions.getState().lists)) {
     const hit = list.find((session) => session.id === sessionId);
-    if (hit) return hit.title || '新对话';
+    if (hit) return hit.title || t('auto.ea4b29f5', '新对话');
   }
   const chat = useSessions.getState().chats[sessionId];
-  return chat && chat.messages.length === 0 ? '新对话' : '对话';
+  return chat && chat.messages.length === 0
+    ? t('auto.ea4b29f5', '新对话')
+    : t('auto.6bf6d3f3', '对话');
 }
 
 const payloadOf = (tabId: TabId) => tabId.slice(tabId.indexOf(':') + 1);

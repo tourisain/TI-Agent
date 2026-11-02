@@ -45,6 +45,10 @@ export function moduleLevelTCalls(text: string): number[] {
   ];
   /** 下一个 { 是函数体还是类体。 */
   let pending: 'function' | 'class' | null = null;
+  /** pending 来自箭头函数（=>）：它的 { 无论在哪一层都是函数体。 */
+  let pendingArrow = false;
+  /** 当前括号嵌套深度：参数里的类型标注处在括号里。 */
+  let parenDepth = 0;
   let line = 1;
   let index = 0;
 
@@ -105,7 +109,18 @@ export function moduleLevelTCalls(text: string): number[] {
     if (char === '=' && text[index + 1] === '>') {
       context.arrow = context.braces;
       pending = 'function';
+      pendingArrow = true;
       index += 2;
+      continue;
+    }
+    if (char === '(') {
+      parenDepth += 1;
+      index += 1;
+      continue;
+    }
+    if (char === ')') {
+      parenDepth = Math.max(0, parenDepth - 1);
+      index += 1;
       continue;
     }
     if (
@@ -115,6 +130,7 @@ export function moduleLevelTCalls(text: string): number[] {
       !/[\w$]/.test(text[index + 8] ?? '')
     ) {
       pending = 'function';
+      pendingArrow = false;
       index += 8;
       continue;
     }
@@ -125,15 +141,30 @@ export function moduleLevelTCalls(text: string): number[] {
       !/[\w$]/.test(text[index + 5] ?? '')
     ) {
       pending = 'class';
+      pendingArrow = false;
       index += 5;
       continue;
     }
     if (char === '{') {
-      // 跟在 ) 后面的是函数体：方法、取值器、函数定义。类体由 class 关键字单独标出。
+      // 函数体 / 类体 / 普通块：靠前面的关键字与括号位置分辨。
+      // 参数里的类型标注（function f(a: { x: number })）是普通块 —— 它不能吃掉 function 标记，
+      // 否则真正的函数体会被当成普通块，函数体里的 t() 就被误判成模块级。
       const previous = previousNonSpace(text, index);
-      const kind = pending ?? (previous === ')' ? 'function' : 'other');
+      let kind: string;
+      let keepPending = false;
+      if (pending === 'class') kind = 'class';
+      else if (pending === 'function') {
+        // 箭头函数的 { 无论在哪一层都是函数体；
+        // 普通函数的参数里（类型标注、解构默认值）也在函数里 —— 调用时才求值，不是导入时。
+        kind = 'function';
+        // 类型标注（前面是 : , = (）不算函数体：真正的函数体在它后面，标记得留着。
+        if (!pendingArrow && ':,=('.includes(previous)) keepPending = true;
+      } else kind = previous === ')' ? 'function' : 'other';
       scopes.push(kind);
-      pending = null;
+      if (!keepPending) {
+        pending = null;
+        pendingArrow = false;
+      }
       context.braces += 1;
       index += 1;
       continue;
@@ -153,7 +184,12 @@ export function moduleLevelTCalls(text: string): number[] {
     }
     if (char === ';') {
       if (context.arrow === context.braces) context.arrow = -1;
-      pending = null;
+      // 只在箭头表达式结束时清 pending：普通函数的返回类型标注里也有分号，
+      // 那时 function 标记还得留着（真正的函数体在后面）。
+      if (pendingArrow) {
+        pending = null;
+        pendingArrow = false;
+      }
       index += 1;
       continue;
     }

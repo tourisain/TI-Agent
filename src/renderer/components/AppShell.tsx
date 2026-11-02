@@ -611,14 +611,14 @@ export function AppShell({
                   aria-label={
                     effectiveOpenTarget === 'vscode'
                       ? vscodeOpenLabel
-                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName })
+                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName() })
                   }
                   className="grid size-7 place-items-center rounded-l-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
                   onClick={() => openProjectDirectory(effectiveOpenTarget)}
                   title={
                     effectiveOpenTarget === 'vscode'
                       ? vscodeOpenLabel
-                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName })
+                      : t('auto.fde5662a', '在 {{0}} 中打开项目', { 0: fileManagerName() })
                   }
                   type="button"
                 >
@@ -643,7 +643,7 @@ export function AppShell({
                     {!projectIsRemote && (
                       <DropdownMenuItem onSelect={() => openProjectDirectory('explorer')}>
                         <FolderOpen />
-                        {fileManagerName}
+                        {fileManagerName()}
                         {effectiveOpenTarget === 'explorer' && <Check className="ml-auto" />}
                       </DropdownMenuItem>
                     )}

@@ -91,7 +91,7 @@ export function McpFormDialog({
                   {t('auto.349462fd', '常用预置（点一下自动填好，再按需改）：')}
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {MCP_PRESETS.map((preset) => (
+                  {MCP_PRESETS().map((preset) => (
                     <Button
                       key={preset.id}
                       onClick={() => {
@@ -112,7 +112,10 @@ export function McpFormDialog({
                   ))}
                 </div>
                 <span className="text-xs leading-relaxed text-ink-3">
-                  {MCP_PRESETS.map((preset) => `${preset.label}：${preset.requires}`).join('；')}。
+                  {MCP_PRESETS()
+                    .map((preset) => `${preset.label}：${preset.requires}`)
+                    .join('；')}
+                  。
                 </span>
               </div>
             )}

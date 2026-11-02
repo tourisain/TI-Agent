@@ -126,7 +126,7 @@ const TurnFileRow = memo(function TurnFileRow({
               }
             >
               <FolderOpen />
-              {fileManagerName}
+              {fileManagerName()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -128,7 +128,7 @@ export function TodoCalendar({
   return (
     <section aria-label={t('auto.ad1b3352', '待办日历')} className="@container">
       <div className="grid grid-cols-7 border-b">
-        {weekDays.map((day) => (
+        {weekDays().map((day) => (
           <div className="px-2 py-2 text-center text-2xs text-ink-3 @max-[320px]:px-1" key={day}>
             {day}
           </div>

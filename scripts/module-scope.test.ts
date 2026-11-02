@@ -20,6 +20,17 @@ describe('模块级 t()', () => {
     expect(moduleLevelTCalls(`export class A { m() { return t('k', '中'); } }`)).toEqual([]);
   });
 
+  it('多行签名里的类型标注不该被当成函数体', () => {
+    expect(
+      moduleLevelTCalls(`export function f(
+  input: { a: number },
+  options: { b: boolean },
+): string {
+  return t('k', '中');
+}`),
+    ).toEqual([]);
+  });
+
   it('注释与字符串里的不算调用点', () => {
     expect(moduleLevelTCalls(`// t('k', '中')\nconst x = 1;`)).toEqual([]);
     expect(moduleLevelTCalls(`/* t('k', '中') */\nconst x = 1;`)).toEqual([]);

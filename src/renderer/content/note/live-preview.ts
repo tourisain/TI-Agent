@@ -16,6 +16,7 @@ import {
 } from '@codemirror/view';
 import { mermaidConfig, renderMermaid } from '../../lib/mermaid';
 import { findMath, renderMath } from './math';
+import { t } from '../../app/i18n';
 
 /** 光标所在行（含多选区）保持原文，便于编辑标记本身。 */
 function activeLines(state: EditorState): Set<number> {
@@ -85,7 +86,7 @@ class MermaidWidget extends WidgetType {
   toDOM() {
     const element = document.createElement('div');
     element.className = 'cm-md-mermaid';
-    element.textContent = '正在渲染图表…';
+    element.textContent = t('auto.42211114', '正在渲染图表…');
     renderMermaid(`tiAgent-note-mermaid-${(mermaidSeq += 1)}`, this.chart, mermaidConfig()).then(
       ({ svg }) => {
         element.innerHTML = svg;

@@ -27,15 +27,17 @@ import type { EdgeZone } from './tab-dnd';
 import { relocateWorkspacePath } from '../../shared/workspace';
 import { errorText } from '../workspace/store';
 import { errorTitle, showToast } from '../app/toasts';
+import { t } from '../app/i18n';
 
 const PERSIST_DEBOUNCE_MS = 800;
 
 // 容量超限（单组 maxTabsPerGroup / 全树 maxLayoutNodes）只发应用内通知浮窗：
 // 三个动作保持现有签名，调用方不必处理新的失败返回。
-const CAPACITY_LIMIT_REACHED = '工作组容量已达上限，已忽略本次操作';
+/** 惰性求值：模块级常量在导入时定型，那时语言包还没从主进程加载。 */
+const capacityLimitReached = () => t('auto.7a6300eb', '工作组容量已达上限，已忽略本次操作');
 
 function notifyCapacityLimit() {
-  showToast({ variant: 'error', title: CAPACITY_LIMIT_REACHED });
+  showToast({ variant: 'error', title: capacityLimitReached() });
 }
 
 type Store = {
@@ -128,7 +130,7 @@ async function reloadLayout(projectId: string | null) {
       variant: 'error',
       title: errorTitle.load,
       description: errorText(cause),
-      action: { label: '重试', onClick: () => void reloadLayout(projectId) },
+      action: { label: t('auto.b8784c8d', '重试'), onClick: () => void reloadLayout(projectId) },
     });
   }
 }
@@ -178,7 +180,10 @@ export const useWorkbenchLayout = create<Store>((set, get) => ({
           variant: 'error',
           title: errorTitle.load,
           description: errorText(cause),
-          action: { label: '重试', onClick: () => void reloadLayout(projectId) },
+          action: {
+            label: t('auto.b8784c8d', '重试'),
+            onClick: () => void reloadLayout(projectId),
+          },
         });
       }
     }

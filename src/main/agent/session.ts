@@ -48,7 +48,7 @@ import {
   previewRestore,
   restoreCheckpoint as restoreInRepo,
 } from './checkpoint';
-import { VERIFY_MAX_ROUNDS, runVerifier } from './verifier';
+import { VERIFY_MAX_ROUNDS, needsVerification, runVerifier } from './verifier';
 import {
   contextCompactionSettings,
   experimentEnabled,
@@ -832,7 +832,7 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
   liveSteps.set(id, steps);
   switch (event.type) {
     case 'tool_execution_start':
-      // 试验功能：数一下这一路调了多少次工具（子项没开时 countTool 自己不记）。
+      // 数一下这一路调了多少次工具（计数一直记，不挂试验开关 —— 关着时数字才是真的）。
       countTool(id);
       steps.set(event.toolCallId, {
         id: event.toolCallId,
@@ -1245,7 +1245,13 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
     else if (last?.role === 'assistant' && last.stopReason === 'error') status = 'failed';
     // 执行-验证-迭代：这一轮改完代码后自动验一次，没过就把结果交回模型改，改完再验。
     // 验证本身出问题（命令跑不起来、模型回合异常）不该把这一轮判成失败。
-    if (status === 'completed' && experimentEnabled('verifier')) {
+    // 只读不改的一轮不验：项目自带的测试与本轮无关，跑一遍既慢，
+    // 又会把项目原本就红着的测试算到这一轮头上。
+    if (
+      status === 'completed' &&
+      experimentEnabled('verifier') &&
+      needsVerification([...(liveSteps.get(id)?.values() ?? [])].map((step) => step.name))
+    ) {
       try {
         for (let round = 0; round < VERIFY_MAX_ROUNDS; round += 1) {
           const result = await runVerifier(entry.cwd, 180_000, {

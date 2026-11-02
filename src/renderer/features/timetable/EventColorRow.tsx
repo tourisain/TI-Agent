@@ -17,7 +17,7 @@ export function EventColorRow({
     <div className={cn('flex h-11 items-center gap-2 px-3', className)}>
       <span className="w-8 shrink-0 text-xs text-ink-3">{t('auto.070a8016', '颜色')}</span>
       <div className="flex flex-1 items-center gap-1.5">
-        {eventPalette.map(({ key, label }) => (
+        {eventPalette().map(({ key, label }) => (
           <button
             aria-label={label}
             aria-pressed={value === key}
