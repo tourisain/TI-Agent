@@ -142,8 +142,11 @@ $env:ELECTRON_MIRROR = 'https://registry.npmmirror.com/-/binary/electron/'
 ```powershell
 & node "$root\scripts\package-dist.ts" --config.directories.output=dist-tmp
 # 冒烟（在 dist-tmp 的解包目录里跑，见下一节）
-# 冒烟过了：把 exe / blockmap / latest.yml 搬回 dist/，并删掉超过三个的旧版本
+& node "$root\scripts\package-finish.ts"   # 冒烟过了：把 exe / blockmap / latest.yml 搬回 dist/，并回填文档里的校验值
+# 再删掉超过三个的旧版本
 ```
+
+`scripts/package-finish.ts` 搬完会把 `dist-tmp` 删掉；删不掉（冒烟跑完还有句柄没放开）只留一个空目录，不影响产物 —— 下次出包前先把它删掉即可。
 
 `dist/win-unpacked` 因此可能停在旧版本上 —— 那是解包目录，不是发布产物，发布只认 `dist/` 里的三个文件。
 
@@ -178,7 +181,10 @@ Get-Process 'TI Agent' -ErrorAction SilentlyContinue | Stop-Process -Force
 出包后照例跑一遍本地产物的冒烟（确认打包版本能起来）：
 
 ```powershell
+# 搬回 dist/ 之前冒烟，跑的是刚出出来的那份
 & "$root\dist-tmp\win-unpacked\TI Agent.exe" --smoke-test
+# 已经搬回 dist/ 的（package-finish 之后）：
+& "$root\dist\win-unpacked\TI Agent.exe" --smoke-test
 ```
 
 看到 `Smoke check passed: SQLite, renderer, preload isolation, Agent runtime (ESM), Bash PTY, analysis worker.` 就是好的（最后一项验的是代码分析的 worker 线程在打包产物里真的起得来）。

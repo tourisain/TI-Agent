@@ -14,6 +14,19 @@ afterEach(() => {
   view = null;
 });
 
+/**
+ * CodeMirror 的装饰落到 DOM 要等一帧：断言前等它落定。
+ *
+ * 不等就会偶发失败 —— 全量并发时机器忙，量测（measure）那一帧还没轮到，
+ * DOM 里还是旧的样子。
+ */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve(null));
+    else setTimeout(resolve, 16);
+  });
+}
+
 function mount(doc: string, cursor: number, separator?: string) {
   const state = EditorState.create({
     doc,
@@ -39,14 +52,16 @@ describe('markdownLivePreview', () => {
     expect(editor.state.sliceDoc()).toBe(doc);
   });
 
-  it('光标不在的行隐藏标记，光标所在行显示原文', () => {
+  it('光标不在的行隐藏标记，光标所在行显示原文', async () => {
     const away = mount('# 标题\n\n**粗体**', 0);
+    await settle();
     const boldLine = away.contentDOM.querySelectorAll('.cm-line')[2]!;
     expect(boldLine.textContent).toBe('粗体');
     expect(away.contentDOM.querySelector('.cm-md-h1')?.textContent).toBe('# 标题');
     away.destroy();
 
     const here = mount('# 标题\n\n**粗体**', '# 标题\n\n**'.length);
+    await settle();
     expect(here.contentDOM.querySelectorAll('.cm-line')[2]!.textContent).toBe('**粗体**');
     expect(here.contentDOM.querySelector('.cm-md-h1')?.textContent).toBe('标题');
   });
@@ -73,35 +88,41 @@ describe('markdownLivePreview', () => {
     const doc =
       '行内 $x^2$ 公式\n\n$$\n\\frac{距离}{时间}\n$$\n\n```mermaid\ngraph TD; A-->B\n```\n\n末行';
     const editor = mount(doc, doc.length);
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-math .katex')).not.toBeNull();
     expect(editor.contentDOM.querySelector('.cm-md-math-block .katex-display')).not.toBeNull();
     expect(editor.contentDOM.querySelector('.cm-md-mermaid')).not.toBeNull();
 
     editor.dispatch({ selection: { anchor: doc.indexOf('x^2') } });
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-math')).toBeNull();
     expect(editor.contentDOM.textContent).toContain('$x^2$');
 
     editor.dispatch({ selection: { anchor: doc.indexOf('graph') } });
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-mermaid')).toBeNull();
     expect(editor.contentDOM.textContent).toContain('graph TD; A-->B');
     expect(editor.state.sliceDoc()).toBe(doc);
   });
 
-  it('代码里的 $ 不渲染成公式', () => {
+  it('代码里的 $ 不渲染成公式', async () => {
     const editor = mount('`$a$` 文字\n\n末行', '`$a$` 文字\n\n'.length);
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-math')).toBeNull();
   });
 
-  it('图片在行下方按解析后的地址显示', () => {
+  it('图片在行下方按解析后的地址显示', async () => {
     const editor = mount('![图](assets/a.png)\n\n文字', 0);
+    await settle();
     const image = editor.contentDOM.querySelector<HTMLImageElement>('img.cm-md-image');
     expect(image?.getAttribute('src')).toBe('resolved:assets/a.png');
     expect(image?.alt).toBe('图');
   });
 
-  it('表格：光标不在时渲染成表格（对齐、行内样式、空单元格），光标移进去回到原文', () => {
+  it('表格：光标不在时渲染成表格（对齐、行内样式、空单元格），光标移进去回到原文', async () => {
     const doc = '| 名称 | 值 |\n|:--|--:|\n| **粗** `码` | a\\|b |\n|  | 2 |\n\n末行';
     const editor = mount(doc, doc.length);
+    await settle();
     const table = editor.contentDOM.querySelector('.cm-md-table table')!;
     const rows = [...table.querySelectorAll('tr')].map((row) =>
       [...row.children].map((cell) => cell.textContent),
@@ -117,15 +138,17 @@ describe('markdownLivePreview', () => {
     expect(table.querySelector('td .cm-md-code')?.textContent).toBe('码');
 
     editor.dispatch({ selection: { anchor: doc.indexOf('2') } });
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-table')).toBeNull();
     expect(editor.contentDOM.textContent).toContain('|:--|--:|');
     expect(editor.state.sliceDoc()).toBe(doc);
   });
 
-  it('引用与列表里的表格连同行首前缀一起渲染，单元格里的行内公式渲染成公式', () => {
+  it('引用与列表里的表格连同行首前缀一起渲染，单元格里的行内公式渲染成公式', async () => {
     const doc =
       '> | a | b |\n> |---|---|\n> | $x^2$ | 2 |\n\n- 项\n\n  | c |\n  |---|\n  | 3 |\n\n末行';
     const editor = mount(doc, doc.length);
+    await settle();
     const [quoted, listed] = editor.contentDOM.querySelectorAll('.cm-md-table');
     expect(quoted!.classList.contains('cm-md-quote')).toBe(true);
     expect([...quoted!.querySelectorAll('tr')].length).toBe(2);
@@ -135,31 +158,36 @@ describe('markdownLivePreview', () => {
     expect(editor.state.sliceDoc()).toBe(doc);
   });
 
-  it('分隔线：光标不在时整行画线，光标所在行显示原文', () => {
+  it('分隔线：光标不在时整行画线，光标所在行显示原文', async () => {
     const editor = mount('上\n\n---\n\n下', 0);
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-hr')?.textContent).toBe('');
 
     editor.dispatch({ selection: { anchor: '上\n\n'.length } });
+    await settle();
     expect(editor.contentDOM.querySelector('.cm-md-hr')).toBeNull();
     expect(editor.contentDOM.querySelectorAll('.cm-line')[2]!.textContent).toBe('---');
   });
 
-  it('无序列表符号按层级换成圆点，有序列表与光标所在行保持原文', () => {
+  it('无序列表符号按层级换成圆点，有序列表与光标所在行保持原文', async () => {
     const doc = '- 一\n  * 二\n1. 三\n\n末行';
     const editor = mount(doc, doc.length);
+    await settle();
     const lines = editor.contentDOM.querySelectorAll('.cm-line');
     expect(lines[0]!.textContent).toBe('• 一');
     expect(lines[1]!.textContent).toBe('  ◦ 二');
     expect(lines[2]!.textContent).toBe('1. 三');
 
     editor.dispatch({ selection: { anchor: 0 } });
+    await settle();
     expect(editor.contentDOM.querySelectorAll('.cm-line')[0]!.textContent).toBe('- 一');
     expect(editor.state.sliceDoc()).toBe(doc);
   });
 
-  it('任务列表显示复选框，点击只翻转勾选字符且不移动光标', () => {
+  it('任务列表显示复选框，点击只翻转勾选字符且不移动光标', async () => {
     const doc = '- [ ] 待办\n1. [X] 完成\n\n末行';
     const editor = mount(doc, doc.length);
+    await settle();
     const boxes = editor.contentDOM.querySelectorAll<HTMLInputElement>('input.cm-md-task');
     expect([...boxes].map((box) => box.checked)).toEqual([false, true]);
     expect(editor.contentDOM.querySelectorAll('.cm-line')[0]!.textContent).toBe(' 待办');
