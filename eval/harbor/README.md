@@ -73,6 +73,14 @@ TI_AGENT_MODEL=gpt-4o \
 
 不抢单实例锁，所以评测时并发跑很多个没问题。
 
+### Windows 上调用的两个坑
+
+- **打包版是 GUI 子系统程序**：PowerShell 里直接 `& "TI Agent.exe" --headless ...` 不会等它跑完，
+  也接不到输出。脚本里要用 `Start-Process -Wait -RedirectStandardOutput out.txt`，
+  或者 `cmd /c start /wait "" "TI Agent.exe" --headless ...`。Linux 与 macOS 没有这个问题。
+- **输出是 UTF-8 字节**：用 `Get-Content` 读要显式 `-Encoding UTF8`，否则按系统 ANSI 代码页
+  （中文 Windows 是 GBK）解出来是乱码。
+
 ## 已知边界
 
 - 只有 Windows / macOS 构建；Linux 构建是上面的硬前提。
