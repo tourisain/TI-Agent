@@ -65,6 +65,9 @@ export const TOOL_RULES: Readonly<Record<string, readonly string[]>> = {
     'Run Python through $TI_AGENT_PYTHON (bundled Python 3.12); if that variable is empty, Python is not installed — say so instead of guessing',
   ],
   edit: ['Make the smallest change that satisfies the request; do not reformat unrelated lines'],
+  apply_patch: [
+    'For edits that touch several places or a large block, send a unified diff to apply_patch instead of repeating the original text in edit',
+  ],
   read: [
     'Read the whole file when it is small enough; do not guess what is past the part you read',
   ],

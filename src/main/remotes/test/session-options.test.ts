@@ -149,6 +149,7 @@ describe('本地会话环境', () => {
     state.remote = false;
     const options = await agentEnvironment().sessionOptions('p-local', 'E:\\proj');
     expect(names(options.customTools)).toEqual([
+      'apply_patch',
       'bash',
       'edit',
       'env_probe',

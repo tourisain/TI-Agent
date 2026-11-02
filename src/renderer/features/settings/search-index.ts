@@ -221,10 +221,18 @@ export function settingsSectionLabel(section: SettingsSectionId): string {
   );
 }
 
-/** 分组标题（基本 / 数据 / 模型 / 关于）的当前语言版本。 */
+/**
+ * 分组标题（基本 / 数据 / 模型 / 关于）的当前语言版本。
+ *
+ * 按分组 id 查（basic/data/model/about），不是按显示文字 —— 显示文字是翻译过的，
+ * 拿它当键就永远查不到译文，最后把原始 key 当兜底显示出来。
+ */
 export function settingsGroupLabel(group: string): string {
-  const key = `settings.group.${group}`;
-  return translate(useLocaleStore.getState().locale, key, SETTINGS_GROUP_LABELS[group] ?? group);
+  return translate(
+    useLocaleStore.getState().locale,
+    `settings.group.${group}`,
+    SETTINGS_GROUP_LABELS[group] ?? group,
+  );
 }
 
 export const settingsSectionLabels: Record<SettingsSectionId, string> = {
@@ -245,11 +253,12 @@ export const settingsSectionLabels: Record<SettingsSectionId, string> = {
   terms: '使用条款',
 };
 
+/** 分组 id → 中文兜底。英文在语言包里（settings.group.basic 等）。 */
 const SETTINGS_GROUP_LABELS: Record<string, string> = {
-  基本: 'settings.group.basic',
-  数据: 'settings.group.data',
-  模型: 'settings.group.model',
-  关于: 'settings.group.about',
+  basic: '基本',
+  data: '数据',
+  model: '模型',
+  about: '关于',
 };
 
 /** 全局搜索 setting 入口的分组摘要（与设置内搜索共用同一份关键词）。 */

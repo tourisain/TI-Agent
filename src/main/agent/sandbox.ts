@@ -17,6 +17,7 @@ import { loadPi } from './pi';
 import { auditWrite, hashOf } from './audit';
 import { writeFileAtomic } from './atomic-write';
 import { editFailureHints } from './edit-hints';
+import { createPatchTool } from './patch-tool';
 import { checkCommand, checkCommandUrls, checkPath } from './permissions';
 import { confirmAction } from './approval';
 import type { SandboxTier } from '../../shared/permissions';
@@ -510,18 +511,25 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
   const read = pi.createReadToolDefinition(context.cwd, {
     operations: sandboxReadOperations(context),
   });
+  const writeOperations = sandboxWriteOperations(context);
   const write = pi.createWriteToolDefinition(context.cwd, {
     operations: {
-      writeFile: sandboxWriteOperations(context).writeFile,
+      writeFile: writeOperations.writeFile,
       mkdir: (dir: string) => mkdir(dir, { recursive: true }).then(() => {}),
     },
   });
   const edit = guardEditTool(
     pi.createEditToolDefinition(context.cwd, {
-      operations: sandboxWriteOperations(context),
+      operations: writeOperations,
     }) as unknown as ToolDefinition,
     context,
   );
+  // 补丁式编辑：模型给统一 diff，只发改动的那几行（edit 要把整段原文逐字发回来）。
+  const patch = createPatchTool({
+    cwd: context.cwd,
+    read: (absolutePath) => sandboxReadOperations(context).readFile(absolutePath),
+    write: writeOperations.writeFile,
+  });
   // grep / find / ls 也走一遍路径判定：内核默认实现只解析路径、不查允许根。
   const grep = guardPathTool(
     pi.createGrepToolDefinition(context.cwd) as unknown as ToolDefinition,
@@ -535,5 +543,5 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
     pi.createLsToolDefinition(context.cwd) as unknown as ToolDefinition,
     context,
   );
-  return [bash, read, write, edit, grep, find, ls] as unknown as ToolDefinition[];
+  return [bash, read, write, edit, patch, grep, find, ls] as unknown as ToolDefinition[];
 }

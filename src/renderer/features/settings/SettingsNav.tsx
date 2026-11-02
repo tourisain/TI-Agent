@@ -24,23 +24,23 @@ import { useLocaleStore, t } from '../../app/i18n';
 
 export type { SettingsSectionId };
 
-/** 分区目录：group 为侧栏分组标题（设置内只有一层分类，分组仅作视觉归拢）。 */
+/** 分区目录：group 为侧栏分组 id（basic/data/model/about），标题按 id 查语言包。 */
 const sections: Array<{ id: SettingsSectionId; group: string; icon: LucideIcon }> = [
-  { id: 'general', group: t('auto.25c2fd63', '基本'), icon: SlidersHorizontal },
-  { id: 'appearance', group: t('auto.25c2fd63', '基本'), icon: Palette },
-  { id: 'shortcuts', group: t('auto.25c2fd63', '基本'), icon: Keyboard },
-  { id: 'workspace', group: t('auto.5440f742', '数据'), icon: LayoutGrid },
-  { id: 'archived', group: t('auto.5440f742', '数据'), icon: Archive },
-  { id: 'remotes', group: t('auto.5440f742', '数据'), icon: Cloud },
-  { id: 'providers', group: t('auto.c98e118e', '模型'), icon: Bot },
-  { id: 'capabilities', group: t('auto.c98e118e', '模型'), icon: Blocks },
-  { id: 'commands', group: t('auto.c98e118e', '模型'), icon: Terminal },
-  { id: 'skills', group: t('auto.c98e118e', '模型'), icon: Puzzle },
-  { id: 'mcp', group: t('auto.c98e118e', '模型'), icon: Server },
-  { id: 'packages', group: t('auto.c98e118e', '模型'), icon: Package },
-  { id: 'about', group: t('auto.52d25a9e', '关于'), icon: Info },
-  { id: 'privacy', group: t('auto.52d25a9e', '关于'), icon: ShieldCheck },
-  { id: 'terms', group: t('auto.52d25a9e', '关于'), icon: ScrollText },
+  { id: 'general', group: 'basic', icon: SlidersHorizontal },
+  { id: 'appearance', group: 'basic', icon: Palette },
+  { id: 'shortcuts', group: 'basic', icon: Keyboard },
+  { id: 'workspace', group: 'data', icon: LayoutGrid },
+  { id: 'archived', group: 'data', icon: Archive },
+  { id: 'remotes', group: 'data', icon: Cloud },
+  { id: 'providers', group: 'model', icon: Bot },
+  { id: 'capabilities', group: 'model', icon: Blocks },
+  { id: 'commands', group: 'model', icon: Terminal },
+  { id: 'skills', group: 'model', icon: Puzzle },
+  { id: 'mcp', group: 'model', icon: Server },
+  { id: 'packages', group: 'model', icon: Package },
+  { id: 'about', group: 'about', icon: Info },
+  { id: 'privacy', group: 'about', icon: ShieldCheck },
+  { id: 'terms', group: 'about', icon: ScrollText },
 ];
 
 /** 按分组切分目录，保持目录顺序。 */
@@ -83,7 +83,7 @@ export function SettingsNav({ value, onSectionChange }: SettingsNavProps) {
           )}
           <span className="hidden h-6 items-center px-2 text-xs font-medium text-ink-3 md:flex">
             {settingsGroupLabel(group.title)}
-          </span>
+          </span>{' '}
           {group.items.map(({ id, icon: Icon }) => {
             const active = value === id;
             return (
