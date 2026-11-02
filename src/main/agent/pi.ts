@@ -243,9 +243,34 @@ export interface OpenSessionInput {
  * 同一个钩子还负责改身份：Pi 的开场白写死了 pi，用户问「你是什么」模型就自称 Pi。
  * Pi 不允许覆盖 preamble 节，只能把整段提示词换掉再交回去（见 identity.ts）。
  */
+/**
+ * 压缩摘要的 token 预算：窗口的四分之一（内核的上限是它的 0.8 倍）。
+ *
+ * 小窗口模型仍按内核默认值走 —— 摘要加保留的近期消息要装得下窗口。
+ */
+export function compressionSummaryBudget(contextWindow: number): number {
+  return Math.max(16_384, Math.floor(contextWindow / 4));
+}
+
+/**
+ * 压缩时把摘要预算调大。
+ *
+ * 内核把「摘要 token 上限」与「触发阈值留多少余量」绑在同一个 reserveTokens 上
+ * （上限 = 0.8 × reserveTokens）：默认 16384 意味着 256K 窗口里只有约 13K token
+ * 的摘要，要顶替 250K 的历史。压缩已经触发过了，这里只把摘要预算调大 ——
+ * 触发阈值与切分点在 prepareCompaction 时就定了，不受影响。
+ */
+export function raiseSummaryBudget(
+  preparation: { settings: { reserveTokens: number } },
+  budget: number,
+): void {
+  if (preparation.settings.reserveTokens < budget) preparation.settings.reserveTokens = budget;
+}
+
 function rulesExtension(
   dynamicSections?: Record<string, string>,
   sessionState?: () => string | undefined,
+  summaryBudgetTokens?: number,
 ) {
   return {
     name: 'ti-agent-rules',
@@ -268,6 +293,13 @@ function rulesExtension(
         if (state) options.sections['session_state'] = state;
         // 身份：读取的是当前提示词的渲染结果（含上面的规则与动态节），换掉内核身份再交回去。
         return { systemPrompt: withTiIdentity(event.systemPrompt) };
+      });
+      /**
+       * 压缩摘要的 token 预算（见 raiseSummaryBudget）。
+       */
+      api.on('session_before_compact', (event) => {
+        if (!summaryBudgetTokens) return;
+        raiseSummaryBudget(event.preparation, summaryBudgetTokens);
       });
     },
   };
@@ -322,7 +354,11 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
     ...(input.agentsFilesOverride ? { agentsFilesOverride: input.agentsFilesOverride } : {}),
     // 规则扩展始终挂载；包扩展在有包时才加（两者不冲突，工厂是数组）。
     extensionFactories: [
-      rulesExtension(input.dynamicSections, input.sessionState),
+      rulesExtension(
+        input.dynamicSections,
+        input.sessionState,
+        compressionSummaryBudget(model.contextWindow),
+      ),
       ...(input.packages?.length ? packageRuntimeExtensions(pi, agentDir) : []),
     ],
     skillsOverride: (base) => ({

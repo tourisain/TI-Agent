@@ -10,7 +10,7 @@ import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { useChatPreferences } from '../../../app/chat-preferences';
 import { SystemNotifications } from './SystemNotifications';
 import { CacheUsage } from './CacheUsage';
@@ -42,7 +42,7 @@ export function GeneralSection() {
     try {
       setOpenAtLogin(window.tiAgent ? await window.tiAgent.settings.setOpenAtLogin(next) : next);
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

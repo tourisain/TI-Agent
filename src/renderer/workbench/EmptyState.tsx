@@ -12,7 +12,7 @@ export function EmptyState({ onNewChat }: { onNewChat: () => void }) {
       <p className="@max-[180px]:max-w-full @max-[180px]:truncate @max-[180px]:text-xs">
         此组没有打开的标签
       </p>
-      <p className="text-xs text-ink-3/80 @max-[280px]:hidden">拖动标签到此组，或从导航打开内容</p>
+      <p className="text-xs text-ink-3 @max-[280px]:hidden">拖动标签到此组，或从导航打开内容</p>
       <Button className="mt-1" onClick={onNewChat} size="sm" variant="secondary">
         <SquarePen className="size-3.5" />
         新建对话

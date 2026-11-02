@@ -2,7 +2,7 @@
 // 缺失时退到 find）。成功后缓存到本次运行结束；失败不报错也不阻塞输入，候选为空仍可手打远端路径。
 import { useEffect, useState } from 'react';
 import type { WorkspaceEntry } from '../../shared/api';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 import { errorText } from '../workspace/store';
 
 export interface RemoteReference {
@@ -46,7 +46,7 @@ export function useLocalReferences(cwd: string | null): WorkspaceEntry[] {
             failedCwd.add(cwd);
             showToast({
               variant: 'error',
-              title: '读取引用候选失败',
+              title: errorTitle.read,
               description: errorText(error),
             });
           }

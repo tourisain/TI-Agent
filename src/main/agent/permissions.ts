@@ -13,7 +13,8 @@
  * 参照 Anthropic 的多层权限收敛：底层沙箱缺失时，至少把中间层（危险操作硬拦截）
  * 与上层（工具级权限）做实。
  */
-import { isAbsolute, relative, resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { SandboxTier } from '../../shared/permissions';
 import { pathCandidates, shellWords } from './shell-lex';
 import { publicUrl } from './url-guard';
@@ -70,6 +71,30 @@ export interface PathDecision {
   hint?: string;
 }
 
+/** 路径是否落在根内（纯词法判定，不解析符号链接）。 */
+function insideRoot(root: string, target: string): boolean {
+  const rest = relative(root, target);
+  if (rest === '' || rest.startsWith('..')) return false;
+  return !isAbsolute(rest);
+}
+
+/** 真实路径：解析符号链接与 Windows 的 junction；解析不出来（不存在、无权限）返回 null。 */
+function realPath(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/** 目标的真实路径；目标还不存在（新文件）时取父目录的真实路径 + 文件名。 */
+function realTarget(path: string): string | null {
+  const direct = realPath(path);
+  if (direct) return direct;
+  const parent = realPath(dirname(path));
+  return parent ? join(parent, basename(path)) : null;
+}
+
 /** 路径是否落在允许的根内。access=write 时只读档一律拒绝（项目目录内也不行）。 */
 export function checkPath(
   tier: SandboxTier,
@@ -81,16 +106,25 @@ export function checkPath(
   if (access === 'write' && tier === 'read-only')
     return { allowed: false, reason: '只读档不允许写入或删除文件' };
   const target = resolve(path);
-  for (const root of roots) {
-    const rest = relative(resolve(root), target);
-    if (rest === '' || rest.startsWith('..')) continue;
-    if (isAbsolute(rest)) continue;
-    return { allowed: true };
+  if (!roots.some((root) => insideRoot(resolve(root), target)))
+    return {
+      allowed: false,
+      reason: `路径不在允许的目录内（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
+    };
+  // 词法在根内不代表真实位置在根内：符号链接与 junction 能把根内的路径指到根外
+  // （Windows 的 node_modules 里就是 junction），read/write/edit 会跟着穿出去。
+  const real = realTarget(target);
+  const realRoots = roots.map((root) => realPath(resolve(root)));
+  if (real && realRoots.some((root) => root !== null)) {
+    if (realRoots.some((root) => root !== null && insideRoot(root, real))) return { allowed: true };
+    return {
+      allowed: false,
+      reason: `路径经符号链接指向允许目录之外：${real}（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
+    };
   }
-  return {
-    allowed: false,
-    reason: `路径不在允许的目录内（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
-  };
+  // 真实路径解析不出来（父目录不存在、权限不足等）：按词法判定放行，
+  // 不能因为解析不了就把合法路径误判成越界。
+  return { allowed: true };
 }
 
 /** 命令里出现的 http(s) 地址（引号与空白之外的部分）。 */
@@ -123,10 +157,21 @@ export async function checkCommandUrls(tier: SandboxTier, command: string): Prom
   return { allowed: true };
 }
 
-/** 命令是否放行。 */
-export function checkCommand(tier: SandboxTier, roots: string[], command: string): PathDecision {
+/**
+ * 各档都禁的破坏性命令：与路径判定分开。
+ *
+ * 没有本地工作区可判时（远端会话的 MCP 工具）仍要拦住它们 —— 破坏性命令与目录边界无关。
+ */
+export function checkDestructiveCommand(command: string): PathDecision {
   for (const { pattern, reason } of DESTRUCTIVE_COMMANDS)
     if (pattern.test(command)) return { allowed: false, reason };
+  return { allowed: true };
+}
+
+/** 命令是否放行。 */
+export function checkCommand(tier: SandboxTier, roots: string[], command: string): PathDecision {
+  const destructive = checkDestructiveCommand(command);
+  if (!destructive.allowed) return destructive;
   if (tier === 'full') return { allowed: true };
   if (tier === 'read-only')
     for (const pattern of WRITE_COMMANDS)

@@ -6,9 +6,11 @@
  * 2. 模块路径解析不到（写入预检报的）；
  * 3. 目标文件读不到。
  *
- * 统计属于「用量与成本」试验功能：子项没开时一个数都不记（默认关闭就别留痕）。
+ * 统计只存在内存里（会话删掉就丢），不落盘、不进任何日志。
+ * 诊断计数（工具数、检索、缺页）**一直记**：开着的时候数字才是真的 ——
+ * 以前挂在「用量与成本」试验项下（默认关），于是「缺页 0 次」可能只是压根没记。
+ * 开关管的是显示与花费统计。
  */
-import { experimentEnabled } from '../settings/prefs';
 
 export interface SessionBehavior {
   /** 工具调用次数。 */
@@ -33,19 +35,14 @@ export function behaviorOf(sessionId: string): SessionBehavior {
   return entry;
 }
 
-/** 统计只在「用量与成本」开着时记：总开关关着时子项也不算数。 */
-function counting(): boolean {
-  return experimentEnabled('usage-cost');
-}
-
 /** 记一次工具调用。 */
 export function countTool(sessionId: string | null): void {
-  if (sessionId && counting()) behaviorOf(sessionId).tools += 1;
+  if (sessionId) behaviorOf(sessionId).tools += 1;
 }
 
 /** 记一次代码检索：没命中就是一次缺页。 */
 export function countSearch(sessionId: string | null, hits: number): void {
-  if (!sessionId || !counting()) return;
+  if (!sessionId) return;
   const entry = behaviorOf(sessionId);
   entry.searches += 1;
   if (hits > 0) entry.hits += 1;
@@ -54,7 +51,7 @@ export function countSearch(sessionId: string | null, hits: number): void {
 
 /** 记一次缺页（路径解析不到、文件读不到）。 */
 export function countGap(sessionId: string | null): void {
-  if (sessionId && counting()) behaviorOf(sessionId).gaps += 1;
+  if (sessionId) behaviorOf(sessionId).gaps += 1;
 }
 
 /** 会话删掉就丢掉计数：别让幽灵数字一直占着。 */

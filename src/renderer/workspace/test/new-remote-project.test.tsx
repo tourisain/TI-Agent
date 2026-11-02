@@ -17,7 +17,11 @@ import { useRemoteState } from '../remote/remote-state';
 import { useWorkspaceStore } from '../store';
 import { showToast } from '../../app/toasts';
 
-vi.mock('../../app/toasts', () => ({ showToast: vi.fn() }));
+// 只替换 showToast：错误标题目录用真的（调用点从那儿取标题）。
+vi.mock('../../app/toasts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/toasts')>()),
+  showToast: vi.fn(),
+}));
 
 let container: HTMLDivElement;
 let root: Root;

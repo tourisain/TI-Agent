@@ -106,4 +106,72 @@ describe('项目记忆', () => {
     );
     expect((viewed.content[0] as { text: string }).text).toContain('端口是 8080');
   });
+
+  it('view 能按关键词筛，也能翻页', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    for (const text of ['端口是 8080', '登录入口在 src/auth', '数据库用 sqlite']) {
+      await tool.execute('call', { command: 'append', text }, undefined, undefined, {} as never);
+    }
+    const filtered = await tool.execute(
+      'call-q',
+      { command: 'view', q: '登录' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    const filteredText = (filtered.content[0] as { text: string }).text;
+    expect(filteredText).toContain('src/auth');
+    expect(filteredText).not.toContain('sqlite');
+
+    // 翻页：跳过前两条，第三条才出现。
+    const paged = await tool.execute(
+      'call-offset',
+      { command: 'view', offset: 2 },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    const pagedText = (paged.content[0] as { text: string }).text;
+    expect(pagedText).toContain('sqlite');
+    expect(pagedText).not.toContain('8080');
+  });
+
+  it('remove 删掉与关键词有关的条目', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    for (const text of ['端口是 8080', '登录入口在 src/auth']) {
+      await tool.execute('call', { command: 'append', text }, undefined, undefined, {} as never);
+    }
+    const removed = await tool.execute(
+      'call-remove',
+      { command: 'remove', q: '登录' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((removed.content[0] as { text: string }).text).toContain('已删掉 1 条');
+    expect(readMemory(root, 'p1')).toContain('8080');
+    expect(readMemory(root, 'p1')).not.toContain('src/auth');
+  });
+
+  it('记忆满了就让模型自己合并，不再追加', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    for (let index = 0; index < 200; index++) {
+      await tool.execute(
+        'call',
+        { command: 'append', text: `第 ${index} 条` },
+        undefined,
+        undefined,
+        {} as never,
+      );
+    }
+    const full = await tool.execute(
+      'call-full',
+      { command: 'append', text: '再来一条' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((full.content[0] as { text: string }).text).toContain('已满');
+    expect(readMemory(root, 'p1')).not.toContain('再来一条');
+  });
 });

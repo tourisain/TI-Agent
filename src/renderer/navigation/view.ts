@@ -7,7 +7,7 @@ import type { TabId } from '../../shared/layout';
 import { errorText, useWorkspaceStore } from '../workspace/store';
 import { opensInEditor } from '../../shared/files';
 import { useSessions } from '../sessions/store';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 
 export type AppView =
   'home' | 'workbench' | 'tasks' | 'media' | 'todo' | 'notifications' | 'settings';
@@ -226,7 +226,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => {
         else revealInProject(`chat:${chat.sessionId}`, projectId);
         return chat.sessionId;
       } catch (cause) {
-        showToast({ variant: 'error', title: '新建会话失败', description: errorText(cause) });
+        showToast({ variant: 'error', title: errorTitle.create, description: errorText(cause) });
         return null;
       }
     },

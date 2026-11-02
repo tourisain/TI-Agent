@@ -15,7 +15,7 @@
   /* ink ramp */
   --ink: oklch(0.247 0.006 258.361);
   --ink-2: oklch(0.506 0.01 264.477);
-  --ink-3: oklch(0.695 0.009 264.505);
+  --ink-3: oklch(0.55 0.012 264.5);
 
   /* borders — solid and crisp, not alpha */
   --line: oklch(0.946 0.003 264.542);
@@ -66,7 +66,7 @@
 
   --ink: oklch(0.964 0.002 247.839);
   --ink-2: oklch(0.731 0.008 260.731);
-  --ink-3: oklch(0.541 0.01 264.484);
+  --ink-3: oklch(0.65 0.009 264.5);
 
   --line: oklch(0.308 0.006 258.354);
   --line-strong: oklch(0.356 0.007 264.474);
@@ -121,7 +121,7 @@
   /* ink ramp */
   --ink: oklch(0.247 0.006 258.361);
   --ink-2: oklch(0.506 0.01 264.477);
-  --ink-3: oklch(0.695 0.009 264.505);
+  --ink-3: oklch(0.55 0.012 264.5);
 
   /* borders — solid and crisp, not alpha */
   --line: oklch(0.946 0.003 264.542);

@@ -2,6 +2,8 @@
 // 包渲染层（TabGroup 标签内容、App 视图切换层）与 main.tsx 根部（兜住 AppShell/侧栏）。
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from './ui/button';
+import { errorTitle, showToast } from '../app/toasts';
+import { errorText } from '../workspace/store';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -33,6 +35,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   /** 重试 = 清除错误状态；出错子树在上次捕获时已被 React 卸载，重渲即全新挂载。 */
   private retry = () => this.setState({ error: null });
 
+  /** 复制错误详情：名称 + 消息 + 堆栈，用户反馈问题时把这些发给开发者。 */
+  private copyDetails = async () => {
+    const error = this.state.error;
+    if (!error) return;
+    const details = [`${error.name}: ${error.message}`, error.stack].filter(Boolean).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(details);
+      showToast({ variant: 'success', title: '已复制错误详情' });
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.copy, description: errorText(cause) });
+    }
+  };
+
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
@@ -42,9 +57,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         role="alert"
       >
         <p className="text-13 text-ink-3">{this.props.title ?? '此标签遇到错误'}</p>
-        <Button size="sm" variant="outline" onClick={this.retry}>
-          重试
-        </Button>
+        {/* 只显示消息：堆栈太长，糊在页面上没法读；完整细节走「复制详情」。 */}
+        <p className="max-w-md text-xs text-ink-2 [overflow-wrap:anywhere]">{error.message}</p>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" onClick={this.retry}>
+            重试
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void this.copyDetails()}>
+            复制详情
+          </Button>
+        </div>
       </div>
     );
   }

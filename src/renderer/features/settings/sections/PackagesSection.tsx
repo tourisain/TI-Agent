@@ -10,7 +10,7 @@ import { Button } from '../../../components/ui/button';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { cn } from '../../../lib/utils';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
@@ -51,7 +51,7 @@ export function PackagesSection() {
       .list()
       .then(setPackages)
       .catch((cause) =>
-        showToast({ variant: 'error', title: '读取失败', description: errorText(cause) }),
+        showToast({ variant: 'error', title: errorTitle.read, description: errorText(cause) }),
       );
   }, [settings?.enabled]);
 
@@ -181,7 +181,7 @@ export function PackagesSection() {
                       disabled={busy}
                       label={`启用 ${item.name}`}
                       onChange={(next) =>
-                        void run('保存失败', () =>
+                        void run(errorTitle.save, () =>
                           window.tiAgent!.packages.setEnabled(item.id, next),
                         )
                       }
@@ -244,7 +244,7 @@ export function PackagesSection() {
                             className="size-3 accent-[var(--ink-2)]"
                             disabled={busy}
                             onChange={(event) =>
-                              void run('保存失败', () =>
+                              void run(errorTitle.save, () =>
                                 window.tiAgent!.packages.setResources(item.id, {
                                   ...item.resources,
                                   [kind]: event.target.checked,

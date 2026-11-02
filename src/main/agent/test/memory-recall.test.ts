@@ -1,5 +1,5 @@
 ﻿// 会话记忆召回：读 Pi 的会话记录、按关键词把更早的对话找回来、记忆预算之外的最老记录不再可召回。
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -83,6 +83,38 @@ describe('检索', () => {
   it('中文按二元组也能对上', () => {
     expect(terms('上下文')).toEqual(['上下', '下文']);
     expect(terms('fix bug')).toEqual(['fix', 'bug']);
+  });
+
+  it('记录超过 16 MB 时，靠前的内容也能搜到', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ti-agent-recall-'));
+    const file = join(dir, 'session.jsonl');
+    const lines = [JSON.stringify(message('user', '最早的一个决定：采用分段索引'))];
+    const filler = '填充内容'.repeat(5000);
+    for (let index = 0; index < 400; index++)
+      lines.push(JSON.stringify(message('assistant', filler)));
+    lines.push(JSON.stringify(message('user', '最后一条：继续做')));
+    writeFileSync(file, lines.join('\n'), 'utf8');
+    expect(statSync(file).size).toBeGreaterThan(16 * 1024 * 1024);
+    const hits = searchTranscript(readTranscript(file), '分段索引', 3);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]!.message.text).toContain('最早的一个决定');
+  });
+
+  it('跨过分段边界的一行不会被劈开', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ti-agent-recall-'));
+    const file = join(dir, 'session.jsonl');
+    writeFileSync(
+      file,
+      [
+        JSON.stringify(message('user', 'A'.repeat(1024 * 1024))),
+        JSON.stringify(message('assistant', '边界之后的一条')),
+      ].join('\n'),
+      'utf8',
+    );
+    // 第一行比一个分段还长：读的时候要跨块拼回来，劈开了就解析不出来。
+    const messages = readTranscript(file);
+    expect(messages.map((item) => item.role)).toEqual(['user', 'assistant']);
+    expect(messages[1]!.text).toBe('边界之后的一条');
   });
 
   it('按关键词找回更早的那一段', () => {

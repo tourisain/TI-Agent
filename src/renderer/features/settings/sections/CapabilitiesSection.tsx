@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { SearchConfigDialog } from './SearchConfigDialog';
 import { MigrationDialog } from './MigrationDialog';
 
@@ -64,7 +64,7 @@ export function CapabilitiesSection() {
     try {
       setCapabilities(await operation());
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

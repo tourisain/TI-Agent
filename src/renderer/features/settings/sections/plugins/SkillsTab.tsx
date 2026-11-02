@@ -8,7 +8,7 @@ import { DownloadProgressRow } from '../../../../components/download-progress';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { SegmentedControl } from '@/components/ui/beautifului/atoms/SegmentedControl';
 import { errorText, useWorkspaceStore } from '../../../../workspace/store';
-import { showToast } from '../../../../app/toasts';
+import { errorTitle, showToast } from '../../../../app/toasts';
 import { cn } from '../../../../lib/utils';
 import { dialogOverlay, dialogPanel } from '../../../../components/ui/motion';
 import { SectionHeader } from '../../SectionHeader';
@@ -133,7 +133,7 @@ export function SkillsTab() {
       await window.tiAgent?.capability.cancelSkillInstallation(name);
     } catch (cause) {
       cancelRequested.current = false;
-      showToast({ variant: 'error', title: '取消失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.cancel, description: errorText(cause) });
     }
   };
 
@@ -159,7 +159,7 @@ export function SkillsTab() {
     void navigator.clipboard.writeText(python.path).then(
       () => showToast({ variant: 'success', title: '已复制 Python 路径' }),
       (cause: unknown) =>
-        showToast({ variant: 'error', title: '复制失败', description: errorText(cause) }),
+        showToast({ variant: 'error', title: errorTitle.copy, description: errorText(cause) }),
     );
   };
 
@@ -175,7 +175,7 @@ export function SkillsTab() {
       setSkills(await window.tiAgent.capability.setSkillEnabled(skill.id, next));
     } catch (cause) {
       setSkills(previous);
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

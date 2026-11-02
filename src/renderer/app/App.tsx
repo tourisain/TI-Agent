@@ -30,7 +30,7 @@ import { walkGroups } from '../workbench/layout-schema';
 import { importFromDialog } from '../workspace/entry-actions';
 import { useNoteDrafts } from '../content/note/drafts';
 import { errorText, useWorkspaceStore } from '../workspace/store';
-import { showToast } from './toasts';
+import { errorTitle, showToast } from './toasts';
 import { useNavigationStore, type MobileDrawer } from '../navigation/view';
 import { useNotifications } from './notifications';
 import { useAppearance } from './theme';
@@ -247,7 +247,11 @@ export default function App() {
           onNavigate={(next) => void useNavigationStore.getState().navigate(next)}
           onZoomChange={(next) =>
             void changeZoom(next).catch((cause) =>
-              showToast({ variant: 'error', title: '调整缩放失败', description: errorText(cause) }),
+              showToast({
+                variant: 'error',
+                title: errorTitle.operation,
+                description: errorText(cause),
+              }),
             )
           }
           view={view}

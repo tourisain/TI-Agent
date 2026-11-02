@@ -63,9 +63,68 @@ for (const key of Object.keys(en)) {
 }
 
 const untranslated = [...literal.keys()].filter((key) => !(key in en));
+
+/**
+ * 渲染层还剩多少行硬编码中文。
+ *
+ * 这是 i18n 覆盖率的真指标：t() 调用点带中文兜底不算「待翻译」，
+ * 真正的缺口是那些直接写死在界面里的中文字面量。
+ * 注释行不算（那是给维护者看的，不是界面文案）。
+ */
+const cjk = /[\u4e00-\u9fff]/;
+/** t('key', '中文') 的中文兜底：整个调用从统计里剔掉。 */
+const tCall = /t\(\s*'(?:[^'\\]|\\.)*'\s*,\s*'(?:[^'\\]|\\.)*'\s*(?:,|\))/g;
+
+function hardcodedCjkLines(): { total: number; byDirectory: Map<string, number> } {
+  const byDirectory = new Map<string, number>();
+  let total = 0;
+  for (const file of walk(path.join(root, 'src/renderer'))) {
+    const relative = path.relative(path.join(root, 'src/renderer'), file);
+    const directory = relative.split(path.sep).slice(0, 2).join('/');
+    let count = 0;
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (
+        !trimmed ||
+        trimmed.startsWith('//') ||
+        trimmed.startsWith('*') ||
+        trimmed.startsWith('/*')
+      )
+        continue;
+      if (!cjk.test(trimmed)) continue;
+      if (cjk.test(trimmed.replace(tCall, ''))) count += 1;
+    }
+    if (count > 0) {
+      total += count;
+      byDirectory.set(directory, (byDirectory.get(directory) ?? 0) + count);
+    }
+  }
+  return { total, byDirectory };
+}
+
+/**
+ * 硬编码中文行数上限。
+ *
+ * 门禁的意义是「不许再涨」：新文案可以先中文进来（英文字段还没补），
+ * 但每做完一批翻译就把这个数调低，剩下的量一直掉。
+ * shortcut: 3024 → 目标 0；每次批量翻译后改小这个数。
+ */
+const MAX_HARDCODED_CJK_LINES = 3050;
+
+const { total: cjkLines, byDirectory } = hardcodedCjkLines();
 console.log(
   `字面量调用点 ${literal.size} 个键，语言包 ${Object.keys(en).length} 条，未翻译 ${untranslated.length} 条`,
 );
+console.log(`渲染层硬编码中文 ${cjkLines} 行（上限 ${MAX_HARDCODED_CJK_LINES}）`);
+const top = [...byDirectory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+for (const [directory, count] of top) console.log(`  ${directory}：${count} 行`);
+if (cjkLines > MAX_HARDCODED_CJK_LINES) {
+  console.error(
+    `i18n 检查没过：渲染层硬编码中文 ${cjkLines} 行，超过上限 ${MAX_HARDCODED_CJK_LINES} 行。` +
+      '新增界面文案请走 t()，或先把上限调低。',
+  );
+  process.exit(1);
+}
 if (problems.length) {
   console.error('i18n 检查没过：');
   for (const problem of problems) console.error(`  - ${problem}`);

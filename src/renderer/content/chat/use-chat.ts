@@ -15,7 +15,7 @@ import {
   hasChatImages,
   stripChatImageTokens,
 } from '../../../shared/chat-input';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { useSessions } from '../../sessions/store';
 import { runBadge, useRuns } from '../../sessions/runs';
 import { errorText } from '../../workspace/store';
@@ -188,7 +188,7 @@ export function useChat(
         for (const ref of sentReferences) await flushReference(ref.key);
       }
     } catch (e) {
-      showToast({ variant: 'error', title: '发送失败', description: errorText(e) });
+      showToast({ variant: 'error', title: errorTitle.send, description: errorText(e) });
       return;
     }
     setPending(true);
@@ -280,7 +280,7 @@ export function useChat(
       useSessions.getState().putChat(sessionId, result);
       showToast({ variant: 'success', title: '已压缩上下文' });
     } catch (e) {
-      showToast({ variant: 'error', title: '压缩失败', description: errorText(e) });
+      showToast({ variant: 'error', title: errorTitle.operation, description: errorText(e) });
     } finally {
       setPending(false);
     }
@@ -311,7 +311,7 @@ export function useChat(
         if (result.sessionId) useSessions.getState().putChat(result.sessionId, result);
       } catch (e) {
         if (activeSession.current === requested)
-          showToast({ variant: 'error', title: '重新生成失败', description: errorText(e) });
+          showToast({ variant: 'error', title: errorTitle.generate, description: errorText(e) });
       } finally {
         if (activeSession.current === requested) setPending(false);
       }
@@ -339,7 +339,7 @@ export function useChat(
       .setModel(sessionId, provider.id, model)
       .then(() => refresh())
       .catch((e) =>
-        showToast({ variant: 'error', title: '切换模型失败', description: errorText(e) }),
+        showToast({ variant: 'error', title: errorTitle.switch, description: errorText(e) }),
       );
   };
 
@@ -351,7 +351,7 @@ export function useChat(
       .setEffort(sessionId, level)
       .then(() => refresh())
       .catch((e) =>
-        showToast({ variant: 'error', title: '切换思考强度失败', description: errorText(e) }),
+        showToast({ variant: 'error', title: errorTitle.switch, description: errorText(e) }),
       );
   };
 

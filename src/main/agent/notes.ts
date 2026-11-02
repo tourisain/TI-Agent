@@ -153,8 +153,22 @@ export function appendMemory(root: string, key: string, text: string): number {
   return readMemory(root, key).split('\n').filter(Boolean).length;
 }
 
+/** 覆写项目记忆（删条目时用）。 */
+function writeMemory(root: string, key: string, lines: string[]): void {
+  const path = memoryPath(root, key);
+  mkdirSync(join(notesRoot(root), 'memory'), { recursive: true });
+  writeFileSync(path, lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
+}
+
 /** 记忆最多读这么多行：再多就是日志，不是记忆。 */
 const MEMORY_VIEW_LINES = 40;
+/**
+ * 记忆总量上限。
+ *
+ * 早期结论不能无限堆着：view 只给最近 40 条，更早的结论对它等于永久消失。
+ * 到了上限就让它自己合并 —— 合并得能删，所以配 remove 动作。
+ */
+const MEMORY_MAX_LINES = 200;
 
 function memoryTool(root: string, key: string): ToolDefinition {
   return {
@@ -162,34 +176,87 @@ function memoryTool(root: string, key: string): ToolDefinition {
     label: 'memory',
     description:
       '项目记忆：一条条记下「已经查清的事实」，跨会话可用。' +
-      '动作 view=读出已有记忆，append=追加一条。' +
+      '动作 view=读出已有记忆（可带 q 按关键词筛、offset 翻页），append=追加一条，remove=删掉与关键词有关的旧条目。' +
       '接着做别的事之前先 view 一次，别把上轮已经查清的东西再探测一遍；' +
       '查清了结论、定位了文件、确认了约束，就 append 一条。',
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', enum: ['view', 'append'], description: '读出或追加' },
+        command: {
+          type: 'string',
+          enum: ['view', 'append', 'remove'],
+          description: '读出、追加或删除',
+        },
         text: {
           type: 'string',
           maxLength: 1000,
           description: '追加的那一条（command=append 时必填）',
         },
+        q: {
+          type: 'string',
+          maxLength: 100,
+          description: '按关键词筛（view）或按关键词删（remove）：不区分大小写',
+        },
+        offset: {
+          type: 'number',
+          minimum: 0,
+          description: '从第几条开始读（view 时翻页用）',
+        },
       },
       required: ['command'],
       additionalProperties: false,
     } as unknown as ToolDefinition['parameters'],
-    execute: async (_id, params: { command: string; text?: string }) => {
+    execute: async (
+      _id,
+      params: { command: string; text?: string; q?: string; offset?: number },
+    ) => {
+      const lines = readMemory(root, key).split('\n').filter(Boolean);
+      const keyword = (params.q ?? '').trim().toLowerCase();
       if (params.command === 'view') {
-        const text = readMemory(root, key);
-        const lines = text.split('\n').filter(Boolean);
-        const body = lines.slice(-MEMORY_VIEW_LINES).join('\n');
+        const matched = keyword
+          ? lines.filter((line) => line.toLowerCase().includes(keyword))
+          : lines;
+        const offset = Math.max(0, Math.floor(params.offset ?? 0));
+        const page = matched.slice(offset, offset + MEMORY_VIEW_LINES);
+        const scope = keyword
+          ? `其中 ${matched.length} 条与「${params.q}」有关`
+          : `共 ${lines.length} 条`;
+        if (!matched.length)
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: keyword
+                  ? `项目记忆里没有与「${params.q}」有关的条目（现有 ${lines.length} 条）。`
+                  : '项目记忆还是空的：查清了结论、定位了文件、确认了约束，就 append 一条。',
+              },
+            ],
+            details: undefined,
+          };
         return {
           content: [
             {
               type: 'text' as const,
-              text: lines.length
-                ? `项目记忆（共 ${lines.length} 条，最近 ${Math.min(lines.length, MEMORY_VIEW_LINES)} 条）：\n${body}`
-                : '项目记忆还是空的：查清了结论、定位了文件、确认了约束，就 append 一条。',
+              text: `项目记忆（${scope}，这里给出第 ${offset + 1}–${offset + page.length} 条）：\n${page.join('\n')}`,
+            },
+          ],
+          details: undefined,
+        };
+      }
+      if (params.command === 'remove') {
+        if (!keyword)
+          return {
+            content: [{ type: 'text' as const, text: '要删哪些条目得给关键词（q）。' }],
+            details: undefined,
+          };
+        const kept = lines.filter((line) => !line.toLowerCase().includes(keyword));
+        const removed = lines.length - kept.length;
+        writeMemory(root, key, kept);
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `已删掉 ${removed} 条与「${params.q}」有关的记忆（现有 ${kept.length} 条）。`,
             },
           ],
           details: undefined,
@@ -199,6 +266,18 @@ function memoryTool(root: string, key: string): ToolDefinition {
       if (!text)
         return {
           content: [{ type: 'text' as const, text: '要追加的内容不能为空。' }],
+          details: undefined,
+        };
+      if (lines.length >= MEMORY_MAX_LINES)
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text:
+                `项目记忆已满（${MEMORY_MAX_LINES} 条），不能再追加：` +
+                '请先用 view 找出要合并的旧条目，用 remove 清掉，再 append 合并后的结论。',
+            },
+          ],
           details: undefined,
         };
       const total = appendMemory(root, key, text);

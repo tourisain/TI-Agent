@@ -117,6 +117,10 @@ function StepHead({ result, live }: { result: AgentToolResult; live: boolean }) 
   const target = stepTarget(result);
   const stat = editStat(result);
   const label = running ? <Shimmer>{verb.doing}</Shimmer> : <span>{verb.done}</span>;
+  const duration =
+    result.startedAt !== undefined && result.finishedAt !== undefined
+      ? formatDuration(result.finishedAt - result.startedAt)
+      : undefined;
   return (
     <>
       <span className="shrink-0">{label}</span>
@@ -141,6 +145,10 @@ function StepHead({ result, live }: { result: AgentToolResult; live: boolean }) 
       )}
       {failed && <span className="shrink-0 text-red">失败</span>}
       {interrupted && <span className="shrink-0">未完成</span>}
+      {/* 每一步的耗时：用户问「这轮为什么慢」，答案就在这几行里。 */}
+      {!running && !interrupted && duration !== undefined && (
+        <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">{duration}</span>
+      )}
     </>
   );
 }

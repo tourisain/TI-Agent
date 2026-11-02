@@ -89,4 +89,18 @@ describe('验证器', () => {
     );
     expect(await runVerifier(cwd, 30_000, { tier: 'read-only' })).toBeNull();
   });
+
+  it('lint 单独跑一遍、非阻塞：跑过了才算真，但不让模型为它反复改', async () => {
+    writeFileSync(
+      join(cwd, 'package.json'),
+      JSON.stringify({
+        scripts: { test: 'node -e "process.exit(0)"', lint: 'node -e "process.exit(1)"' },
+      }),
+    );
+    const result = await runVerifier(cwd, 30_000);
+    expect(result?.steps.map((step) => step.command)).toContain('npm run lint');
+    // lint 失败了，但它是非阻塞的：整体仍算过（摘要里也不出现它）。
+    expect(result?.passed).toBe(true);
+    expect(result?.summary).toBe('');
+  });
 });

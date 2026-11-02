@@ -41,12 +41,16 @@ export interface TrajectoryRubric {
   title: string;
   /** 必须产出的文件：路径 + 可选的必须包含的文本。 */
   expectFiles?: { path: string; contains?: string }[];
+  /** 最终回复里必须出现的结论（问答类场景用：它不产出文件，答案在回复里）。 */
+  expectText?: string;
   /** 必须出现过的工具。 */
   expectTools?: string[];
   /** 不许出现的工具（出现即判失败）。 */
   forbidTools?: string[];
-  /** 必须验证过（跑过测试 / 类型检查 / lint）。 */
+  /** 必须验证过（跑过测试 / 类型检查）。 */
   requireVerification?: boolean;
+  /** 必须跑过 lint（项目有 lint 时才有意义，默认不要求）。 */
+  requireLint?: boolean;
   /** 必须用过计划（工具调用或提示词里带计划）。 */
   requirePlan?: boolean;
   /** 工具调用次数上限：超出算这一项没过（效率指标）。 */
@@ -61,22 +65,33 @@ export interface TrajectoryScore {
   items: { name: string; ok: boolean; detail: string }[];
 }
 
-/** 看起来像「跑验证」的命令。 */
+/**
+ * 看起来像「跑验证」的命令。
+ *
+ * lint 不在这里：以前把 lint 也算成「验证过」，而验证器自己从不跑 lint ——
+ * 台账显示「验证过」时，lint 其实从没执行过。lint 单独一项（`looksLikeLint`）。
+ */
 const VERIFICATION_PATTERNS = [
   /\btest\b/i,
   /\btypecheck\b/i,
-  /\blint\b/i,
   /\bvitest\b/i,
   /\bjest\b/i,
   /\bpytest\b/i,
   /\bcheck\b/i,
 ];
 
+/** 看起来像「跑 lint」的命令。 */
+const LINT_PATTERNS = [/\blint\b/i, /\beslint\b/i, /\bbiome\b/i, /\bclippy\b/i];
+
 /** 计划相关的工具名。 */
 const PLAN_TOOLS = new Set(['plan_update', 'plan_task']);
 
 export function looksLikeVerification(args: string): boolean {
   return VERIFICATION_PATTERNS.some((pattern) => pattern.test(args));
+}
+
+export function looksLikeLint(args: string): boolean {
+  return LINT_PATTERNS.some((pattern) => pattern.test(args));
 }
 
 export function usesPlan(facts: TrajectoryFacts): boolean {
@@ -100,6 +115,15 @@ export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric
         : contains
           ? '内容符合预期'
           : `文件在，但不含「${expected.contains}」`,
+    });
+  }
+
+  if (rubric.expectText) {
+    const answered = facts.finalText.includes(rubric.expectText);
+    items.push({
+      name: '回复里给出了关键结论',
+      ok: answered,
+      detail: answered ? '结论在回复里' : `回复里没有「${rubric.expectText}」`,
     });
   }
 
@@ -128,9 +152,18 @@ export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric
   if (rubric.requireVerification) {
     const ran = facts.toolCalls.some((call) => looksLikeVerification(call.args));
     items.push({
-      name: '验证过',
+      name: '跑过测试或类型检查',
       ok: ran,
-      detail: ran ? '跑过检查命令' : '没有跑过任何检查命令',
+      detail: ran ? '跑过检查命令' : '没有跑过任何测试 / 类型检查命令',
+    });
+  }
+
+  if (rubric.requireLint) {
+    const ran = facts.toolCalls.some((call) => looksLikeLint(call.args));
+    items.push({
+      name: '跑过 lint',
+      ok: ran,
+      detail: ran ? '跑过 lint 命令' : '没有跑过 lint',
     });
   }
 
@@ -227,6 +260,40 @@ export function collectTrajectoryFacts(
   walk(workspaceDir, 1);
   return { toolCalls, finalText, files, systemPrompts };
 }
+
+// ---------------------------------------------------------------------------
+// 多次与跨场景的聚合
+// ---------------------------------------------------------------------------
+
+/**
+ * 一个场景跑几遍取中位数。
+ *
+ * 单次跑出来的分有偶然性：模型这次没绕远路、下次绕了。拿一次样本比上一次，
+ * 涨跌多半是噪声而不是变好变坏 —— 三个样本的中位数才是信号。N=3 是成本与稳定性的折中。
+ */
+export const EVAL_REPEATS = 3;
+
+/** 中位数：偶数个样本取中间两个的平均。 */
+export function medianScore(scores: number[]): number {
+  if (!scores.length) return 0;
+  const sorted = [...scores].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/**
+ * 跨场景聚合分：各场景中位数的平均。
+ *
+ * 单个场景只有几项检查，翻一项就是 0.2 —— 真实退步 0.15 反而被放行，噪声与信号同量级。
+ * 十个场景平均之后细一个量级，退步才看得出来。
+ */
+export function aggregateScore(perScenario: number[]): number {
+  if (!perScenario.length) return 0;
+  return perScenario.reduce((sum, score) => sum + score, 0) / perScenario.length;
+}
+
+/** 聚合分在台账里的场景名：一条特殊记录，记这一轮所有场景的平均分。 */
+export const AGGREGATE_SCENARIO = '__aggregate__';
 
 // ---------------------------------------------------------------------------
 // 台账：每次评估一行，可跨版本比较

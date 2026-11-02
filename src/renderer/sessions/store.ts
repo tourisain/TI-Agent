@@ -180,10 +180,10 @@ function keepToolImages(previous: ChatMessage | undefined, next: ChatMessage): C
 
 initSessionsMirror();
 
-/** 所有入口共用归档/置顶后的镜像刷新，归档仅关闭标签，不停止运行或删除消息。 */
+/** 所有入口共用归档/置顶/重命名后的镜像刷新，归档仅关闭标签，不停止运行或删除消息。 */
 export async function updateSession(
   sessionId: string,
-  patch: { archived?: boolean; pinned?: boolean },
+  patch: { archived?: boolean; pinned?: boolean; title?: string },
 ): Promise<void> {
   if (!window.tiAgent) throw new Error('会话管理仅在桌面端可用');
   await window.tiAgent.session.update(sessionId, patch);

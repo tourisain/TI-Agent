@@ -195,7 +195,8 @@ it('读取图片的步骤展开后预览图片本体，不显示占位文本', a
   expect(dialog).not.toBeNull();
   expect(dialog!.querySelector('img')?.getAttribute('src')).toBe('data:image/jpeg;base64,aGVsbG8=');
   await act(async () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // 真实的按键会一路冒泡到 document：Radix Dialog 的 Esc 关闭挂在 document 上。
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
   expect(document.body.querySelector('[role="dialog"][aria-label="图片查看"]')).toBeNull();
 });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Dialog } from 'radix-ui';
 import { Archive, MessageSquare, Search, X } from 'lucide-react';
 import type { ChatSessionSummary } from '../../../shared/api';
 import { Button } from '@/components/ui/button';
@@ -145,15 +146,7 @@ export function ChatSessions({
     };
   }, [listVersion, open, pools, query]);
 
-  // 悬浮面板自行响应 Esc 关闭。
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onOpenChange(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onOpenChange, open]);
+  // Esc 关闭交给 Radix Dialog：它顺带管焦点陷阱与焦点归还。
 
   const deleteSession = (sessionId: string) => {
     onDeleteSession(sessionId);
@@ -183,22 +176,20 @@ export function ChatSessions({
   const totalCount = sections.reduce((count, section) => count + (section.list?.length ?? 0), 0);
 
   return createPortal(
-    <>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 z-30"
-        onMouseDown={() => onOpenChange(false)}
-      />
-      <aside
+    <Dialog.Root onOpenChange={onOpenChange} open={open}>
+      <Dialog.Overlay className="absolute inset-0 z-30" />
+      <Dialog.Content
         aria-label="历史对话"
+        aria-modal="true"
         className={cn(
           drawerFromRight,
-          'absolute inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] flex-col border-l border-line bg-surface shadow-raised',
+          'absolute inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] flex-col border-l border-line bg-surface shadow-raised outline-none',
         )}
-        role="dialog"
       >
-        <h2 className="sr-only">历史对话</h2>
-        <p className="sr-only">搜索并打开当前项目的会话，或进入通用对话</p>
+        <Dialog.Title className="sr-only">历史对话</Dialog.Title>
+        <Dialog.Description className="sr-only">
+          搜索并打开当前项目的会话，或进入通用对话
+        </Dialog.Description>
         <div className="flex shrink-0 items-center gap-1 p-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
@@ -252,8 +243,8 @@ export function ChatSessions({
             ) : null,
           )}
         </div>
-      </aside>
-    </>,
+      </Dialog.Content>
+    </Dialog.Root>,
     container,
   );
 }

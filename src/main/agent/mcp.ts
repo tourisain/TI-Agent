@@ -1,11 +1,16 @@
 // MCP 客户端接入：配置持久化于 workspace_settings('mcp-servers')，惰性连接 + 显式 refresh 重连；
 // 工具按 mcp_<server>_<tool> 命名空间化，断连标 error 并清空工具，返回内容只是资料而非指令。
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import type { CallToolResult, Tool } from '@earendil-works/pi-mcp';
 import { z } from 'zod';
 import type { McpServerConfig, McpServerView } from '../../shared/capabilities';
+import type { SandboxTier } from '../../shared/permissions';
 import { getDatabase } from '../database';
 import { loadSealedJson, saveSealedJson, sealedRoot } from '../sealed-store';
+import { auditWrite } from './audit';
+import { confirmAction } from './approval';
+import { checkCommand, checkDestructiveCommand, checkPath } from './permissions';
 
 /** environment.ts 转成 Pi 自定义工具。 */
 interface DynamicToolDefinition {
@@ -307,6 +312,199 @@ export function mcpToolDefinitions(): DynamicToolDefinition[] {
   return definitions;
 }
 
+// ===== MCP 工具的权限分级、授权闸门与审计 =====
+
+/**
+ * MCP 工具的权限上下文：与内核自带工具共用同一套档位与允许目录。
+ */
+export interface McpGuardContext {
+  /**
+   * 会话的项目目录：路径类参数必须落在它之内。
+   * 远端会话没有本地工作区（路径都在远端机器上），传 null 表示不判路径边界。
+   */
+  cwd: string | null;
+  /** 权限档位。 */
+  tier: SandboxTier;
+  /** 会话 id：写进审计，授权闸门也按它取档位。 */
+  sessionId: string | null;
+}
+
+/** 路径类参数名：参数名命中这些，参数值才按路径判。 */
+const PATH_ARG_NAMES = new Set([
+  'path',
+  'file',
+  'file_path',
+  'filepath',
+  'filename',
+  'dir',
+  'directory',
+  'folder',
+  'root',
+  'src',
+  'dst',
+  'source',
+  'destination',
+  'source_path',
+  'destination_path',
+  'input_path',
+  'output_path',
+  'target_path',
+  'absolute_path',
+  'working_dir',
+  'cwd',
+]);
+
+/** 会执行命令的工具名（按词比对：transform 这类词里藏着 rm，不能按子串判）。 */
+const EXEC_TOOL_WORDS = new Set([
+  'exec',
+  'execute',
+  'run',
+  'shell',
+  'command',
+  'bash',
+  'terminal',
+  'script',
+  'process',
+  'eval',
+]);
+
+/** 工具会不会写盘或执行命令。 */
+type McpEffect = 'read' | 'write' | 'exec';
+
+/** 工具名拆词：下划线、连字符与驼峰都算分隔。 */
+function toolWords(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^a-zA-Z0-9]+/)
+    .map((word) => word.toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * 这个工具实际会碰什么：只读、写盘，还是执行命令。
+ *
+ * 先看服务器自报的注解（readOnlyHint / destructiveHint），再看工具名里的词。
+ * 都没有就按会写对待：只读档下不能因为工具没报名字就放它写盘。
+ * shortcut: 只认注解与工具名里的执行词，服务器把读写语义藏在别的词里时只能一律按会写对待，
+ * 需要升级为按协议声明能力。
+ */
+function mcpEffect(tool: Tool): McpEffect {
+  if (tool.annotations?.readOnlyHint === true) return 'read';
+  if (tool.annotations?.destructiveHint === true) return 'exec';
+  if (toolWords(tool.name).some((word) => EXEC_TOOL_WORDS.has(word))) return 'exec';
+  return 'write';
+}
+
+/** 绝对路径：盘符、UNC 或以分隔符开头。 */
+function isAbsolutePath(value: string): boolean {
+  return /^(?:[a-zA-Z]:[\\/]|\\\\|[\\/])/.test(value);
+}
+
+/**
+ * 参数里的路径候选。
+ *
+ * MCP 工具的参数形状是模型给的 JSON Schema，各家服务器不一样：不能假定都有 path 参数，
+ * 只能按「这个工具实际会碰什么」找 —— 路径类参数名下的值，或文件类工具给的绝对路径。
+ */
+function collectPathArgs(tool: Tool, input: Record<string, unknown>, cwd: string): string[] {
+  const fileish = /file|path|dir|folder|disk/i.test(`${tool.name} ${tool.description ?? ''}`);
+  const found: string[] = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    if (value.includes('://')) continue; // URL 不是路径
+    const named = PATH_ARG_NAMES.has(key.toLowerCase());
+    if (!named && !(fileish && isAbsolutePath(value))) continue;
+    found.push(resolve(cwd, value));
+  }
+  return found;
+}
+
+/** 判定结果：拦下就带原因，放行时 blocked 为 null。 */
+interface McpGuardResult {
+  /** 审计里记的目标：路径优先，其次命令文本，最后是工具名。 */
+  target: string;
+  blocked: { code: string; message: string } | null;
+}
+
+/**
+ * MCP 工具调用前的判定：路径类参数过 checkPath，写盘与执行类过授权闸门。
+ *
+ * 审计在两处写：被拦下时立刻记（拦下也要可追溯），放行时在调用结束后记。
+ */
+async function guardMcpCall(
+  namespaced: string,
+  tool: Tool,
+  input: Record<string, unknown>,
+  context: McpGuardContext,
+): Promise<McpGuardResult> {
+  const roots = context.cwd ? [context.cwd] : [];
+  const effect = mcpEffect(tool);
+  const paths = context.cwd ? collectPathArgs(tool, input, context.cwd) : [];
+  const texts = Object.values(input).filter((value): value is string => typeof value === 'string');
+  const target = paths[0] ?? (texts.join(' ') || namespaced);
+  // 路径边界：只读类按读判，写盘与执行类按写判。
+  for (const path of paths) {
+    const decision = checkPath(context.tier, roots, path, effect === 'read' ? 'read' : 'write');
+    if (!decision.allowed) {
+      auditWrite({
+        sessionId: context.sessionId,
+        tool: namespaced,
+        target: path,
+        path,
+        allowed: false,
+        reason: decision.reason,
+      });
+      return {
+        target: path,
+        blocked: {
+          code: 'BLOCKED',
+          message: `MCP 工具 ${namespaced} 已被 TI Agent 拦截：${decision.reason}。允许的目录：${roots.join('、')}`,
+        },
+      };
+    }
+  }
+  // 执行类：命令文本过一遍命令判定（破坏性命令各档都禁，越界绝对路径按工作区档拦）。
+  if (effect === 'exec') {
+    for (const text of texts) {
+      const decision = roots.length
+        ? checkCommand(context.tier, roots, text)
+        : checkDestructiveCommand(text);
+      if (!decision.allowed) {
+        auditWrite({
+          sessionId: context.sessionId,
+          tool: namespaced,
+          target: text,
+          allowed: false,
+          reason: decision.reason,
+        });
+        return {
+          target: text,
+          blocked: {
+            code: 'BLOCKED',
+            message: `MCP 工具 ${namespaced} 已被 TI Agent 拦截：${decision.reason}`,
+          },
+        };
+      }
+    }
+  }
+  // 授权闸门：与内核自带工具同一套档位（写文件问 write，执行命令问 bash）。
+  try {
+    if (effect === 'exec') await confirmAction(context.sessionId, { kind: 'bash', target });
+    else if (effect === 'write') await confirmAction(context.sessionId, { kind: 'write', target });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : '未获批准';
+    auditWrite({
+      sessionId: context.sessionId,
+      tool: namespaced,
+      target,
+      allowed: false,
+      reason,
+    });
+    return { target, blocked: { code: 'BLOCKED', message: reason } };
+  }
+  return { target, blocked: null };
+}
+
 /** callTool 结果 → 模型侧载荷：文本合并、图像沿用 images 约定（run 循环摘出附图）。 */
 function toolResultPayload(sdk: McpSdk, result: CallToolResult) {
   const blocks = sdk.toLlmContent(result);
@@ -329,6 +527,7 @@ function toolResultPayload(sdk: McpSdk, result: CallToolResult) {
 export async function executeMcpTool(
   name: string,
   input: unknown,
+  context?: McpGuardContext,
 ): Promise<{ ok: boolean; result?: unknown; error?: { code: string; message: string } }> {
   syncFromConfigs();
   // 执行路由按 adopt 时登记的归一化名 → 服务器映射，不猜前缀（见 toolOwner 注释）。
@@ -371,10 +570,27 @@ export async function executeMcpTool(
   if (input !== undefined && input !== null && (typeof input !== 'object' || Array.isArray(input)))
     return { ok: false, error: { code: 'INVALID_INPUT', message: '工具参数必须是对象' } };
   const sdk = await loadMcpSdk();
+  const args = (input ?? {}) as Record<string, unknown>;
+  const started = Date.now();
+  // 权限判定与授权闸门：与内核自带工具同一套（没有会话上下文的内部调用不判边界，与 confirmAction(null) 一致）。
+  let target = name;
+  if (context) {
+    const guard = await guardMcpCall(name, tool, args, context);
+    target = guard.target;
+    if (guard.blocked) return { ok: false, error: guard.blocked };
+  }
   try {
-    const result = await entry.client.callTool(tool.name, (input ?? {}) as Record<string, unknown>);
+    const result = await entry.client.callTool(tool.name, args);
     if (result.isError) {
       const payload = toolResultPayload(sdk, result);
+      auditWrite({
+        sessionId: context?.sessionId ?? null,
+        tool: name,
+        target,
+        allowed: true,
+        reason: payload.text || `MCP 工具 ${name} 执行失败`,
+        durationMs: Date.now() - started,
+      });
       return {
         ok: false,
         error: {
@@ -383,8 +599,23 @@ export async function executeMcpTool(
         },
       };
     }
+    auditWrite({
+      sessionId: context?.sessionId ?? null,
+      tool: name,
+      target,
+      allowed: true,
+      durationMs: Date.now() - started,
+    });
     return { ok: true, result: toolResultPayload(sdk, result) };
   } catch (error) {
+    auditWrite({
+      sessionId: context?.sessionId ?? null,
+      tool: name,
+      target,
+      allowed: true,
+      reason: errorMessage(error),
+      durationMs: Date.now() - started,
+    });
     return {
       ok: false,
       error: {

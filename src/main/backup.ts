@@ -6,6 +6,7 @@ import type { BackupResult } from '../shared/backup';
 import { builtinSkillsDirectory } from './agent/skills';
 import { cacheDirectoryNames } from './cache';
 import { getDatabase } from './database';
+import { closeDatabase } from './database';
 import { checkWorkspaceSender } from './ipc';
 import { availablePath, storageDirectory } from './storage';
 
@@ -106,10 +107,82 @@ export async function exportUserData(window: BrowserWindow | null): Promise<Back
   return { status: 'exported', path: destination, skipped };
 }
 
+/**
+ * 从备份目录恢复：把备份里的应用数据、工作目录与技能放回原位。
+ *
+ * 存在的理由：数据格式对不上时（装了旧版本又升级）应用会拒绝打开数据库，
+ * 而用户除了「删库重开」没有别的路 —— 数据就那么没了。这里给一条能回来的路。
+ *
+ * 恢复前会先把当前数据挪到一边（不是删）：恢复完不对还能自己挪回去。
+ */
+export async function importUserData(window: BrowserWindow | null): Promise<BackupResult> {
+  const options = {
+    title: '选择备份目录',
+    buttonLabel: '从这里恢复',
+    properties: ['openDirectory'],
+  } satisfies Electron.OpenDialogOptions;
+  const picked = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options);
+  const parent = picked.filePaths[0];
+  if (picked.canceled || !parent) return { status: 'cancelled' };
+
+  // 备份目录自己带一层「应用数据」；用户可能选到它的上一层，两种都认。
+  const source = (await existsSync(join(parent, '应用数据', 'ti-agent.db')))
+    ? parent
+    : join(parent, backupFolderName(new Date()));
+  const sourceData = join(source, '应用数据');
+  if (!existsSync(join(sourceData, 'ti-agent.db')))
+    return { status: 'failed', reason: '这个目录里没有备份（找不到 应用数据/ti-agent.db）' };
+
+  const dataDirectory = app.getPath('userData');
+  const workspace = storageDirectory();
+  const skills = builtinSkillsDirectory();
+  // 当前数据先挪开：恢复失败时原样还在。
+  const stash = join(dataDirectory, `restore-stash-${Date.now()}`);
+  await mkdir(stash, { recursive: true });
+  const skipped: string[] = [];
+  try {
+    for (const entry of await readdir(dataDirectory)) {
+      if (entry.startsWith('restore-stash-')) continue;
+      try {
+        await cp(join(dataDirectory, entry), join(stash, entry), {
+          recursive: true,
+          filter: skipLinks,
+        });
+      } catch {
+        skipped.push(entry);
+      }
+    }
+    // 恢复要覆盖正在用的数据库文件：先把它关掉（应用随后需要重启）。
+    closeDatabase();
+    for (const entry of await readdir(sourceData)) {
+      await cp(join(sourceData, entry), join(dataDirectory, entry), {
+        recursive: true,
+        force: true,
+      });
+    }
+    if (existsSync(join(source, '工作目录')))
+      await cp(join(source, '工作目录'), workspace, { recursive: true, force: true });
+    if (existsSync(join(source, '技能')))
+      await cp(join(source, '技能'), skills, { recursive: true, force: true });
+  } catch (error) {
+    return {
+      status: 'failed',
+      reason: `恢复失败：${error instanceof Error ? error.message : String(error)}。本机原数据仍保留在 ${stash}`,
+    };
+  }
+  return { status: 'restored', path: source, skipped };
+}
+
 /** 导出只在条款接受页被调用：拒绝条款的用户也要能先把自己的数据拿走。 */
 export function registerBackupIpc() {
   ipcMain.handle('backup:export', (event) => {
     checkWorkspaceSender(event);
     return exportUserData(BrowserWindow.fromWebContents(event.sender));
+  });
+  ipcMain.handle('backup:import', (event) => {
+    checkWorkspaceSender(event);
+    return importUserData(BrowserWindow.fromWebContents(event.sender));
   });
 }

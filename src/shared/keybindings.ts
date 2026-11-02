@@ -5,8 +5,13 @@ export type ShortcutActionId =
   | 'new-project'
   | 'import-files'
   | 'global-search'
+  | 'new-chat'
+  | 'toggle-sidebar'
+  | 'focus-composer'
   | 'open-home'
   | 'open-timetable'
+  | 'open-todo'
+  | 'open-notifications'
   | 'open-settings'
   | 'zoom-in'
   | 'zoom-out'
@@ -54,9 +59,26 @@ export const shortcutActions: readonly ShortcutAction[] = [
     defaultKeys: 'Mod+O',
   },
   { id: 'global-search', scope: 'global', group: '文件', label: '全局搜索', defaultKeys: 'Mod+K' },
+  { id: 'new-chat', scope: 'global', group: '文件', label: '新建对话', defaultKeys: 'Mod+N' },
+  {
+    id: 'toggle-sidebar',
+    scope: 'global',
+    group: '视图',
+    label: '切换侧边栏',
+    defaultKeys: 'Mod+B',
+  },
+  {
+    id: 'focus-composer',
+    scope: 'global',
+    group: '视图',
+    label: '聚焦输入框',
+    defaultKeys: 'Mod+L',
+  },
   { id: 'open-home', scope: 'global', group: '导航', label: '首页', defaultKeys: 'Mod+1' },
   // 落到任务页（课表与定时两个页签都在那儿）：id 沿用旧名，用户存过的自定义键位不至于失效。
   { id: 'open-timetable', scope: 'global', group: '导航', label: '任务页', defaultKeys: 'Mod+3' },
+  { id: 'open-todo', scope: 'global', group: '导航', label: '待办', defaultKeys: 'Mod+T' },
+  { id: 'open-notifications', scope: 'global', group: '导航', label: '通知', defaultKeys: 'Alt+N' },
   { id: 'open-settings', scope: 'global', group: '导航', label: '设置', defaultKeys: 'Mod+,' },
   { id: 'zoom-in', scope: 'global', group: '视图', label: '放大', defaultKeys: 'Mod+=' },
   { id: 'zoom-out', scope: 'global', group: '视图', label: '缩小', defaultKeys: 'Mod+-' },

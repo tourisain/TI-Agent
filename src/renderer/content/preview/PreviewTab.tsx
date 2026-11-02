@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { Button } from '../../components/ui/button';
 import { useRootFontSize } from '../../lib/root-font-size';
 import { sanitizeHtml } from '../../lib/sanitize-html';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 import type { TabId } from '../../../shared/layout';
 import { CodeViewer } from './CodeViewer';
@@ -61,6 +61,13 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
   const scrollKey = `${tabId}:${groupId}`;
   const scroll = scrollMemory.get(scrollKey) ?? 0;
   const onScroll = (top: number) => scrollMemory.set(scrollKey, top);
+  // 标签关掉就把阅读位置丢掉：这个 Map 只增不减，开过的标签多了就一直占着。
+  useEffect(
+    () => () => {
+      scrollMemory.delete(scrollKey);
+    },
+    [scrollKey],
+  );
 
   const load = () => {
     // 首次加载失败用占位错误（带重试）；已加载后的重读失败走浮窗，不打断当前内容。
@@ -75,8 +82,9 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
         else
           showToast({
             variant: 'error',
-            title: '重新读取文件失败',
+            title: errorTitle.refresh,
             description: errorText(cause),
+            action: { label: '重试', onClick: () => load() },
           });
       },
     );

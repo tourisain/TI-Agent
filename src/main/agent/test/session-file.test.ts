@@ -44,6 +44,30 @@ describe('inspectSessionFile', () => {
     expect(status.readable).toBe(true);
     expect(status.note).toContain('损坏');
   });
+
+  it('长会话只看尾部：末尾半截照样认得出来', () => {
+    const file = join(dir, 'big.jsonl');
+    // 超过尾部窗口（64 KB）：这时整份读就太贵了。
+    const many = line({ type: 'message', id: 'x', text: 'y'.repeat(200) }).repeat(500);
+    writeFileSync(file, many + '{"type":"mess');
+    const status = inspectSessionFile(file);
+    expect(status.truncated).toBe(true);
+    expect(status.malformed).toBe(1);
+    // 修完：前面的消息一条不少，半截没了。
+    expect(repairSessionFile(file).truncated).toBe(false);
+    const fixed = readFileSync(file, 'utf8');
+    expect(fixed.length).toBe(many.length);
+    expect(fixed.endsWith('\n')).toBe(true);
+  });
+
+  it('长会话没坏时不动它', () => {
+    const file = join(dir, 'big-ok.jsonl');
+    const many = line({ type: 'message', id: 'x', text: 'y'.repeat(200) }).repeat(500);
+    writeFileSync(file, many);
+    expect(inspectSessionFile(file)).toMatchObject({ truncated: false, malformed: 0 });
+    expect(repairSessionFile(file).truncated).toBe(false);
+    expect(readFileSync(file, 'utf8')).toBe(many);
+  });
 });
 
 describe('repairSessionFile', () => {

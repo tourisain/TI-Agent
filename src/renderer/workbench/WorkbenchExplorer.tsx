@@ -251,6 +251,30 @@ export function WorkbenchExplorer({
     else onAction(action, id);
   };
 
+  // 资料页文件树为空时的引导：一行说明 + 两个能立刻上手的动作（新建与导入都走既有入口）。
+  // 只在通用工作台出现：项目工作台的树是项目内部内容，按项目加载前会短暂为空，不在这里下结论。
+  const fileTreeEmpty =
+    projectId !== null ? null : query.trim() ? (
+      <p className="px-3 py-6 text-center text-13 text-ink-3">没有匹配的文件</p>
+    ) : (
+      <div className="grid justify-items-center gap-1.5 px-3 py-6 text-center">
+        <p className="text-13 text-ink-2">还没有文件</p>
+        <p className="text-2xs leading-relaxed text-ink-3">
+          新建一个文件，或把本地文件导入进来，它们会出现在这里。
+        </p>
+        <div className="mt-1 grid w-full gap-1">
+          <Button onClick={() => startCreate('file', null)} size="sm">
+            <FilePlus2 />
+            新建文件
+          </Button>
+          <Button onClick={() => importFromDialog(null)} size="sm" variant="secondary">
+            <FileInput />
+            导入本地文件
+          </Button>
+        </div>
+      </div>
+    );
+
   // 窄屏抽屉只看 mobileOpen：忽略宽屏折叠残留，否则折叠目录后缩窗会永远打不开目录。
   const visible = narrow ? mobileOpen : !collapsed;
   // 视口钳制：目录渲染宽度不超过视口约 28%（下限 200），窄窗口下给内容区保留可用宽度；
@@ -259,7 +283,7 @@ export function WorkbenchExplorer({
   const sectionClass = 'flex h-8 items-center gap-1 px-3 text-xs font-medium text-ink-3';
   // 区块小标题：比组头浅一档的分层提示（同步 / 文件两区），纯展示不可交互；归档区靠底部
   // 分隔线 + 自身组头分层，不另加小标题以免与"归档"组头文字重复。
-  const eyebrowClass = 'px-3 pt-3 pb-1 text-2xs font-medium tracking-wider text-ink-3/70';
+  const eyebrowClass = 'px-3 pt-3 pb-1 text-2xs font-medium tracking-wider text-ink-3';
   const chevron = (open: boolean) => (
     <ChevronRight
       className={cn(
@@ -506,6 +530,7 @@ export function WorkbenchExplorer({
               {visible && (
                 <ProjectFileTree
                   canDrop={(dragId, targetId) => !isDescendant(entries, targetId, dragId)}
+                  emptyState={fileTreeEmpty}
                   entries={entries}
                   expanded={expanded}
                   pending={pending}

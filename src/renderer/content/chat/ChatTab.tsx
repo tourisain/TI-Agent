@@ -15,7 +15,7 @@ import { useNavigationStore } from '../../navigation/view';
 import { updateSession, useSessions } from '../../sessions/store';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { openTarget } from '../../workbench/open-target';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { reviewTabId } from '../review/tab-id';
 
 /** 解析 chat:{sessionId} 标签键；无效载荷返回 null。 */
@@ -255,7 +255,11 @@ const ChatSessionView = memo(function ChatSessionView({
                 navigation.openGeneralChat(true);
             })
             .catch((error) => {
-              showToast({ variant: 'error', title: '归档失败', description: errorText(error) });
+              showToast({
+                variant: 'error',
+                title: errorTitle.archive,
+                description: errorText(error),
+              });
             });
         }}
         onOpenChange={setSessionsOpen}

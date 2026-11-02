@@ -5,7 +5,7 @@ import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
 import { useUpdateState, runUpdateAction } from './update';
 import { useRuns } from '../../sessions/runs';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 
 export function UpdatePrompt() {
@@ -80,7 +80,7 @@ export function UpdatePrompt() {
                     } catch (cause) {
                       showToast({
                         variant: 'error',
-                        title: '退出失败',
+                        title: errorTitle.exit,
                         description: errorText(cause),
                       });
                       return false;

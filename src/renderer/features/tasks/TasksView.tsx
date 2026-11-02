@@ -7,7 +7,7 @@ import { DesktopOnlyNotice } from '../../components/ui/desktop-only-notice';
 import { Switch } from '../../components/ui/beautifului/atoms/Switch';
 import { cn } from '../../lib/utils';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { TaskDialog } from './TaskDialog';
 import { formatMoment, scheduleText } from './task-format';
 
@@ -64,7 +64,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
       await api.setEnabled(task.id, enabled);
       await refresh();
     } catch (reason) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(reason) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(reason) });
     }
   };
 
@@ -73,7 +73,7 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
       await api.remove(task.id);
       await refresh();
     } catch (reason) {
-      showToast({ variant: 'error', title: '删除失败', description: errorText(reason) });
+      showToast({ variant: 'error', title: errorTitle.delete, description: errorText(reason) });
     }
   };
 

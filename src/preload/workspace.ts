@@ -1,5 +1,6 @@
 import { webUtils } from 'electron';
 import type {
+  ImportProgressEvent,
   OfficeExportEvent,
   ProjectGitStatus,
   WorkspaceApi,
@@ -44,6 +45,9 @@ export const workspace = {
   onOfficeExportProgress: (listener: (event: OfficeExportEvent) => void) =>
     on<OfficeExportEvent>('workspace:export-office-progress', listener),
   importFiles: (parentId: string | null) => invoke('workspace:import-files', parentId),
+  onImportProgress: (listener: (event: ImportProgressEvent) => void) =>
+    on<ImportProgressEvent>('workspace:import-progress', listener),
+  cancelImport: () => invoke('workspace:cancel-import'),
   importProjectFolder: () => invoke('workspace:import-project-folder'),
   importRemoteProject: (remoteId: string, path: string, name?: string) =>
     invoke('workspace:import-remote-project', remoteId, path, name),

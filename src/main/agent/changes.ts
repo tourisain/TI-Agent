@@ -97,7 +97,15 @@ async function command(cwd: string, executable: string, args: string[]) {
   ).stdout;
 }
 
-async function repository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
+/**
+ * 仓库根目录的进程内记忆。
+ *
+ * `git rev-parse --show-toplevel` 一次 spawn 要几十毫秒，而同一个 cwd 的仓库根
+ * 不会变 —— 记下来，别每回都问 git。
+ */
+const repoRoots = new Map<string, { root: string | null; missing: boolean }>();
+
+async function resolveRepository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
   await realpath(cwd);
   try {
     return {
@@ -111,6 +119,14 @@ async function repository(cwd: string): Promise<{ root: string | null; missing: 
       return { root: null, missing: false };
     throw error;
   }
+}
+
+async function repository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
+  const cached = repoRoots.get(cwd);
+  if (cached) return cached;
+  const result = await resolveRepository(cwd);
+  repoRoots.set(cwd, result);
+  return result;
 }
 
 /** 仓库文件清单（相对路径）：git ls-files 优先（天然遵守 .gitignore），否则用 rg 兜底。 */
@@ -134,6 +150,8 @@ export interface ProjectFileList {
  *
  * git ls-files 优先（天然遵守 .gitignore），失败时退回 rg 兜底 —— 两条路都失败才叫失败，
  * 不能让大仓库因为一条命令超时就变成「空仓库」。
+ *
+ * 清单每次都重新列：变更检测靠它比对，旧的清单会把刚写的文件当成没发生。
  */
 export async function projectFileList(
   cwd: string,

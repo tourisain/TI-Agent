@@ -1,17 +1,12 @@
 // 会话行为统计：工具调用、检索命中与三种缺页。
 //
-// 统计属于「用量与成本」试验功能：子项没开时一个数都不记。
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const experiments = vi.hoisted(() => ({ enabled: true }));
-
-vi.mock('../../settings/prefs', () => ({ experimentEnabled: () => experiments.enabled }));
+// 计数一直记（只在内存里）：开着的时候数字才是真的。
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { behaviorOf, clearBehavior, countGap, countSearch, countTool } from '../session-stats';
 
 beforeEach(() => {
   clearBehavior('s1');
-  experiments.enabled = true;
 });
 
 describe('会话行为统计', () => {
@@ -46,12 +41,11 @@ describe('会话行为统计', () => {
     expect(behaviorOf('s1')).toEqual({ tools: 0, searches: 0, hits: 0, gaps: 0 });
   });
 
-  it('试验功能没开时一个数都不记', () => {
-    experiments.enabled = false;
+  it('计数不挂在试验开关上：开着的时候数字才是真的', () => {
     countTool('s1');
     countSearch('s1', 3);
     countSearch('s1', 0);
     countGap('s1');
-    expect(behaviorOf('s1')).toEqual({ tools: 0, searches: 0, hits: 0, gaps: 0 });
+    expect(behaviorOf('s1')).toEqual({ tools: 1, searches: 2, hits: 1, gaps: 2 });
   });
 });

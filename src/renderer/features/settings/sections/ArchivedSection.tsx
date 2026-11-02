@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '../../../components/ui/select';
 import { errorText, useWorkspaceStore } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { refreshSessionLists, useSessions, updateSession } from '../../../sessions/store';
 import { useNavigationStore } from '../../../navigation/view';
 import { SectionHeader } from '../SectionHeader';
@@ -93,7 +93,7 @@ export function ArchivedSection() {
     } catch (cause) {
       showToast({
         variant: 'error',
-        title: remove ? '删除失败' : '恢复失败',
+        title: remove ? errorTitle.delete : errorTitle.restore,
         description: errorText(cause),
       });
     } finally {
@@ -114,7 +114,7 @@ export function ArchivedSection() {
       await refreshSessionLists();
       setConfirm(null);
     } catch (cause) {
-      showToast({ variant: 'error', title: '删除失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.delete, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

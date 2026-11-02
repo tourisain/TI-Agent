@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { ChatMediaView } from '../../shared/api';
@@ -168,8 +169,13 @@ export function releaseChatAttachments(ids: readonly string[]): void {
 /** 清理宽限：刚放进来的附件先留一天 —— 草稿里的附件还没进会话，删了就丢了。 */
 const GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** 删除没有被任何会话引用的图片/文档文件；引用记在 Pi 会话用户消息元数据里。 */
-export function gcChatMedia(): void {
+/**
+ * 删除没有被任何会话引用的图片/文档文件；引用记在 Pi 会话用户消息元数据里。
+ *
+ * 异步：这里要把全部历史会话文件读一遍（长的会话文件几十 MB），放在启动关键路径上
+ * 会把「窗口已创建但主进程卡住」的时间拉长。改成异步后启动不等它。
+ */
+export async function gcChatMedia(): Promise<void> {
   const referenced = new Set<string>();
   const rows = getDatabase().prepare("SELECT file FROM sessions WHERE file != ''").all() as {
     file: string;
@@ -177,7 +183,8 @@ export function gcChatMedia(): void {
   for (const { file } of rows) {
     if (!existsSync(file)) continue;
     // 图片 id 只出现在该会话用户消息的元数据里：按 UUID 形状整文件匹配即可。
-    for (const [id] of readFileSync(file, 'utf8').matchAll(
+    const text = await readFile(file, 'utf8');
+    for (const [id] of text.matchAll(
       /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
     ))
       referenced.add(id);

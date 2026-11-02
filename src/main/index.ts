@@ -289,7 +289,8 @@ app
     registerUpdateIpc();
     initializeNotifications();
     // 回收未被任何会话引用的内联图片（上次运行遗留的草稿图片等）。
-    gcChatMedia();
+    // 不 await：这里要把全部历史会话文件读一遍，放在启动关键路径上会把白屏拉长。
+    void gcChatMedia();
     // 收走上次退出时留下的运行状态：哪些会话的最后一轮没跑完。
     recoverInterruptedSessions();
     if (!smokeTest) {

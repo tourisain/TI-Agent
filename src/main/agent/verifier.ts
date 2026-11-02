@@ -24,6 +24,13 @@ export interface VerifyStep {
   passed: boolean;
   /** 输出（只留尾部，长的在前面）。 */
   output: string;
+  /**
+   * 是否阻塞：阻塞的检查没过就回头让模型改。
+   *
+   * lint 是非阻塞的 —— 它常常又慢又吵，回头改到它过为止会耗掉整轮预算；
+   * 跑一遍是为了让结果为真（而不是「没跑就说过了」），报告给用户即可。
+   */
+  blocking: boolean;
 }
 
 export interface VerifyResult {
@@ -47,7 +54,7 @@ export const VERIFY_MAX_ROUNDS = 2;
 /**
  * 认项目的验证命令（可多条）。
  *
- * Node 项目看 package.json 的脚本：测试与类型检查最值钱，lint 常常又慢又吵，先不跑。
+ * Node 项目看 package.json 的脚本：测试与类型检查最值钱。
  * Python 看 pytest，Go 看 go test，Rust 看 cargo test。
  */
 export function detectVerifyCommands(cwd: string): string[] {
@@ -56,11 +63,7 @@ export function detectVerifyCommands(cwd: string): string[] {
     try {
       const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { scripts?: Record<string, string> };
       const scripts = pkg.scripts ?? {};
-      const manager = existsSync(join(cwd, 'pnpm-lock.yaml'))
-        ? 'pnpm'
-        : existsSync(join(cwd, 'yarn.lock'))
-          ? 'yarn'
-          : 'npm';
+      const manager = packageManagerOf(cwd);
       const commands: string[] = [];
       for (const name of ['test', 'typecheck', 'check']) {
         if (!scripts[name]) continue;
@@ -76,6 +79,31 @@ export function detectVerifyCommands(cwd: string): string[] {
   if (existsSync(join(cwd, 'go.mod'))) return ['go test ./...'];
   if (existsSync(join(cwd, 'Cargo.toml'))) return ['cargo test'];
   return [];
+}
+
+/** 项目的包管理器：看锁文件。 */
+function packageManagerOf(cwd: string): string {
+  if (existsSync(join(cwd, 'pnpm-lock.yaml'))) return 'pnpm';
+  if (existsSync(join(cwd, 'yarn.lock'))) return 'yarn';
+  return 'npm';
+}
+
+/**
+ * 项目的 lint 命令（单独一条，非阻塞）。
+ *
+ * 以前评分器把「跑过 lint」也算成「验证过」，而验证器自己从不跑 lint ——
+ * 台账显示「验证过」时，lint 其实从没执行过。跑一遍（不阻塞）让结果为真。
+ */
+export function detectLintCommand(cwd: string): string | null {
+  const pkgFile = join(cwd, 'package.json');
+  if (!existsSync(pkgFile)) return null;
+  try {
+    const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { scripts?: Record<string, string> };
+    if (!pkg.scripts?.lint) return null;
+    return `${packageManagerOf(cwd)} run lint`;
+  } catch {
+    return null;
+  }
 }
 
 /** 认一条验证命令（只要第一条）：给只想知道「这个项目能不能验」的地方用。 */
@@ -115,6 +143,7 @@ function runCommand(
   command: string,
   timeoutMs: number,
   sessionId: string | null,
+  blocking: boolean,
 ): Promise<VerifyStep> {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -144,7 +173,7 @@ function runCommand(
           exitCode: code,
           durationMs: Date.now() - started,
         });
-        resolve({ command, code, passed: code === 0, output });
+        resolve({ command, code, passed: code === 0, output, blocking });
       },
     );
   });
@@ -179,10 +208,13 @@ export async function runVerifier(
     return null;
   }
   const sessionId = options.sessionId ?? null;
-  const steps = await Promise.all(
-    commands.map((command) => runCommand(shell, cwd, command, timeoutMs, sessionId)),
-  );
-  const failed = steps.filter((step) => !step.passed);
+  // lint 单独一条、非阻塞：跑一遍让「验证过」为真，但不让模型为了 lint 反复改。
+  const lint = detectLintCommand(cwd);
+  const steps = await Promise.all([
+    ...commands.map((command) => runCommand(shell, cwd, command, timeoutMs, sessionId, true)),
+    ...(lint ? [runCommand(shell, cwd, lint, timeoutMs, sessionId, false)] : []),
+  ]);
+  const failed = steps.filter((step) => step.blocking && !step.passed);
   return {
     steps,
     passed: failed.length === 0,

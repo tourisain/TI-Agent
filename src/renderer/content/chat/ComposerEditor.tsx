@@ -407,7 +407,12 @@ export function ComposerEditor({
           hero ? heroTheme : [],
           syntaxHighlighting(codeHighlightStyle),
           syntaxHighlighting(markdownHighlightStyle),
-          EditorView.contentAttributes.of({ 'aria-label': '发送给 TI Agent', spellcheck: 'false' }),
+          EditorView.contentAttributes.of({
+            'aria-label': '发送给 TI Agent',
+            spellcheck: 'false',
+            // 稳定标记：全局快捷键「聚焦输入框」靠它找到当前可见的编辑器。
+            'data-ti-agent-composer': '',
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) handlers.current.onChange(update.state.doc.toString());
             if (update.docChanged || update.selectionSet)

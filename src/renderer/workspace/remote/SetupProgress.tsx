@@ -140,10 +140,10 @@ export function SetupProgress({
             <li
               className={cn(
                 'flex items-center gap-1',
-                status === 'pending' && 'text-ink-3/60',
+                status === 'pending' && 'text-ink-3',
                 status === 'running' && 'font-medium text-ink',
                 status === 'done' && 'text-ink-2',
-                status === 'skipped' && 'text-ink-3/60',
+                status === 'skipped' && 'text-ink-3',
                 status === 'failed' && 'font-medium text-red',
               )}
               key={step}

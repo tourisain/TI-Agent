@@ -37,3 +37,17 @@ it('挂载聚焦面板时阻止祖先滚动（preventScroll）', () => {
   expect(index).toBeGreaterThanOrEqual(0);
   expect(focusSpy.mock.calls[index]).toEqual([{ preventScroll: true }]);
 });
+
+// Radix Dialog 自带焦点陷阱与焦点归还：Tab 不会跑出面板，关闭后焦点回到原处。
+it('面板是对话框语义（role/aria-modal 齐）', () => {
+  act(() => {
+    root.render(
+      <TodoSheet label="待办详情" title="作业一" onClose={() => {}}>
+        <p>内容</p>
+      </TodoSheet>,
+    );
+  });
+  const section = host.querySelector('section[aria-label="待办详情"]');
+  expect(section?.getAttribute('role')).toBe('dialog');
+  expect(section?.getAttribute('aria-modal')).toBe('true');
+});

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { FileUp, Sparkles } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 
 /**
@@ -54,7 +54,7 @@ export function TimetableImportDialog({
         ...(image ? { image } : {}),
       });
       if (!result.ok) {
-        showToast({ variant: 'error', title: '导入失败', description: result.error });
+        showToast({ variant: 'error', title: errorTitle.import, description: result.error });
         return;
       }
       showToast({

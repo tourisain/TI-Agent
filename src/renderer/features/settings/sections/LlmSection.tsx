@@ -28,7 +28,7 @@ import {
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 
 type Detail = { mode: 'create' } | { mode: 'edit'; id: string };
@@ -653,7 +653,7 @@ function ProviderDetail({
       }
       onSaved(saved);
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     }
   };
 
@@ -789,22 +789,28 @@ function ProviderDetail({
             value={name}
           />
         </label>
-        <label className="grid gap-2 text-13">
-          API 地址
-          <Input
-            autoComplete="off"
-            onBlur={() => persistIfChanged()}
-            onChange={(event) => {
-              formRef.current.baseUrl = event.target.value;
-              setBaseUrl(event.target.value);
-              invalidateDetection();
-            }}
-            placeholder="https://api.example.com/v1"
-            required
-            type="url"
-            value={baseUrl}
-          />
-        </label>
+        <div className="grid gap-2">
+          <label className="grid gap-2 text-13">
+            API 地址
+            <Input
+              autoComplete="off"
+              onBlur={() => persistIfChanged()}
+              onChange={(event) => {
+                formRef.current.baseUrl = event.target.value;
+                setBaseUrl(event.target.value);
+                invalidateDetection();
+              }}
+              placeholder="https://api.example.com/v1"
+              required
+              type="url"
+              value={baseUrl}
+            />
+          </label>
+          <p className="text-xs leading-relaxed text-ink-3">
+            只支持 OpenAI 兼容的对话接口：地址填 OpenAI 兼容端点（一般带 /v1）；原生 Anthropic /
+            Gemini 端点不直连，需要经兼容网关接入。
+          </p>
+        </div>
         <div className="grid gap-2 text-13">
           <div className="flex items-center justify-between">
             <span>API Key</span>

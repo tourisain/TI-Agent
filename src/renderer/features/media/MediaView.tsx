@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { DesktopOnlyNotice } from '../../components/ui/desktop-only-notice';
 import { cn, formatBytes } from '../../lib/utils';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 
 export function MediaView() {
   if (!window.tiAgent) {
@@ -77,7 +77,7 @@ function DesktopMediaView() {
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
-        showToast({ variant: 'error', title: '无法预览该文件', description: errorText(reason) });
+        showToast({ variant: 'error', title: errorTitle.open, description: errorText(reason) });
       });
     return () => {
       cancelled = true;
@@ -93,7 +93,7 @@ function DesktopMediaView() {
     try {
       await api.open(item.id);
     } catch (reason) {
-      showToast({ variant: 'error', title: '无法打开该文件', description: errorText(reason) });
+      showToast({ variant: 'error', title: errorTitle.open, description: errorText(reason) });
     }
   };
 
@@ -200,7 +200,7 @@ function DesktopMediaView() {
             <div className="grid justify-items-center gap-2 text-center">
               <MonitorPlay aria-hidden className="size-7 text-ink-3 opacity-45" />
               <p className="text-13 text-ink-3">从左侧选择一个视频或图片</p>
-              <p className="text-xs text-ink-3/80">可以在应用内预览，也可以用系统默认应用打开</p>
+              <p className="text-xs text-ink-3">可以在应用内预览，也可以用系统默认应用打开</p>
             </div>
           </div>
         )}

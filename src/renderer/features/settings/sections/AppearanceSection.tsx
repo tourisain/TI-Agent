@@ -29,7 +29,7 @@ import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 
 const themes: Array<{ id: ThemePreference; label: string; labelKey: string }> = [
   { id: 'light', label: '浅色', labelKey: 'appearance.theme.light' },
@@ -78,7 +78,7 @@ function ThemePreview({ mode }: { mode: ThemePreference }) {
 }
 
 // 每个外观选项（主题/图标/缩放/字号）独立的写入状态：互不阻塞，失败经 toast 提示。
-function useOptionSave(errorTitle = '保存失败') {
+function useOptionSave(failureTitle: string = errorTitle.save) {
   const [busy, setBusy] = useState(false);
   const save = async (operation: () => Promise<void>) => {
     if (busy) return;
@@ -86,7 +86,7 @@ function useOptionSave(errorTitle = '保存失败') {
     try {
       await operation();
     } catch (cause) {
-      showToast({ variant: 'error', title: errorTitle, description: errorText(cause) });
+      showToast({ variant: 'error', title: failureTitle, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

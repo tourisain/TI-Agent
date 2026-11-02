@@ -6,7 +6,7 @@ import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText, useWorkspaceStore } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 
 /** 重置后的默认布局：单组空标签（workbench 的 createDefaultLayout 同构）。 */
 const defaultLayout: WorkbenchLayout = {
@@ -46,7 +46,7 @@ export function WorkspaceSection() {
       setResetConfirm(false);
       showToast({ variant: 'success', title: '布局已重置', description: '下次进入该项目时生效。' });
     } catch (cause) {
-      showToast({ variant: 'error', title: '重置失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.reset, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

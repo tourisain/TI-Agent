@@ -16,6 +16,7 @@ import type { BashOperations, ToolDefinition } from '@earendil-works/pi-coding-a
 import { loadPi } from './pi';
 import { auditWrite, hashOf } from './audit';
 import { writeFileAtomic } from './atomic-write';
+import { editFailureHints } from './edit-hints';
 import { checkCommand, checkCommandUrls, checkPath } from './permissions';
 import { confirmAction } from './approval';
 import type { SandboxTier } from '../../shared/permissions';
@@ -458,6 +459,38 @@ export function guardPathTool(tool: ToolDefinition, context: SandboxContext): To
 }
 
 /**
+ * 给编辑工具补上失败候选。
+ *
+ * 内核的 edit 只丢一句「Found N occurrences」/「Could not find the exact text」，
+ * 模型不知道该改哪一处，只能重读整个文件再猜 —— 补上候选行号与片段，
+ * 它就能直接多带几行上下文重试。
+ */
+function guardEditTool(tool: ToolDefinition, context: SandboxContext): ToolDefinition {
+  const roots = rootsOf(context);
+  return {
+    ...tool,
+    execute: async (toolCallId, params, signal, onUpdate, ctx) => {
+      try {
+        return await tool.execute(toolCallId, params, signal, onUpdate, ctx);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/occurrences of|Could not find/.test(message)) throw error;
+        const input = params as { path?: string; edits?: { oldText?: string }[] };
+        const target = input.path;
+        const oldText = input.edits?.[0]?.oldText;
+        if (!target || !oldText) throw error;
+        const decision = checkPath(context.tier, roots, resolve(context.cwd, target));
+        if (!decision.allowed) throw error;
+        const content = await readFile(resolve(context.cwd, target), 'utf8');
+        const hints = editFailureHints(content, oldText);
+        if (!hints) throw error;
+        throw new Error(`${message}\n${hints}`);
+      }
+    },
+  };
+}
+
+/**
  * 宿主自带的四个工具：内核的默认实现（schema、输出、渲染都一样），
  * 只把执行换成带权限与审计的版本。自定义工具按名字覆盖内置工具，
  * 所以模型看到的工具描述不变。
@@ -483,9 +516,12 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
       mkdir: (dir: string) => mkdir(dir, { recursive: true }).then(() => {}),
     },
   });
-  const edit = pi.createEditToolDefinition(context.cwd, {
-    operations: sandboxWriteOperations(context),
-  });
+  const edit = guardEditTool(
+    pi.createEditToolDefinition(context.cwd, {
+      operations: sandboxWriteOperations(context),
+    }) as unknown as ToolDefinition,
+    context,
+  );
   // grep / find / ls 也走一遍路径判定：内核默认实现只解析路径、不查允许根。
   const grep = guardPathTool(
     pi.createGrepToolDefinition(context.cwd) as unknown as ToolDefinition,

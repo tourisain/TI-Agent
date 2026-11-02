@@ -6,7 +6,7 @@ import { StatusPill } from '../../../components/ui/beautifului/atoms/StatusPill'
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import {
   DEFAULT_SANDBOX_TIER,
   SANDBOX_TIERS,
@@ -80,7 +80,7 @@ export function SandboxSection() {
         description: '新开的会话按新档位执行；已经开着的会话仍沿用旧档位。',
       });
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -98,7 +98,7 @@ export function SandboxSection() {
         description: '新开的会话按新档位执行；系统不支持时会自动退回低完整性档。',
       });
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -118,7 +118,7 @@ export function SandboxSection() {
       });
       void refresh();
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

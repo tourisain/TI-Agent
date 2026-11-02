@@ -45,7 +45,7 @@ import {
   setSessionApprovalMode,
   setSessionModel,
   subscribeChat,
-  updateSessionVisibility,
+  updateSession,
 } from './session';
 import { registerPackagesIpc } from './packages-ipc';
 import {
@@ -171,10 +171,14 @@ export function registerAgentIpc() {
   sessionHandle('create', (id, scope) => newSession(projectId.parse(id), chatScope.parse(scope)));
   sessionHandle('archived', () => archivedSessions());
   sessionHandle('update', (id, patch) =>
-    updateSessionVisibility(
+    updateSession(
       uuid.parse(id),
       z
-        .object({ archived: z.boolean().optional(), pinned: z.boolean().optional() })
+        .object({
+          archived: z.boolean().optional(),
+          pinned: z.boolean().optional(),
+          title: z.string().trim().min(1).max(60).optional(),
+        })
         .strict()
         .parse(patch),
     ),

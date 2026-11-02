@@ -211,6 +211,7 @@ export type {
   WorkspaceCreateInput,
   WorkspaceApi,
   ProjectGitStatus,
+  ImportProgressEvent,
 } from './workspace';
 export { workspaceArchiveId } from './workspace';
 

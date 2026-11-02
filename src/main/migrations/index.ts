@@ -18,7 +18,7 @@ const touchedFiles = ['ti-agent.db', 'llm-providers.bin'];
 export class UnsupportedDataVersionError extends Error {
   constructor(version: number) {
     super(
-      `本机数据来自过旧的 TI Agent 版本（数据格式 v${version}），无法自动升级。请先备份数据目录，再删除其中的 ti-agent.db 后重新打开。`,
+      `本机数据来自过旧的 TI Agent 版本（数据格式 v${version}），无法自动升级。请在条款页用「从备份恢复」把旧数据放回，或把数据目录改名后重新打开（会从空白数据开始）。`,
     );
     this.name = 'UnsupportedDataVersionError';
   }
@@ -48,11 +48,15 @@ export function runMigrations(context: MigrationContext, target: number): number
         return file;
       });
     try {
-      for (const step of steps)
-        db.transaction(() => {
-          step.run(db, context);
+      for (const step of steps) {
+        // 迁移返回的动作在事务提交之后才跑：写盘等回滚不了的副作用不能夹在事务中间。
+        const afterCommit = db.transaction(() => {
+          const task = step.run(db, context);
           db.pragma(`user_version = ${step.from + 1}`);
+          return task;
         })();
+        if (typeof afterCommit === 'function') afterCommit();
+      }
     } catch (error) {
       db.close();
       for (const file of backups) copyFileSync(`${file}.migrating`, file);

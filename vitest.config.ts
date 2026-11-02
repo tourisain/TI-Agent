@@ -9,6 +9,8 @@ export default defineConfig({
     ),
   },
   test: {
+    // 这些用例会真起子进程（验证器跑 npm/pnpm、检查点动 git），全量并发时单例耗时会被压到默认 5s 以上。
+    testTimeout: 20000,
     // 单元测试不启动 Electron，也需能找到应用随包分发的搜索工具。
     env: {
       PATH: [

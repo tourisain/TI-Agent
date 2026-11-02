@@ -23,7 +23,7 @@ import {
 } from './timetable-format';
 import type { CalendarItemDetail } from './WeekCalendar';
 import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 import { cn } from '../../lib/utils';
 
@@ -54,7 +54,7 @@ export function EventDetailDialog({
     } catch (reason) {
       setDeleting(false);
       setConfirming(false);
-      showToast({ variant: 'error', title: '删除事件失败', description: errorText(reason) });
+      showToast({ variant: 'error', title: errorTitle.delete, description: errorText(reason) });
     }
   };
 

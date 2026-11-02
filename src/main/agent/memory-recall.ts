@@ -12,7 +12,7 @@
  * 工作集仍按模型窗口走、更早的历史完整留在记录里，模型按需召回 ——
  * 与 Anthropic 的服务端压缩、Letta/MemGPT 的虚拟上下文同一思路。
  */
-import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { getDatabase } from '../database';
 import { getContextBudget } from '../settings/prefs';
@@ -30,15 +30,20 @@ export interface TranscriptMessage {
 
 /** 单次召回返回给模型的文本上限（token）：够用又不至于把工作集吃掉。 */
 const RECALL_TOKEN_BUDGET = 8000;
-/** 单条消息的正文上限：一条超长日志不必整段塞回上下文。 */
-const MESSAGE_TEXT_LIMIT = 2000;
 /**
- * 记录大于这个大小时只读尾部。
+ * 单条消息正文留多少字符。
  *
- * 召回的窗口本来就只是最近的一段（更老的是超预算的部分），整份读进来既慢又没用；
- * 12M 档位的会话记录能有几十 MB，一次检索不该为此把内存吃满。
+ * 一条超长日志不必整段塞回上下文，但截得太狠会「找到了却在正文里看不到」——
+ * 2000 字符只够两三千字，报错原文与关键结论经常正好被砍在后面。
  */
-const TAIL_BYTES = 16 * 1024 * 1024;
+const MESSAGE_TEXT_LIMIT = 12000;
+/**
+ * 索引时一次读多少字节。
+ *
+ * 分段读而不是整份读进来：12M 档位的会话记录能有几十 MB，整份读会同时占着
+ * 原始字符串和解析后的数组。
+ */
+const SEGMENT_BYTES = 1024 * 1024;
 
 /** token 估算：字符数 / 4（内核 estimateTokens 的同一口径）。 */
 export function estimateTokens(text: string): number {
@@ -91,24 +96,42 @@ function messageText(message: unknown): string {
   return parts.join('\n');
 }
 
-/** 读记录正文：超过 TAIL_BYTES 只取尾部（并从第一个完整行开始）。 */
-function readRecord(file: string): string {
+/**
+ * 逐行读记录：整份都过。
+ *
+ * 之前只读尾部 16 MB，16 MB 之前的历史压根没进过索引，模型怎么搜都搜不到。
+ * 现在从头到尾分段扫，原始字符串不整份留在内存里。
+ */
+function* recordLines(file: string): Generator<string> {
+  let handle: number | undefined;
   try {
+    handle = openSync(file, 'r');
     const size = statSync(file).size;
-    if (size <= TAIL_BYTES) return readFileSync(file, 'utf8');
-    const handle = openSync(file, 'r');
-    try {
-      const buffer = Buffer.alloc(TAIL_BYTES);
-      readSync(handle, buffer, 0, TAIL_BYTES, size - TAIL_BYTES);
-      const text = buffer.toString('utf8');
-      // 头部那行多半是半截：从第一个换行后开始。
-      const cut = text.indexOf('\n');
-      return cut < 0 ? text : text.slice(cut + 1);
-    } finally {
-      closeSync(handle);
+    const buffer = Buffer.alloc(SEGMENT_BYTES);
+    let rest = Buffer.alloc(0);
+    let position = 0;
+    while (position < size) {
+      const read = readSync(handle, buffer, 0, SEGMENT_BYTES, position);
+      if (!read) break;
+      position += read;
+      const chunk = rest.length
+        ? Buffer.concat([rest, buffer.subarray(0, read)])
+        : buffer.subarray(0, read);
+      let start = 0;
+      let cut = chunk.indexOf(0x0a, start);
+      while (cut >= 0) {
+        yield chunk.toString('utf8', start, cut);
+        start = cut + 1;
+        cut = chunk.indexOf(0x0a, start);
+      }
+      // 半行跨过分段边界：留到下一段再拼（按字节留，多字节字符才不会被劈开）。
+      rest = Buffer.from(chunk.subarray(start));
     }
+    if (rest.length) yield rest.toString('utf8');
   } catch {
-    return '';
+    return;
+  } finally {
+    if (handle !== undefined) closeSync(handle);
   }
 }
 
@@ -118,9 +141,8 @@ function readRecord(file: string): string {
  * 坏行跳过：记录是追加写的，断电会留下半截，缺一条不该让整段历史读不出来。
  */
 export function readTranscript(file: string): TranscriptMessage[] {
-  const raw = readRecord(file);
   const messages: TranscriptMessage[] = [];
-  for (const line of raw.split(/\r?\n/)) {
+  for (const line of recordLines(file)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     let entry: unknown;
@@ -141,7 +163,8 @@ export function readTranscript(file: string): TranscriptMessage[] {
       id: typeof record.id === 'string' ? record.id : '',
       role,
       timestamp: typeof record.timestamp === 'string' ? record.timestamp : '',
-      text,
+      text: text.slice(0, MESSAGE_TEXT_LIMIT),
+      // token 算整条：记忆预算按真实长度裁，不能因为截了正文就少算。
       tokens: estimateTokens(text),
     });
   }
@@ -216,7 +239,8 @@ export function formatRecall(hits: RecallHit[]): string {
   const parts: string[] = [];
   let used = 0;
   for (const hit of hits) {
-    const body = hit.message.text.slice(0, MESSAGE_TEXT_LIMIT);
+    // 正文在读取时已经截到 MESSAGE_TEXT_LIMIT，这里直接用。
+    const body = hit.message.text;
     const tokens = estimateTokens(body);
     if (used + tokens > RECALL_TOKEN_BUDGET) break;
     used += tokens;

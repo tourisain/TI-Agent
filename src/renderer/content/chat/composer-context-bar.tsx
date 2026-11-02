@@ -3,7 +3,7 @@ import { Popover } from 'radix-ui';
 import { Check, ChevronDown, Cloud, Folder, GitBranch, MessageSquare, Search } from 'lucide-react';
 import type { WorkspaceEntry } from '../../../shared/api';
 import { useNavigationStore } from '../../navigation/view';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
 import type { ComposerContext } from './composer-context';
 
@@ -93,7 +93,7 @@ export function ComposerContextBar({ context }: { context: ComposerContext }) {
       .catch((error: unknown) =>
         showToast({
           variant: 'error',
-          title: '切换分支失败',
+          title: errorTitle.switch,
           description: errorText(error),
         }),
       );

@@ -6,7 +6,8 @@ import { errorText, useWorkspaceStore } from './store';
 import { useWorkbenchLayout } from '../workbench/layout-store';
 import { useNavigationStore as useTreeState } from '../navigation/store';
 import { relocateWorkspacePath } from '../../shared/workspace';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
+import { runImportWithProgress } from './import-progress';
 
 /** 重命名前先冲盘，成功后一次迁移本窗口已知路径与草稿。 */
 export async function updateEntry(
@@ -43,7 +44,7 @@ export const runEntryWork = async (work: () => Promise<void>) => {
   try {
     await work();
   } catch (error) {
-    showToast({ variant: 'error', title: '条目操作失败', description: errorText(error) });
+    showToast({ variant: 'error', title: errorTitle.operation, description: errorText(error) });
   }
 };
 
@@ -90,7 +91,8 @@ export function importDroppedFiles(
 
 export function importFromDialog(parentId: string | null) {
   void runEntryWork(async () => {
-    await window.tiAgent!.workspace.importFiles(parentId);
+    // 走带进度的那条：导入多个文件时能看到进度，也能中途取消。
+    await runImportWithProgress(parentId);
     await useWorkspaceStore.getState().refresh();
   });
 }

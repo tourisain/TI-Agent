@@ -5,7 +5,11 @@ import type { TiAgentApi } from '../../../shared/api';
 import type { UpdateSnapshot } from '../../../shared/update';
 
 const toast = vi.hoisted(() => vi.fn());
-vi.mock('../../app/toasts', () => ({ showToast: toast }));
+// 只替换 showToast：错误标题目录用真的（调用点从那儿取标题）。
+vi.mock('../../app/toasts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/toasts')>()),
+  showToast: toast,
+}));
 
 const base: UpdateSnapshot = {
   phase: 'idle',

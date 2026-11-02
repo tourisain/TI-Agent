@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/beautifului/atoms/IconButton';
 import { ProgressRing } from '@/components/ui/beautifului/atoms/ProgressRing';
 import { useNavigationStore } from '../../navigation/view';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { useSessions } from '../../sessions/store';
 import type {
   ChatCommandView,
@@ -809,10 +809,17 @@ export function ChatComposer({
                   aria-label="思考强度"
                   // 中窄容器（≤260px）收成图标而非整颗消失，极窄（≤160px）才随次要按钮退场。
                   className={cn(triggerButton, '@max-[260px]:px-1.5 @max-[160px]:hidden')}
-                  title="思考强度"
+                  // 目录里没有的模型：思考能力未知，如实说「未知」而不是显示一个像样的默认值。
+                  title={
+                    effortLevels.length === 0
+                      ? '这个模型不在能力目录里，思考强度未知（当前按关闭处理）'
+                      : '思考强度'
+                  }
                   type="button"
                 >
-                  <span className="truncate @max-[260px]:hidden">{effortLevelLabel(effort)}</span>
+                  <span className="truncate @max-[260px]:hidden">
+                    {effortLevels.length === 0 ? '未知' : effortLevelLabel(effort)}
+                  </span>
                   <Sparkles className="hidden size-3.5 @max-[260px]:block" />
                   <ChevronDown className="size-3 @max-[260px]:hidden" />
                 </button>
@@ -1179,7 +1186,7 @@ function ApprovalModePicker({ sessionId }: { sessionId: string }) {
       const snapshot = await tiAgent.session.setApprovalMode(sessionId, next);
       useSessions.getState().putChat(sessionId, snapshot);
     } catch (cause) {
-      showToast({ variant: 'error', title: '切换授权档位失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.switch, description: errorText(cause) });
     }
   };
 

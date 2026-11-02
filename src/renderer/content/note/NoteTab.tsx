@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { LoaderCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 import type { TabId } from '../../../shared/layout';
 import { decodeAssetPath, isRelativeAssetPath, noteAssetUrl } from '../../../shared/note-files';
@@ -25,7 +25,7 @@ const imageInsert = (entryId: string) =>
       );
     },
     (cause) =>
-      showToast({ variant: 'error', title: '插入图片失败', description: errorText(cause) }),
+      showToast({ variant: 'error', title: errorTitle.operation, description: errorText(cause) }),
   );
 
 export function parseNoteTabId(tabId: string): string | null {
@@ -112,20 +112,22 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
       </div>
     );
 
+  /* 用系统默认程序打开：打不开时可重试同一个文件。 */
+  const openExternally = () =>
+    void window.tiAgent?.workspace.openFile(entryId).catch((cause) =>
+      showToast({
+        variant: 'error',
+        title: errorTitle.open,
+        description: errorText(cause),
+        action: { label: '重试', onClick: openExternally },
+      }),
+    );
+
   if (draft.content.format !== 'markdown' && draft.content.format !== 'text')
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-13 text-ink-3">
         <p>“{draft.content.title}”不是 UTF-8 文本，或超过 50 MB，无法在应用内打开。</p>
-        <Button
-          variant="secondary"
-          onClick={() =>
-            void window.tiAgent?.workspace
-              .openFile(entryId)
-              .catch((cause) =>
-                showToast({ variant: 'error', title: '打开失败', description: errorText(cause) }),
-              )
-          }
-        >
+        <Button variant="secondary" onClick={openExternally}>
           用默认程序打开
         </Button>
       </div>
@@ -147,7 +149,7 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
       void window.tiAgent.workspace.openLocal(entryId).catch((cause) =>
         showToast({
           variant: 'error',
-          title: '打开所在文件夹失败',
+          title: errorTitle.open,
           description: errorText(cause),
         }),
       );

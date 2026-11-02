@@ -26,7 +26,7 @@ import {
 import type { EdgeZone } from './tab-dnd';
 import { relocateWorkspacePath } from '../../shared/workspace';
 import { errorText } from '../workspace/store';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 
 const PERSIST_DEBOUNCE_MS = 800;
 
@@ -112,6 +112,27 @@ function flushPersist() {
 
 let initToken = 0;
 
+/**
+ * 布局读取失败后的重试：重读一次并把读到的布局落地；再失败继续给带「重试」的浮窗。
+ * init 的复用短路（同项目已 ready 就直接返回）会挡住重复调用，重试只能走这里。
+ */
+async function reloadLayout(projectId: string | null) {
+  const api = typeof window === 'undefined' ? undefined : window.tiAgent?.layout;
+  if (!api) return;
+  try {
+    const saved = await api.get(projectId);
+    const next = collapseEmptyGroups(parseWorkbenchLayout(saved) ?? createDefaultLayout());
+    useWorkbenchLayout.setState({ root: next.root, focus: next.focus, maximized: next.maximized });
+  } catch (cause) {
+    showToast({
+      variant: 'error',
+      title: errorTitle.load,
+      description: errorText(cause),
+      action: { label: '重试', onClick: () => void reloadLayout(projectId) },
+    });
+  }
+}
+
 export const useWorkbenchLayout = create<Store>((set, get) => ({
   projectId: null,
   root: createDefaultLayout().root,
@@ -153,7 +174,12 @@ export const useWorkbenchLayout = create<Store>((set, get) => ({
         saved = await window.tiAgent.layout.get(projectId);
       } catch (cause) {
         loadFailed = true;
-        showToast({ variant: 'error', title: '布局载入失败', description: errorText(cause) });
+        showToast({
+          variant: 'error',
+          title: errorTitle.load,
+          description: errorText(cause),
+          action: { label: '重试', onClick: () => void reloadLayout(projectId) },
+        });
       }
     }
     if (token !== initToken) return;
@@ -255,7 +281,7 @@ export const useWorkbenchLayout = create<Store>((set, get) => ({
     )
       void window.tiAgent?.terminal.closeProject(tabId.slice('terminal:'.length)).catch((cause) => {
         console.error(cause);
-        showToast({ variant: 'error', title: '关闭终端失败', description: errorText(cause) });
+        showToast({ variant: 'error', title: errorTitle.close, description: errorText(cause) });
       });
     schedulePersist();
   },

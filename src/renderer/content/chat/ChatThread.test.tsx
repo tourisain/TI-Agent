@@ -473,7 +473,8 @@ it('用户消息的图片缩略图点击放大，点击遮罩或 Esc 关闭', as
   await act(async () => (thumb!.parentElement as HTMLButtonElement).click());
   dialog = document.body.querySelector('[role="dialog"][aria-label="图片查看"]');
   await act(async () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // 真实的按键会一路冒泡到 document：Radix Dialog 的 Esc 关闭挂在 document 上。
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
   expect(document.body.querySelector('[role="dialog"][aria-label="图片查看"]')).toBeNull();
 });

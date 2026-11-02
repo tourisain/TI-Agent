@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NotificationItem, NotificationState } from '../../shared/api';
 import { errorText } from '../workspace/store';
-import { showToast } from './toasts';
+import { errorTitle, showToast } from './toasts';
 import { useNavigationStore } from '../navigation/view';
 
 /** active 为 false 时主界面未挂载（如启动流程中），不订阅。 */
@@ -77,7 +77,7 @@ export function useNotifications(active: boolean) {
         setError(null);
       }
     } catch (cause) {
-      showToast({ variant: 'error', title: '通知操作失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.operation, description: errorText(cause) });
     } finally {
       setLoading(false);
     }
@@ -92,7 +92,7 @@ export function useNotifications(active: boolean) {
       void window.tiAgent?.workspace
         .openExternalLink(target.url)
         .catch((cause: unknown) =>
-          showToast({ variant: 'error', title: '打开链接失败', description: errorText(cause) }),
+          showToast({ variant: 'error', title: errorTitle.open, description: errorText(cause) }),
         );
     if (!item.readAt && window.tiAgent?.notifications) {
       void run(() => window.tiAgent!.notifications.markRead(item.id));

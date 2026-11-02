@@ -1,6 +1,8 @@
 /** 导出本机数据：复制到用户选定的位置，界面不做任何文件操作。 */
 export interface BackupApi {
   exportData(): Promise<BackupResult>;
+  /** 从备份目录恢复：把应用数据、工作目录与技能放回原位。 */
+  importData(): Promise<BackupResult>;
 }
 
 export type BackupResult =
@@ -9,6 +11,8 @@ export type BackupResult =
    * 所以只回报名字，让界面说「没复制成功」而不是断言原因。
    */
   | { status: 'exported'; path: string; skipped: string[] }
+  /** 从备份恢复完成：数据库被换掉了，应用需要重新打开。 */
+  | { status: 'restored'; path: string; skipped: string[] }
   | { status: 'cancelled' }
   /** 选定的位置不能用（例如落在 TI Agent 自己的数据目录里），reason 直接给用户看。 */
   | { status: 'failed'; reason: string };

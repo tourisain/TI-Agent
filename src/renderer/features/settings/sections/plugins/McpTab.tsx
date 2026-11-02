@@ -6,7 +6,7 @@ import { Button } from '../../../../components/ui/button';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { cn } from '../../../../lib/utils';
 import { errorText } from '../../../../workspace/store';
-import { showToast } from '../../../../app/toasts';
+import { errorTitle, showToast } from '../../../../app/toasts';
 import { SectionHeader } from '../../SectionHeader';
 import { SettingsGroup } from '../../SettingsGroup';
 import { mcpStatusBadge } from './mcp-logic';
@@ -65,7 +65,7 @@ export function McpTab() {
       settle(await window.tiAgent.capability.updateMcpServer(server.id, { enabled: next }));
     } catch (cause) {
       setServers(previous);
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -92,7 +92,7 @@ export function McpTab() {
     } catch (cause) {
       // 删除失败也要让用户看到原因：关闭确认框，错误经 toast 提示。
       setConfirmId(null);
-      showToast({ variant: 'error', title: '删除失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.delete, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

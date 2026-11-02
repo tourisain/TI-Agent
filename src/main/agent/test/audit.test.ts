@@ -42,6 +42,23 @@ describe('执行审计保留策略', () => {
     expect(events.at(-1)!.target).toBe('cmd-6');
   });
 
+  it('文件类（带改前原文）留得久一点：回滚靠的就是它们', () => {
+    for (let index = 0; index < 20; index += 1) {
+      auditWrite({
+        sessionId: 's1',
+        tool: 'write',
+        target: `file-${index}`,
+        allowed: true,
+        before: '旧内容',
+      });
+    }
+    write(15);
+    const events = auditList(100);
+    // 命令类 10 条 + 文件类 20 条。
+    expect(events.filter((event) => event.tool === 'write')).toHaveLength(20);
+    expect(events.filter((event) => event.tool === 'bash')).toHaveLength(10);
+  });
+
   it('「保留全部」打开后不再自动删除', () => {
     setAuditKeepAll(true);
     write(15);

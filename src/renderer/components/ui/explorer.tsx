@@ -67,6 +67,7 @@ export function Explorer({
   sortItems = false,
   pending,
   onActivate,
+  emptyState,
 }: {
   items: ExplorerItem[];
   expanded: string[];
@@ -85,6 +86,8 @@ export function Explorer({
   pending?: ExplorerPending | null;
   /** 双击行：叶子条目「打开并保留」（预览转常驻）；目录行双击不触发。 */
   onActivate?: (id: string) => void;
+  // 树空时的引导（文案与动作由调用方给）；正在行内新建时不显示。
+  emptyState?: ReactNode;
 }) {
   'use no memo';
   const root = useRef<HTMLDivElement>(null);
@@ -374,192 +377,199 @@ export function Explorer({
   // 落点区域：目标目录行与其全部可见后代行连成一块高亮（VS Code 式），
   // 叶子行悬停时经由 anchorBranch 落到所属目录，区域因此覆盖整个子树。
   const activeDrop = dropTarget ?? externalDropTarget;
+  // 空树时给一行说明（放在 tree 之外，tree 里只留 treeitem）。
+  const empty = visible.length === 0 && !pending ? emptyState : null;
   return (
-    <div
-      ref={root}
-      role="tree"
-      aria-label={label}
-      className="grid min-w-0 w-full content-start gap-0 p-1"
-      style={
-        virtualized
-          ? {
-              position: 'relative',
-              display: 'block',
-              height: `calc(${virtualizer.getTotalSize()}px + 0.5rem)`,
-            }
-          : undefined
-      }
-      onDragLeave={(event) => {
-        // 指针离开整棵树才清除落点；行间移动由各行的 onDragOver 接力更新。
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        resetDrag();
-      }}
-      onDragEnd={resetDrag}
-      onDragOver={(event) => {
-        if (onImportFiles && isFileDrag(event)) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-        }
-      }}
-      onDrop={(event) => {
-        if (!onImportFiles || !isFileDrag(event)) return;
-        if (event.defaultPrevented) return;
-        event.preventDefault();
-        onImportFiles(Array.from(event.dataTransfer.files), null);
-        resetDrag();
-      }}
-    >
-      {pending && visible.length === 0 && pendingAt && (
-        <PendingRow key="pending" pending={pending} level={pendingAt.level} />
-      )}
-      {rendered.map(({ item, level, index, start }) => {
-        const branch = Boolean(item.container || children.has(item.id));
-        // 目录行默认不画 folder 图标（折叠箭头已表达目录语义）；例外是携带信息的行：
-        // 项目行的看板图标标记项目身份，强调色（远端同源分组）需要图标作颜色载体。
-        // 文件行用逐扩展名的彩色图标（material-icon-theme 精选），未收录的回落文档图标。
-        const fileIcon = !branch && !item.icon ? fileIconUrl(item.name) : null;
-        const Icon = item.icon ?? (item.project ? FolderKanban : branch ? Folder : FileText);
-        const showIcon = !branch || item.project || item.accent !== undefined;
-        const accent = item.accent ? { color: item.accent } : undefined;
-        const ancestors = trailOf(item.parentId);
-        const dropRegion =
-          activeDrop !== null && (activeDrop === item.id || ancestors.includes(activeDrop));
-        return (
-          <div
-            key={item.id}
-            data-index={index}
-            className="min-w-0"
-            ref={virtualized ? virtualizer.measureElement : undefined}
-            style={
-              virtualized
-                ? {
-                    position: 'absolute',
-                    left: '0.25rem',
-                    right: '0.25rem',
-                    top: 0,
-                    transform: `translateY(calc(${start - scrollMargin}px + 0.25rem))`,
-                  }
-                : undefined
-            }
-          >
-            {pending && pendingAt?.index === index && (
-              <PendingRow pending={pending} level={pendingAt.level} />
-            )}
-            <div
-              role="treeitem"
-              data-tree-index={index}
-              aria-posinset={(children.get(item.parentId) ?? []).indexOf(item) + 1}
-              aria-setsize={children.get(item.parentId)?.length}
-              aria-label={item.name}
-              aria-level={level}
-              aria-expanded={branch ? open.has(item.id) : undefined}
-              aria-selected={selected === item.id}
-              tabIndex={
-                selected === item.id ||
-                (!visible.some((v) => v.item.id === selected) && index === 0)
-                  ? 0
-                  : -1
+    <>
+      {empty}
+      <div
+        ref={root}
+        role="tree"
+        aria-label={label}
+        className="grid min-w-0 w-full content-start gap-0 p-1"
+        style={
+          virtualized
+            ? {
+                position: 'relative',
+                display: 'block',
+                height: `calc(${virtualizer.getTotalSize()}px + 0.5rem)`,
               }
-              onKeyDown={(event) => {
-                if (event.target === event.currentTarget) keyDown(event, index, item, branch);
-              }}
-              {...dragProps?.(item, branch)}
-              onClick={(event) => {
-                event.currentTarget.focus();
-                if (event.altKey && onOpenToSide) onOpenToSide(item.id);
-                else onSelect(item.id);
-              }}
-              onDoubleClick={() => {
-                if (!branch) onActivate?.(item.id);
-              }}
-              onContextMenu={(event) => {
-                const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
-                  '[data-slot="dropdown-menu-trigger"]',
-                );
-                if (trigger) {
-                  event.preventDefault();
-                  trigger.click();
-                }
-              }}
-              className={cn(
-                'group isolate relative flex h-7 min-w-0 cursor-default items-center gap-1 rounded-chip pr-1 text-13 outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-(--highlight-left) before:right-0 before:-z-10 before:rounded-sm before:transition-colors focus-visible:ring-2 focus-visible:ring-bui-accent',
-                selected === item.id
-                  ? 'before:bg-hover-2 font-medium text-ink'
-                  : // 目录列底色为 inset，hover 用 hover-2 才与其拉开层次。
-                    'text-ink-2 hover:text-ink hover:before:bg-hover-2',
-                // 落点区域行去圆角，使目录子树区域连成一块整色；蓝色调与选中态的
-                // 中性灰区分（--drop-target，globals.css 三作用域定义）。
-                dropRegion && 'rounded-none bg-drop-target text-ink',
-              )}
+            : undefined
+        }
+        onDragLeave={(event) => {
+          // 指针离开整棵树才清除落点；行间移动由各行的 onDragOver 接力更新。
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          resetDrag();
+        }}
+        onDragEnd={resetDrag}
+        onDragOver={(event) => {
+          if (onImportFiles && isFileDrag(event)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+          }
+        }}
+        onDrop={(event) => {
+          if (!onImportFiles || !isFileDrag(event)) return;
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          onImportFiles(Array.from(event.dataTransfer.files), null);
+          resetDrag();
+        }}
+      >
+        {pending && visible.length === 0 && pendingAt && (
+          <PendingRow key="pending" pending={pending} level={pendingAt.level} />
+        )}
+        {rendered.map(({ item, level, index, start }) => {
+          const branch = Boolean(item.container || children.has(item.id));
+          // 目录行默认不画 folder 图标（折叠箭头已表达目录语义）；例外是携带信息的行：
+          // 项目行的看板图标标记项目身份，强调色（远端同源分组）需要图标作颜色载体。
+          // 文件行用逐扩展名的彩色图标（material-icon-theme 精选），未收录的回落文档图标。
+          const fileIcon = !branch && !item.icon ? fileIconUrl(item.name) : null;
+          const Icon = item.icon ?? (item.project ? FolderKanban : branch ? Folder : FileText);
+          const showIcon = !branch || item.project || item.accent !== undefined;
+          const accent = item.accent ? { color: item.accent } : undefined;
+          const ancestors = trailOf(item.parentId);
+          const dropRegion =
+            activeDrop !== null && (activeDrop === item.id || ancestors.includes(activeDrop));
+          return (
+            <div
+              key={item.id}
+              data-index={index}
+              className="min-w-0"
+              ref={virtualized ? virtualizer.measureElement : undefined}
               style={
-                {
-                  paddingLeft: `calc(var(--spacing) * ${2 + (level - 1) * 4})`,
-                  // 叶子行保留图标前一格内边距；目录行包含折叠箭头。
-                  '--highlight-left': `calc(var(--spacing) * ${(branch ? 2 : 6) + (level - 1) * 4})`,
-                } as CSSProperties
+                virtualized
+                  ? {
+                      position: 'absolute',
+                      left: '0.25rem',
+                      right: '0.25rem',
+                      top: 0,
+                      transform: `translateY(calc(${start - scrollMargin}px + 0.25rem))`,
+                    }
+                  : undefined
               }
             >
-              {Array.from({ length: level - 1 }, (_, guide) => (
-                <span
-                  key={guide}
-                  aria-hidden
-                  className={cn(
-                    'absolute inset-y-0 w-px -translate-x-1/2',
-                    selectedTrail.has(ancestors[guide] ?? '') ? 'bg-line-strong' : 'bg-line',
-                  )}
-                  style={{ left: `calc(var(--spacing) * ${4 + guide * 4})` }}
-                />
-              ))}
-              <button
-                type="button"
-                aria-label={`${open.has(item.id) ? '收起' : '展开'} ${item.name}`}
-                tabIndex={-1}
-                className={cn('grid size-4 shrink-0 place-items-center', !branch && 'invisible')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onExpand(item.id, !open.has(item.id));
+              {pending && pendingAt?.index === index && (
+                <PendingRow pending={pending} level={pendingAt.level} />
+              )}
+              <div
+                role="treeitem"
+                data-tree-index={index}
+                aria-posinset={(children.get(item.parentId) ?? []).indexOf(item) + 1}
+                aria-setsize={children.get(item.parentId)?.length}
+                aria-label={item.name}
+                aria-level={level}
+                aria-expanded={branch ? open.has(item.id) : undefined}
+                aria-selected={selected === item.id}
+                tabIndex={
+                  selected === item.id ||
+                  (!visible.some((v) => v.item.id === selected) && index === 0)
+                    ? 0
+                    : -1
+                }
+                onKeyDown={(event) => {
+                  if (event.target === event.currentTarget) keyDown(event, index, item, branch);
                 }}
+                {...dragProps?.(item, branch)}
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  if (event.altKey && onOpenToSide) onOpenToSide(item.id);
+                  else onSelect(item.id);
+                }}
+                onDoubleClick={() => {
+                  if (!branch) onActivate?.(item.id);
+                }}
+                onContextMenu={(event) => {
+                  const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
+                    '[data-slot="dropdown-menu-trigger"]',
+                  );
+                  if (trigger) {
+                    event.preventDefault();
+                    trigger.click();
+                  }
+                }}
+                className={cn(
+                  'group isolate relative flex h-7 min-w-0 cursor-default items-center gap-1 rounded-chip pr-1 text-13 outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-(--highlight-left) before:right-0 before:-z-10 before:rounded-sm before:transition-colors focus-visible:ring-2 focus-visible:ring-bui-accent',
+                  selected === item.id
+                    ? 'before:bg-hover-2 font-medium text-ink'
+                    : // 目录列底色为 inset，hover 用 hover-2 才与其拉开层次。
+                      'text-ink-2 hover:text-ink hover:before:bg-hover-2',
+                  // 落点区域行去圆角，使目录子树区域连成一块整色；蓝色调与选中态的
+                  // 中性灰区分（--drop-target，globals.css 三作用域定义）。
+                  dropRegion && 'rounded-none bg-drop-target text-ink',
+                )}
+                style={
+                  {
+                    paddingLeft: `calc(var(--spacing) * ${2 + (level - 1) * 4})`,
+                    // 叶子行保留图标前一格内边距；目录行包含折叠箭头。
+                    '--highlight-left': `calc(var(--spacing) * ${(branch ? 2 : 6) + (level - 1) * 4})`,
+                  } as CSSProperties
+                }
               >
-                <ChevronRight
-                  className={cn(
-                    'size-3 transition-transform duration-150 motion-reduce:transition-none',
-                    open.has(item.id) && 'rotate-90',
-                  )}
-                />
-              </button>
-              {showIcon &&
-                (fileIcon ? (
-                  <img alt="" className="mr-1 size-4 shrink-0" draggable={false} src={fileIcon} />
-                ) : (
-                  <Icon
-                    className="mr-1 size-4 shrink-0 text-ink-3"
-                    strokeWidth={1.8}
-                    style={accent}
+                {Array.from({ length: level - 1 }, (_, guide) => (
+                  <span
+                    key={guide}
+                    aria-hidden
+                    className={cn(
+                      'absolute inset-y-0 w-px -translate-x-1/2',
+                      selectedTrail.has(ancestors[guide] ?? '') ? 'bg-line-strong' : 'bg-line',
+                    )}
+                    style={{ left: `calc(var(--spacing) * ${4 + guide * 4})` }}
                   />
                 ))}
-              <span
-                className={cn('min-w-0 flex-1 truncate', item.gitIgnored && 'text-ink-3')}
-                title={item.title ?? item.name}
-              >
-                {item.name}
-              </span>
-              {item.badge && <span className="text-xs tabular-nums text-ink-3">{item.badge}</span>}
-              {actions && (
-                <span
-                  className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 has-[[data-state=open]]:opacity-100 max-md:opacity-100"
-                  onClick={(event) => event.stopPropagation()}
+                <button
+                  type="button"
+                  aria-label={`${open.has(item.id) ? '收起' : '展开'} ${item.name}`}
+                  tabIndex={-1}
+                  className={cn('grid size-4 shrink-0 place-items-center', !branch && 'invisible')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onExpand(item.id, !open.has(item.id));
+                  }}
                 >
-                  {actions(item)}
+                  <ChevronRight
+                    className={cn(
+                      'size-3 transition-transform duration-150 motion-reduce:transition-none',
+                      open.has(item.id) && 'rotate-90',
+                    )}
+                  />
+                </button>
+                {showIcon &&
+                  (fileIcon ? (
+                    <img alt="" className="mr-1 size-4 shrink-0" draggable={false} src={fileIcon} />
+                  ) : (
+                    <Icon
+                      className="mr-1 size-4 shrink-0 text-ink-3"
+                      strokeWidth={1.8}
+                      style={accent}
+                    />
+                  ))}
+                <span
+                  className={cn('min-w-0 flex-1 truncate', item.gitIgnored && 'text-ink-3')}
+                  title={item.title ?? item.name}
+                >
+                  {item.name}
                 </span>
+                {item.badge && (
+                  <span className="text-xs tabular-nums text-ink-3">{item.badge}</span>
+                )}
+                {actions && (
+                  <span
+                    className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 has-[[data-state=open]]:opacity-100 max-md:opacity-100"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {actions(item)}
+                  </span>
+                )}
+              </div>
+              {pending && pendingAt?.index === visible.length && index === visible.length - 1 && (
+                <PendingRow pending={pending} level={pendingAt.level} />
               )}
             </div>
-            {pending && pendingAt?.index === visible.length && index === visible.length - 1 && (
-              <PendingRow pending={pending} level={pendingAt.level} />
-            )}
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 

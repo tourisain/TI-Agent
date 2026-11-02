@@ -1,6 +1,15 @@
 // 工作台装配层：三个内容 Provider（chat/note/preview）挂在工作台根部，目录侧栏、
 // EntryDialogs 与导航脉冲消费都在这里（保持 app/App.tsx 小）；布局与标签本体在 workbench/。
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { DocumentContent, WorkspaceEntry } from '../../shared/api';
 import type { TabId } from '../../shared/layout';
 import { isRelativeAssetPath, noteAssetUrl } from '../../shared/note-files';
@@ -33,11 +42,16 @@ import { useNoteDrafts } from '../content/note/drafts';
 import { ancestorChainOf, useNavigationStore as useTreeState } from '../navigation/store';
 import { useLocalReferences, useRemoteReferences } from '../navigation/remote-references';
 import { documentTabId, useNavigationStore } from '../navigation/view';
-import { showToast } from '../app/toasts';
-import { ChatHome } from '../content/chat/ChatHome';
+import { errorTitle, showToast } from '../app/toasts';
 import { referenceEntryCandidates } from '../content/chat/reference-tokens';
 import { currentContainerOf, WorkbenchExplorer } from './WorkbenchExplorer';
 import { openTarget } from './open-target';
+
+// 首页也是懒加载：ChatHome 静态引 ChatTab → ChatThread → markdown（streamdown/shiki/katex），
+// 静态引进来等于让首屏把这三套都解析一遍。
+const ChatHome = lazy(() =>
+  import('../content/chat/ChatHome').then((m) => ({ default: m.ChatHome })),
+);
 
 /** TabId → 旧文档键（entryId）；chat 无对应文档。 */
 function tabDocumentKey(tabId: TabId | null): string | null {
@@ -273,20 +287,32 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
     return {
       loadDocument,
       openLink: (url) => {
-        void window.tiAgent?.workspace
-          .openExternalLink(url)
-          .catch((cause: unknown) =>
-            showToast({ variant: 'error', title: '打开链接失败', description: errorText(cause) }),
+        const open = () =>
+          void window.tiAgent?.workspace.openExternalLink(url).catch((cause: unknown) =>
+            showToast({
+              variant: 'error',
+              title: errorTitle.open,
+              description: errorText(cause),
+              action: { label: '重试', onClick: open },
+            }),
           );
+        open();
       },
       onExported: () => {
         // 导出会在我的资料里新增「预览导出」条目，目录树需一并刷新。
-        void useWorkspaceStore
-          .getState()
-          .refresh()
-          .catch((cause) =>
-            showToast({ variant: 'error', title: '刷新目录失败', description: errorText(cause) }),
-          );
+        const refresh = () =>
+          void useWorkspaceStore
+            .getState()
+            .refresh()
+            .catch((cause) =>
+              showToast({
+                variant: 'error',
+                title: errorTitle.refresh,
+                description: errorText(cause),
+                action: { label: '重试', onClick: refresh },
+              }),
+            );
+        refresh();
       },
     };
   }, []);
@@ -307,7 +333,9 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
             )}
             <div className="relative flex min-h-0 flex-1">
               {home ? (
-                <ChatHome />
+                <Suspense fallback={<div className="min-h-0 min-w-0 flex-1 bg-inset" />}>
+                  <ChatHome />
+                </Suspense>
               ) : (
                 <>
                   <WorkbenchExplorer

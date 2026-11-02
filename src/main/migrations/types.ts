@@ -8,5 +8,9 @@ export interface MigrationContext {
 
 export interface Migration {
   from: number;
-  run(db: Database.Database, context: MigrationContext): void;
+  /**
+   * 迁一步。可返回「事务提交后执行」的动作：写盘这类回滚不了的副作用放这里，
+   * 事务失败时就不会留下改了一半的外部文件。
+   */
+  run(db: Database.Database, context: MigrationContext): void | (() => void);
 }

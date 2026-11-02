@@ -12,7 +12,7 @@ import { useExperimental } from '../experimental';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 
 /** 子项说明：写清它到底做什么，别让用户靠猜。 */
 const items: { key: Exclude<ExperimentKey, 'master'>; title: string; description: string }[] = [
@@ -61,7 +61,7 @@ export function ExperimentSection() {
     try {
       await useExperimental.getState().set(key, next);
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -136,7 +136,7 @@ function ContextStrategyEditor() {
     try {
       setPrefs(await window.tiAgent!.settings.setContextCompaction(merged));
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -147,7 +147,7 @@ function ContextStrategyEditor() {
     try {
       setBudget(await window.tiAgent!.settings.setContextBudget(tier));
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

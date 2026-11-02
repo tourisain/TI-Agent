@@ -109,8 +109,8 @@ export async function copyResourceToProject(input: unknown) {
     .object({ source: resourceRefSchema, parentId: workspaceEntryIdSchema })
     .strict()
     .parse(input);
-  return withResourceFile(source, (path) => {
-    const [entry] = importWorkspaceFiles(parentId, [path]);
+  return withResourceFile(source, async (path) => {
+    const [entry] = await importWorkspaceFiles(parentId, [path]);
     return { ref: { type: 'workspace' as const, id: entry!.id }, entry: entry! };
   });
 }

@@ -94,6 +94,16 @@ describe('matchShortcut 与 digit 族', () => {
     const unbound = mergeKeybindings({ 'toggle-word-wrap': null });
     expect(matchShortcut(unbound, key('z', { altKey: true }), 'global')).toBeNull();
   });
+
+  it('高频动作各有默认键位：新建对话、切换侧栏、聚焦输入框、待办、通知', () => {
+    expect(matchShortcut(bindings, key('n', { ctrlKey: true }), 'global')).toBe('new-chat');
+    expect(matchShortcut(bindings, key('b', { ctrlKey: true }), 'global')).toBe('toggle-sidebar');
+    expect(matchShortcut(bindings, key('l', { ctrlKey: true }), 'global')).toBe('focus-composer');
+    expect(matchShortcut(bindings, key('t', { ctrlKey: true }), 'global')).toBe('open-todo');
+    expect(matchShortcut(bindings, key('n', { altKey: true }), 'global')).toBe(
+      'open-notifications',
+    );
+  });
 });
 
 describe('macOS 键位语义', () => {

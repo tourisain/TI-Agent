@@ -3,6 +3,38 @@
 import { create } from 'zustand';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ToastCard, type ToastVariant } from '../components/ui/beautifului/atoms/Toast';
+import { Button } from '../components/ui/button';
+
+/**
+ * 错误标题目录：同一类失败在全仓只留一个说法。
+ * 以前各页面自选字面量（「保存失败」「删除失败」「打开失败」……），同一件事换个页面就换个说法；
+ * 这里定下常用几类，调用点直接引用，改文案只改一处。
+ * 语义实在不同的失败才留字面量（如「文件已不存在」），不要往这里硬塞。
+ */
+export const errorTitle = {
+  save: '保存失败',
+  delete: '删除失败',
+  open: '打开失败',
+  read: '读取失败',
+  load: '加载失败',
+  refresh: '刷新失败',
+  copy: '复制失败',
+  paste: '粘贴失败',
+  cancel: '取消失败',
+  clear: '清除失败',
+  exit: '退出失败',
+  reset: '重置失败',
+  network: '网络失败',
+  create: '新建失败',
+  close: '关闭失败',
+  send: '发送失败',
+  import: '导入失败',
+  switch: '切换失败',
+  restore: '恢复失败',
+  archive: '归档失败',
+  generate: '生成失败',
+  operation: '操作失败',
+} as const;
 
 export interface ToastItem {
   id: number;
@@ -10,6 +42,8 @@ export interface ToastItem {
   variant: ToastVariant | 'neutral';
   title: string;
   description?: string;
+  /** 可选动作（如「重试」）：点一下先关掉这条通知，再执行动作。 */
+  action?: { label: string; onClick: () => void };
 }
 
 const MAX_TOASTS = 4;
@@ -72,23 +106,41 @@ export function ToastHost() {
         className="pointer-events-none absolute inset-x-0 top-0 z-[70] flex flex-col items-center gap-2 px-4 pt-3"
       >
         <AnimatePresence initial={false}>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              layout
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            >
-              <ToastCard
-                variant={toast.variant}
-                title={toast.title}
-                description={toast.description}
-                onClose={() => dismiss(toast.id)}
-              />
-            </motion.div>
-          ))}
+          {toasts.map((toast) => {
+            const action = toast.action;
+            return (
+              <motion.div
+                key={toast.id}
+                layout
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+              >
+                <ToastCard
+                  variant={toast.variant}
+                  title={toast.title}
+                  description={toast.description}
+                  onClose={() => dismiss(toast.id)}
+                  action={
+                    action ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        // 先关通知再执行动作：动作失败会另出一条浮窗，这条不该还杵在原地。
+                        onClick={() => {
+                          dismiss(toast.id);
+                          action.onClick();
+                        }}
+                      >
+                        {action.label}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
     </MotionConfig>

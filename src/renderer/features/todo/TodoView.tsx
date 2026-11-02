@@ -19,7 +19,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { cn } from '../../lib/utils';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../../workspace/store';
 import { EventColorRow } from '../timetable/EventColorRow';
 import { roundToMinute, startOfDay } from '../timetable/timetable-format';
@@ -232,7 +232,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
     setEditingId(null);
     setDetailId(request.id);
     void window.tiAgent?.todo.markRead(request.id).catch((reason: unknown) => {
-      showToast({ variant: 'error', title: '标记已读失败', description: errorText(reason) });
+      showToast({ variant: 'error', title: errorTitle.operation, description: errorText(reason) });
     });
   }, [request]);
   const run = async (
@@ -246,7 +246,7 @@ export function TodoView({ request }: { request?: { id: string } }) {
     } catch (reason) {
       showToast({
         variant: 'error',
-        title: options?.failTitle ?? '待办操作失败',
+        title: options?.failTitle ?? errorTitle.operation,
         description: errorText(reason),
       });
     } finally {

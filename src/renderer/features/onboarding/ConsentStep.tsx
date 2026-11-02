@@ -22,6 +22,7 @@ type BackupState =
   | { kind: 'idle' }
   | { kind: 'running' }
   | { kind: 'exported'; path: string; skipped: string[] }
+  | { kind: 'restored'; path: string }
   | { kind: 'failed'; reason?: string };
 
 type ConsentStepProps = {
@@ -102,10 +103,27 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
     }
   };
 
+  const runRestore = async () => {
+    const api = window.tiAgent;
+    if (!api || backup.kind === 'running') return;
+    setBackup({ kind: 'running' });
+    try {
+      const result = await api.backup.importData();
+      if (result.status === 'cancelled') setBackup({ kind: 'idle' });
+      else if (result.status === 'failed') setBackup({ kind: 'failed', reason: result.reason });
+      else if (result.status === 'restored') setBackup({ kind: 'restored', path: result.path });
+      else setBackup({ kind: 'idle' });
+    } catch {
+      setBackup({ kind: 'failed' });
+    }
+  };
+
   const backupHint = () => {
     if (backup.kind === 'running') return '正在导出本机数据…';
     if (backup.kind === 'failed')
       return backup.reason ? `导出失败：${backup.reason}` : '导出失败，可以稍后重试。';
+    if (backup.kind === 'restored')
+      return `已从 ${backup.path} 恢复。请重新打开应用以使用恢复后的数据。`;
     if (backup.kind === 'exported') {
       // 只报事实，不猜原因：复制失败可能来自占用，也可能来自权限、磁盘空间或符号链接，
       // 主进程一律按「这个条目没复制成功」回报。
@@ -161,14 +179,24 @@ export function ConsentStep({ canBackup, onAgree }: ConsentStepProps) {
         <div className="mx-auto flex w-full max-w-[42rem] items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {offersBackup ? (
-              <button
-                className="h-10 rounded-card px-5 text-13 text-ink-2 shadow-hairline transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                disabled={backup.kind === 'running'}
-                onClick={() => void runBackup()}
-                type="button"
-              >
-                导出本机数据
-              </button>
+              <>
+                <button
+                  className="h-10 rounded-card px-5 text-13 text-ink-2 shadow-hairline transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={backup.kind === 'running'}
+                  onClick={() => void runBackup()}
+                  type="button"
+                >
+                  导出本机数据
+                </button>
+                <button
+                  className="h-10 rounded-card px-5 text-13 text-ink-2 shadow-hairline transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  disabled={backup.kind === 'running'}
+                  onClick={() => void runRestore()}
+                  type="button"
+                >
+                  从备份恢复
+                </button>
+              </>
             ) : null}
             <button
               className="h-10 rounded-card px-5 text-13 text-ink-2 shadow-hairline transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"

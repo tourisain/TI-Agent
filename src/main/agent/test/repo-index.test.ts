@@ -1,6 +1,6 @@
 // 仓库索引与检索：跨文件关联、增量更新、检索不到时的近似候选。
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,6 +104,42 @@ describe('仓库索引', () => {
       }
     }
     throw new Error('后台补全没有在预期时间内完成');
+  });
+
+  it('没有文件变过时不再重写缓存', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    await repoIndex(cwd, ['src/a.ts']);
+    const cacheFile = join(
+      root,
+      'cache',
+      'repo-index',
+      `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
+    );
+    expect(existsSync(cacheFile)).toBe(true);
+    // 在缓存里留个记号：文件没变过就不该重写，记号得还在。
+    const cached = JSON.parse(readFileSync(cacheFile, 'utf8')) as Record<string, unknown>;
+    writeFileSync(cacheFile, JSON.stringify({ ...cached, __marker: 'keep' }), 'utf8');
+    await repoIndex(cwd, ['src/a.ts']);
+    expect((JSON.parse(readFileSync(cacheFile, 'utf8')) as Record<string, unknown>).__marker).toBe(
+      'keep',
+    );
+  });
+
+  it('文件变过之后缓存照常更新', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    await repoIndex(cwd, ['src/a.ts']);
+    const cacheFile = join(
+      root,
+      'cache',
+      'repo-index',
+      `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
+    );
+    write('src/a.ts', 'export class Gadget {}\n');
+    await repoIndex(cwd, ['src/a.ts']);
+    const cached = JSON.parse(readFileSync(cacheFile, 'utf8')) as {
+      files: Record<string, { symbols: string[] }>;
+    };
+    expect(cached.files['src/a.ts']?.symbols).toContain('Gadget');
   });
 });
 

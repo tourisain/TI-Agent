@@ -160,6 +160,9 @@ export async function previewRestore(cwd: string, commit: string): Promise<Resto
  * 恢复到工作区：只改工作区文件，不动分支、暂存区与提交历史。
  *
  * 用 `git restore --worktree`（不带 --staged）写回文件，模式与二进制都按检查点里的来。
+ *
+ * 逐个文件写回，中途失败会留下半恢复状态（前面几个文件已是旧版、后面还是新版）。
+ * 所以恢复前先记住当前工作区，出错就把已写回的文件整体退回去。
  */
 export async function restoreCheckpoint(
   cwd: string,
@@ -167,8 +170,19 @@ export async function restoreCheckpoint(
 ): Promise<{ restored: string[] }> {
   const tree = await treeOf(cwd, commit);
   const preview = await previewRestore(cwd, commit);
-  for (const path of preview.files) {
-    await git(cwd, ['restore', '--source', tree, '--worktree', '--', path]);
+  const before = await worktreeTree(cwd);
+  const restored: string[] = [];
+  try {
+    for (const path of preview.files) {
+      await git(cwd, ['restore', '--source', tree, '--worktree', '--', path]);
+      restored.push(path);
+    }
+  } catch (error) {
+    for (const path of restored)
+      await git(cwd, ['restore', '--source', before, '--worktree', '--', path]).catch(() => {});
+    throw new Error(
+      `恢复失败，已退回到恢复前的状态：${error instanceof Error ? error.message : String(error)}`,
+    );
   }
   return { restored: preview.files };
 }

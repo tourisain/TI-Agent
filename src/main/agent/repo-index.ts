@@ -8,12 +8,20 @@
  * 索引是给模型做「渐进式揭露」用的：先知道仓库里有什么、在哪里、谁引用了谁，
  * 再决定读哪几个文件 —— 而不是让它一轮轮 grep 试探、每次只拿一个文件。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { app } from 'electron';
 import { join } from 'node:path';
-import { excluded, projectFileList, projectFilePaths } from './changes';
+import { excluded, projectFilePaths } from './changes';
 import { LANGUAGE_BY_EXTENSION, IDENTIFIER_LIKE, STOP_WORDS } from './analysis-rules';
 import { analyzeFiles } from './analysis';
 
@@ -53,6 +61,30 @@ function stampOf(path: string, mtimeMs: number, size: number): string {
 }
 
 /**
+ * 文件清单的进程内记忆（短 TTL）。
+ *
+ * 列一次清单要 spawn 一次 git（一百毫秒上下），而一次操作里会问好几次：
+ * 建索引、刷新索引、出仓库地图。索引本来就是检索缓存（检索侧另有 30 秒有效期），
+ * 清单晚几秒不算什么 —— 变更检测那条路不用这份记忆，它要的是准的清单。
+ */
+const FILE_LIST_TTL_MS = 5000;
+const fileLists = new Map<string, { at: number; paths: string[] }>();
+
+async function cachedFilePaths(root: string): Promise<string[]> {
+  const cached = fileLists.get(root);
+  if (cached && Date.now() - cached.at < FILE_LIST_TTL_MS) return cached.paths;
+  const paths = await projectFilePaths(root).catch(() => [] as string[]);
+  // 项目开得多了就把最早的挤掉：记忆表不该一直长。
+  if (fileLists.size >= 32) {
+    const oldest = fileLists.keys().next().value;
+    if (oldest) fileLists.delete(oldest);
+  }
+  fileLists.delete(root);
+  fileLists.set(root, { at: Date.now(), paths });
+  return paths;
+}
+
+/**
  * 取（并在需要时更新）项目索引。
  *
  * 命中缓存时只重新解析变动过的文件；没有缓存就全量扫一遍。
@@ -64,7 +96,7 @@ export async function repoIndex(
   options: { deadline?: number; background?: boolean } = {},
 ): Promise<RepoIndex> {
   const root = cwd;
-  const listed = files ?? (await projectFilePaths(root).catch(() => [] as string[]));
+  const listed = files ?? (await cachedFilePaths(root));
   const source = listed.filter(
     (file) =>
       LANGUAGE_BY_EXTENSION[file.split('.').pop()?.toLowerCase() ?? ''] &&
@@ -92,6 +124,8 @@ export async function repoIndex(
   // 重算的文件攒够一批再交给 worker：一次往返几十毫秒，批次太小大仓库光等往返就要好几秒。
   const stale: { file: string; stamp: string }[] = [];
   const flushing: Promise<void>[] = [];
+  // 这次真正重算了多少个文件：一个都没重算说明索引没变，不必重写缓存。
+  let recomputed = 0;
   // 不 await：主进程接着 stat 下一批，worker 在别的线程同时把符号抽完。
   // 任务队列限着同时在跑的批次数，机器不会被这几千个文件压垮。
   const flush = () => {
@@ -101,6 +135,7 @@ export async function repoIndex(
       for (const { file, entry } of entries) {
         next.files[file] = entry;
         scanned += 1;
+        recomputed += 1;
       }
     });
   };
@@ -142,7 +177,8 @@ export async function repoIndex(
     next.warning = `仓库较大，只索引了 ${scanned} 个文件，其余 ${skipped} 个正在后台补全`;
   // 写缓存时**合并**已有的条目：这次的索引可能只是部分（比如开了时间预算），
   // 直接覆盖会把上一次的全量索引弄丢，检索就会大面积漏命中。
-  writeCache(path, mergeIndex(cached, next));
+  // 这次没重算过任何文件 → 合并结果与缓存一致，不必重写整份。
+  if (recomputed > 0 || next.warning !== cached.warning) writeCache(path, mergeIndex(cached, next));
   // 预算用尽不意味着放弃：剩下的文件在后台扫完并回写缓存，下次开会话就是全量。
   if (pending.length > 0 && options.background !== false)
     scheduleBackgroundScan(root, pending, cached);
@@ -176,11 +212,26 @@ async function scanFiles(
   }));
 }
 
+/** 索引缓存最多留这么多份：每份都是全量符号表，项目多了会一直涨。 */
+const CACHE_FILES_LIMIT = 50;
+
+/** 缓存写多之后删最旧的：只增不减的缓存迟早把磁盘吃满。 */
+function pruneCacheFiles(directory: string): void {
+  const files = readdirSync(directory)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => ({ name, mtime: statSync(join(directory, name)).mtimeMs }))
+    .sort((a, b) => a.mtime - b.mtime);
+  for (const file of files.slice(0, Math.max(0, files.length - CACHE_FILES_LIMIT)))
+    rmSync(join(directory, file.name), { force: true });
+}
+
 /** 写索引缓存。 */
 function writeCache(path: string, index: RepoIndex): void {
   try {
-    mkdirSync(join(app.getPath('userData'), 'cache', 'repo-index'), { recursive: true });
+    const directory = join(app.getPath('userData'), 'cache', 'repo-index');
+    mkdirSync(directory, { recursive: true });
     writeFileSync(path, JSON.stringify(index));
+    pruneCacheFiles(directory);
   } catch {
     // 缓存写不进去不影响本次使用。
   }
@@ -256,8 +307,8 @@ export const INDEX_BUDGET_MS = 1500;
  */
 export async function refreshRepoIndex(cwd: string): Promise<void> {
   try {
-    const list = await projectFileList(cwd);
-    await repoIndex(cwd, list.paths, { deadline: Date.now() + INDEX_BUDGET_MS });
+    // 清单由 repoIndex 自己列（带记忆）：这里再列一次就是白 spawn 一次 git。
+    await repoIndex(cwd, undefined, { deadline: Date.now() + INDEX_BUDGET_MS });
   } catch {
     // 刷新失败不影响压缩。
   }

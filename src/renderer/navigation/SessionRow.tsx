@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/ui/button';
-import { HoverCard } from 'radix-ui';
-import { Archive, Cloud, Folder, Pin, PinOff } from 'lucide-react';
+import { Input } from '../components/ui/input';
+import { Dialog, HoverCard } from 'radix-ui';
+import { Archive, Cloud, Folder, Pencil, Pin, PinOff } from 'lucide-react';
 import type { RunStatus } from '../../shared/api';
 import { cn } from '../lib/utils';
 import { menuPanel } from '../components/ui/menu-styles';
+import { dialogOverlay, dialogPanel } from '../components/ui/motion';
 import { useSessionRunStatus } from '../sessions/runs';
 import { updateSession } from '../sessions/store';
 import { errorText } from '../workspace/store';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 import { navSubRow, rowActions, rowIconButton } from './nav-styles';
 
 export interface NavSessionSummary {
@@ -51,6 +53,9 @@ export function SessionRow({
   const visual = badge === null ? null : badgeVisual[badge];
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
   useEffect(() => {
     if (!confirming) return;
     const cancel = (event: PointerEvent) => {
@@ -79,7 +84,31 @@ export function SessionRow({
       if (archive) await onDelete?.(session.id);
       else await updateSession(session.id, { pinned: !session.pinned });
     } catch (cause) {
-      showToast({ variant: 'error', title: '会话操作失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.operation, description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openRename = () => {
+    setDraftTitle(session.title);
+    setRenameError(null);
+    setRenaming(true);
+  };
+  /** 保存新标题：空白标题不提交，免得把会话名抹成空串。 */
+  const saveRename = async (event: FormEvent) => {
+    event.preventDefault();
+    const next = draftTitle.trim();
+    if (!next) {
+      setRenameError('标题不能为空');
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateSession(session.id, { title: next });
+      setRenaming(false);
+      showToast({ variant: 'success', title: '已重命名' });
+    } catch (cause) {
+      setRenameError(errorText(cause));
     } finally {
       setBusy(false);
     }
@@ -147,6 +176,16 @@ export function SessionRow({
           >
             {session.pinned ? <PinOff /> : <Pin />}
           </button>
+          <button
+            disabled={busy}
+            aria-label={`重命名 ${title}`}
+            title="重命名对话"
+            className={rowIconButton}
+            onClick={openRename}
+            type="button"
+          >
+            <Pencil />
+          </button>
           {onDelete && (
             <button
               disabled={busy}
@@ -160,6 +199,46 @@ export function SessionRow({
             </button>
           )}
         </div>
+      )}
+      {/* 重命名弹窗：只在打开时装，行多时不用给每行留一套弹窗结构。 */}
+      {renaming && (
+        <Dialog.Root open onOpenChange={(open) => !open && setRenaming(false)}>
+          <Dialog.Portal>
+            <Dialog.Overlay className={dialogOverlay} />
+            <Dialog.Content className={cn(dialogPanel, 'max-w-md')}>
+              <Dialog.Title className="text-base font-semibold">重命名对话</Dialog.Title>
+              <Dialog.Description className="mt-2 text-xs text-ink-3">
+                标题会显示在会话列表与标签页上。
+              </Dialog.Description>
+              <form onSubmit={(event) => void saveRename(event)} className="mt-4 grid gap-4">
+                <label className="grid gap-2 text-13">
+                  标题
+                  <Input
+                    autoFocus
+                    autoComplete="off"
+                    aria-label="新标题"
+                    maxLength={60}
+                    value={draftTitle}
+                    onChange={(event) => setDraftTitle(event.target.value)}
+                  />
+                </label>
+                {renameError && (
+                  <p role="alert" className="text-xs [overflow-wrap:anywhere] text-red">
+                    {renameError}
+                  </p>
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => setRenaming(false)}>
+                    取消
+                  </Button>
+                  <Button type="submit" disabled={busy}>
+                    保存
+                  </Button>
+                </div>
+              </form>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
     </div>
   );

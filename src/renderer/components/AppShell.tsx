@@ -25,7 +25,8 @@ import {
 import { Resizer } from './ui/resizer';
 import { useEditorSettings } from '../content/editor-settings';
 import { errorText, useWorkspaceStore } from '../workspace/store';
-import { showToast, ToastHost } from '../app/toasts';
+import { errorTitle, showToast, ToastHost } from '../app/toasts';
+import { ImportProgressCard } from '../workspace/import-progress';
 import { TiAgentBrand } from './ui/ti-agent-brand';
 import { cn } from '../lib/utils';
 import { fileManagerName, platform } from '../lib/platform';
@@ -174,6 +175,18 @@ type AppShellProps = {
   onNavigateBusiness: (id: BusinessNavId) => void;
 };
 
+/**
+ * 聚焦输入框：页面上可能挂着多个编辑器（首页随聊 + 工作台里的会话标签），
+ * 取当前可见的那个。
+ */
+function focusComposer(): void {
+  for (const editor of document.querySelectorAll<HTMLElement>('[data-ti-agent-composer]')) {
+    if (editor.getClientRects().length === 0) continue;
+    editor.focus();
+    return;
+  }
+}
+
 export function AppShell({
   view,
   onNavigate,
@@ -296,7 +309,7 @@ export function AppShell({
       .catch((cause: unknown) => {
         showToast({
           variant: 'error',
-          title: '打开项目目录失败',
+          title: errorTitle.open,
           description: errorText(cause),
         });
       });
@@ -318,9 +331,29 @@ export function AppShell({
   };
 
   // 快捷键回调经 ref 取最新值：keydown 监听只注册一次，避免每次渲染重绑。
-  const shortcutsRef = useRef({ navigate, onImportFiles, onNewProject, onSearch, stepZoom });
+  const shortcutsRef = useRef({
+    navigate,
+    onImportFiles,
+    onNewProject,
+    onSearch,
+    stepZoom,
+    narrow,
+    drawer,
+    projectId,
+    onMobileDrawerChange,
+  });
   useEffect(() => {
-    shortcutsRef.current = { navigate, onImportFiles, onNewProject, onSearch, stepZoom };
+    shortcutsRef.current = {
+      navigate,
+      onImportFiles,
+      onNewProject,
+      onSearch,
+      stepZoom,
+      narrow,
+      drawer,
+      projectId,
+      onMobileDrawerChange,
+    };
   });
   useEffect(() => {
     // 启动时读取一次用户覆盖的键位（默认值首帧即可用）。
@@ -332,7 +365,17 @@ export function AppShell({
       // 动作由键位表解析：用户改键后此处无需改动，未绑定/未命中即不拦截。
       const action = matchShortcut(useShortcuts.getState().bindings, event, 'global', platform);
       if (!action) return;
-      const { navigate, onImportFiles, onNewProject, onSearch, stepZoom } = shortcutsRef.current;
+      const {
+        navigate,
+        onImportFiles,
+        onNewProject,
+        onSearch,
+        stepZoom,
+        narrow,
+        drawer,
+        projectId,
+        onMobileDrawerChange,
+      } = shortcutsRef.current;
       event.preventDefault();
       switch (action) {
         case 'new-project':
@@ -343,6 +386,22 @@ export function AppShell({
           break;
         case 'global-search':
           onSearch();
+          break;
+        case 'new-chat':
+          void useNavigationStore.getState().newChat(projectId ?? null);
+          break;
+        case 'toggle-sidebar':
+          if (narrow) onMobileDrawerChange?.(drawer ? null : 'nav');
+          else setSidebarCollapsed((value) => !value);
+          break;
+        case 'focus-composer':
+          focusComposer();
+          break;
+        case 'open-todo':
+          navigate('todo');
+          break;
+        case 'open-notifications':
+          navigate('notifications');
           break;
         case 'zoom-in':
           stepZoom(1);
@@ -826,6 +885,7 @@ export function AppShell({
       >
         {children}
         <ToastHost />
+        <ImportProgressCard />
       </main>
     </div>
   );

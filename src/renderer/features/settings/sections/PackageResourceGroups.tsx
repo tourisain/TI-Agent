@@ -5,7 +5,7 @@ import { Package, Server, Terminal } from 'lucide-react';
 import type { PiPackageView } from '../../../../shared/api';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { SettingsGroup } from '../SettingsGroup';
 
 /** 已装的包；总开关关闭或桌面端以外为空表。 */
@@ -47,7 +47,7 @@ export function PackageCommandGroups() {
     try {
       setPackages(await window.tiAgent.packages.setPromptEnabled(name, enabled));
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

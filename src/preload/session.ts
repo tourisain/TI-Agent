@@ -13,7 +13,7 @@ import { invoke, on } from './lib';
 
 export const session = {
   archived: () => invoke('session:archived'),
-  update: (id: string, patch: { archived?: boolean; pinned?: boolean }) =>
+  update: (id: string, patch: { archived?: boolean; pinned?: boolean; title?: string }) =>
     invoke('session:update', id, patch),
   archiveProject: (id: string | null) => invoke('session:archive-project', id),
   list: (projectId: string | null, query = '') => invoke('session:list', projectId, query),

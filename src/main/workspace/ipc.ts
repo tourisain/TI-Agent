@@ -135,6 +135,36 @@ function watchWorkspace(client: WebContents, state: WorkspaceState) {
   }
 }
 
+/** 正在被要求中止的导入（按发起窗口记）。复制是异步的，主进程这会儿还能收到取消请求。 */
+const cancelledImports = new Set<number>();
+
+/**
+ * 跑一次导入：按文件推进度，用户中途取消就回滚已导入的文件。
+ */
+async function runImport(
+  sender: WebContents,
+  parentId: string | null,
+  paths: string[],
+): Promise<void> {
+  const windowId = sender.id;
+  cancelledImports.delete(windowId);
+  try {
+    const imported = await importWorkspaceFiles(parentId, paths, {
+      onProgress: (progress) => sender.send('workspace:import-progress', progress),
+      cancelled: () => cancelledImports.has(windowId),
+    });
+    if (imported.length < paths.length)
+      sender.send('workspace:import-progress', {
+        done: imported.length,
+        total: paths.length,
+        name: '',
+        cancelled: true,
+      });
+  } finally {
+    cancelledImports.delete(windowId);
+  }
+}
+
 /** workspace 通道不依赖 agent 域：会话订阅与项目目录变化后的会话重建都由装配层（main/index.ts 经 agent 门面）注入。 */
 export function registerWorkspaceIpc(
   subscribeChat: (client: WebContents) => void,
@@ -244,14 +274,21 @@ export function registerWorkspaceIpc(
   handle('open-resource-file', (ref) => openResourceFile(resourceRefSchema.parse(ref)));
   // 文档内链接：只放行 http(s)，其他协议（如 file:）一律拒绝。
   handle('open-external-link', async (url) => await shell.openExternal(externalLinkHref(url)));
-  handle('import-files', async (value) => {
+  // 导入过程要推进度、还要能被取消：得拿到 event，所以不走 handle 包装。
+  ipcMain.handle('workspace:import-files', async (event, value) => {
+    checkWorkspaceSender(event);
+    subscribeChat(event.sender);
     const parentId = workspaceEntryIdSchema.nullable().parse(value);
     const picked = await dialog.showOpenDialog({
       properties: ['openFile', 'multiSelections'],
       title: '导入本地文件',
     });
     if (picked.canceled) return;
-    importWorkspaceFiles(parentId, picked.filePaths);
+    await runImport(event.sender, parentId, picked.filePaths);
+  });
+  ipcMain.handle('workspace:cancel-import', (event) => {
+    checkWorkspaceSender(event);
+    cancelledImports.add(event.sender.id);
   });
   handle('import-project-folder', async () => {
     const picked = await dialog.showOpenDialog({
@@ -384,9 +421,9 @@ export function registerWorkspaceIpc(
     const files = await remoteFileIndex(target, root, REMOTE_REFERENCE_LIMIT);
     return files.map((file) => ({ key: remoteJoin(root, file), title: file }));
   });
-  handle('import-dropped-files', (value, paths) => {
+  handle('import-dropped-files', async (value, paths) => {
     const parentId = workspaceEntryIdSchema.nullable().parse(value);
-    importWorkspaceFiles(
+    await importWorkspaceFiles(
       parentId,
       z.array(z.string().min(1).max(32_767)).min(1).max(100).parse(paths),
     );

@@ -12,6 +12,7 @@ import {
   statSync,
   unlinkSync,
 } from 'node:fs';
+import { copyFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getDatabase } from '../database';
@@ -627,7 +628,36 @@ export function updateWorkspaceEntry(id: string, input: unknown): WorkspaceEntry
   return { id: nextId, ...(from !== to ? { fromPath: from, toPath: to } : {}) };
 }
 
-export function importWorkspaceFiles(parentId: string | null, paths: string[]): WorkspaceEntry[] {
+/** 导入进度：每导入一个文件推一次，渲染层拿它显示进度条。 */
+export interface ImportProgress {
+  /** 已导入的文件数。 */
+  done: number;
+  /** 总数。 */
+  total: number;
+  /** 刚导入的文件名。 */
+  name: string;
+}
+
+export interface ImportOptions {
+  /** 每导入一个文件回调一次。 */
+  onProgress?: (progress: ImportProgress) => void;
+  /**
+   * 返回 true 就中止。
+   *
+   * 复制必须异步：同步复制会把主进程占死，渲染层发的取消请求根本进不来。
+   */
+  cancelled?: () => boolean;
+}
+/**
+ * 把本地文件导入资料树。
+ *
+ * 中途取消会回滚已导入的文件：取消就是「一个都没导进去」，不留半截状态。
+ */
+export async function importWorkspaceFiles(
+  parentId: string | null,
+  paths: string[],
+  options: ImportOptions = {},
+): Promise<WorkspaceEntry[]> {
   checkParent(parentId);
   // 远端项目的 local_path 是远端的 POSIX 路径：拿它当本地目录写会落到 `\home\u\…` 这种地方。
   if (parentId && remoteProjectOf(parentId))
@@ -635,10 +665,15 @@ export function importWorkspaceFiles(parentId: string | null, paths: string[]): 
   prepareStorage();
   const imported: { id: string; name: string; path: string }[] = [];
   try {
-    for (const source of paths) {
+    for (const [index, source] of paths.entries()) {
+      if (options.cancelled?.()) {
+        for (const item of imported) if (existsSync(item.path)) unlinkSync(item.path);
+        return [];
+      }
       const path = availablePath(containerPath(parentId), basename(source), false);
-      copyFileSync(source, path, constants.COPYFILE_EXCL);
+      await copyFile(source, path, constants.COPYFILE_EXCL);
       imported.push({ id: randomUUID(), name: basename(path), path });
+      options.onProgress?.({ done: index + 1, total: paths.length, name: basename(path) });
     }
     return imported.map((item) => fileEntry(item.path, parentId));
   } catch (error) {

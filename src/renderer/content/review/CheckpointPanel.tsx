@@ -6,7 +6,7 @@ import { Dialog } from 'radix-ui';
 import { History, RotateCcw } from 'lucide-react';
 import type { CheckpointRestoreView, CheckpointView } from '../../../shared/api';
 import { errorText } from '../../workspace/store';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { useExperimentEnabled } from '../../features/settings/experimental';
 
 export function CheckpointPanel({ sessionId }: { sessionId: string }) {
@@ -36,7 +36,7 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
     try {
       setPending({ id, view: await window.tiAgent.chat.previewCheckpoint(sessionId, id) });
     } catch (cause) {
-      showToast({ variant: 'error', title: '读取检查点失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.read, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -55,7 +55,7 @@ export function CheckpointPanel({ sessionId }: { sessionId: string }) {
       setPending(null);
       await load();
     } catch (cause) {
-      showToast({ variant: 'error', title: '恢复失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.restore, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,18 @@ import type { RemoteDirectoryEntry, RemotePortsState } from './remotes';
 import type { ResourceRef } from './resources';
 import { z } from 'zod';
 
+/** 导入进度：每导入一个文件推一次。 */
+export interface ImportProgressEvent {
+  /** 已导入的文件数。 */
+  done: number;
+  /** 总数。 */
+  total: number;
+  /** 刚导入的文件名。 */
+  name: string;
+  /** 用户中途取消了（此时已导入的文件会回滚）。 */
+  cancelled?: boolean;
+}
+
 /** 普通文件使用绝对磁盘路径；UUID 用于已登记的项目与资料条目。 */
 export const workspaceEntryIdSchema = z
   .string()
@@ -107,6 +119,10 @@ export interface WorkspaceApi {
   openExternalLink(url: string): Promise<void>;
   onOfficeExportProgress(listener: (event: OfficeExportEvent) => void): () => void;
   importFiles(parentId: string | null): Promise<void>;
+  /** 导入进度：每导入一个文件推一次。 */
+  onImportProgress(listener: (event: ImportProgressEvent) => void): () => void;
+  /** 中止正在进行的导入（按发起窗口）。 */
+  cancelImport(): Promise<void>;
   /** 选择电脑上已有的文件夹登记为项目（目录留在原处）；取消选择返回 null。 */
   importProjectFolder(): Promise<WorkspaceEntry | null>;
   /** 把远端目录登记为远程项目：local_path 存远端绝对路径，工具经 SSH 在远端执行。 */

@@ -19,7 +19,7 @@ import {
   TriangleAlert,
   Upload,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { workspaceArchiveId, type WorkspaceEntry } from '../../shared/api';
 import { hiddenWorkspaceNames } from '../../shared/workspace';
 import { Explorer, type ExplorerItem, type ExplorerPending } from '../components/ui/explorer';
@@ -33,7 +33,7 @@ import {
 import type { EntryAction } from '../workspace/entry-actions';
 import { remoteAccent } from './remote-color';
 import { remoteTitle, useRemoteTree } from './remote-tree';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 import { errorText, useWorkspaceStore } from '../workspace/store';
 
 export type { EntryAction };
@@ -77,6 +77,7 @@ export function ProjectFileTree({
   archived = false,
   pending,
   onActivate,
+  emptyState,
 }: {
   entries: WorkspaceEntry[];
   rootId: string | null;
@@ -97,6 +98,8 @@ export function ProjectFileTree({
   /** 行内新建；parentId 用条目 id，树根（rootId）由这里换成 Explorer 的 null。 */
   pending?: ExplorerPending | null;
   onActivate?: (id: string) => void;
+  /** 树里没有条目时的引导（工作台资料页用）。 */
+  emptyState?: ReactNode;
 }) {
   // 名称输入框空名失焦即取消，必须等菜单的焦点回收结束再建行。
   const afterMenuClose = useAfterMenuClose();
@@ -370,6 +373,7 @@ export function ProjectFileTree({
         expanded={open}
         onExpand={onExpand}
         onSelect={selectNode}
+        emptyState={emptyState}
         onMove={
           onMove
             ? (drag, target) => {
@@ -442,7 +446,7 @@ export function ProjectFileTree({
                   <>
                     <DropdownMenuItem
                       onSelect={() =>
-                        runFileCommand('定位失败', () =>
+                        runFileCommand(errorTitle.open, () =>
                           window.tiAgent?.workspace.openLocal(item.id),
                         )
                       }
@@ -452,7 +456,7 @@ export function ProjectFileTree({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() =>
-                        runFileCommand('打开失败', () =>
+                        runFileCommand(errorTitle.open, () =>
                           window.tiAgent?.workspace.openFile(item.id),
                         )
                       }

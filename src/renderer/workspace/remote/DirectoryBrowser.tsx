@@ -9,7 +9,7 @@ import { ChevronRight, Clock, Folder, FolderPlus, House, Search } from 'lucide-r
 import { Input } from '../../components/ui/input';
 import { cn } from '../../lib/utils';
 import type { RemoteBrowseResult, RemoteDraft } from '../../../shared/api';
-import { showToast } from '../../app/toasts';
+import { errorTitle, showToast } from '../../app/toasts';
 import { errorText } from '../store';
 import { useRemoteState } from './remote-state';
 
@@ -106,7 +106,7 @@ export function DirectoryBrowser({
         ? '文件夹名不能是 . 或 ..'
         : null;
     if (invalid) {
-      showToast({ variant: 'error', title: '无法新建文件夹', description: invalid });
+      showToast({ variant: 'error', title: errorTitle.create, description: invalid });
       return;
     }
     try {
@@ -115,7 +115,7 @@ export function DirectoryBrowser({
       setCreating(null);
       onSelect(created);
     } catch (cause) {
-      showToast({ variant: 'error', title: '新建文件夹失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.create, description: errorText(cause) });
     }
   };
 
@@ -204,7 +204,7 @@ export function DirectoryBrowser({
               <span className="flex items-center [direction:ltr]">
                 {crumbs(path).map((crumb, index, all) => (
                   <span className="flex items-center" key={crumb.path}>
-                    {index > 1 && <ChevronRight className="size-3 shrink-0 text-ink-3/70" />}
+                    {index > 1 && <ChevronRight className="size-3 shrink-0 text-ink-3" />}
                     <span
                       className={cn(
                         'rounded-chip px-0.5',
@@ -326,13 +326,13 @@ export function DirectoryBrowser({
               <Folder
                 className={cn(
                   'size-4 shrink-0',
-                  entry.name.startsWith('.') ? 'text-ink-3/60' : 'text-ink-3',
+                  entry.name.startsWith('.') ? 'text-ink-3' : 'text-ink-3',
                 )}
                 strokeWidth={1.8}
               />
               <span className="min-w-0 flex-1 truncate">{entry.name}</span>
               <ChevronRight
-                className="size-3.5 shrink-0 text-ink-3/70 hover:text-ink"
+                className="size-3.5 shrink-0 text-ink-3 hover:text-ink"
                 onClick={(event) => {
                   event.stopPropagation();
                   onNavigate(entry.path);

@@ -7,7 +7,7 @@ import type { ChatCommandView } from '../../../../shared/api';
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup, SettingsGroupLabel } from '../SettingsGroup';
 import { errorText } from '../../../workspace/store';
-import { showToast } from '../../../app/toasts';
+import { errorTitle, showToast } from '../../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
 import { cn } from '../../../lib/utils';
 import { PackageCommandGroups } from './PackageResourceGroups';
@@ -58,7 +58,7 @@ export function CommandsSection() {
       setDraft(saved);
       showToast({ variant: 'success', title: '已保存' });
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     } finally {
       setInstructionBusy(false);
     }
@@ -71,7 +71,7 @@ export function CommandsSection() {
       await window.tiAgent.chat.deleteCommand(id);
       refresh();
     } catch (cause) {
-      showToast({ variant: 'error', title: '删除失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle.delete, description: errorText(cause) });
     } finally {
       setBusy(false);
     }

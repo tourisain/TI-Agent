@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Dialog } from 'radix-ui';
 import { X } from 'lucide-react';
 import type { CalendarEventColor } from '../../../shared/api';
 import { Button } from '../../components/ui/button';
@@ -65,85 +66,81 @@ export function NewEventDialog({
 
   // 底部滑出面板与新建待办共用同一套结构与动画。
   return (
-    <div
-      aria-modal="true"
-      className="fixed inset-0 z-50"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
-      }}
-      role="dialog"
-    >
-      <div aria-hidden="true" className="absolute inset-0" onMouseDown={onClose} />
-      <section
-        aria-label="新建事件"
-        className={cn(
-          sheetUp,
-          'absolute inset-x-0 bottom-0 mx-auto flex max-h-[calc(100%-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-overlay max-md:px-4',
-        )}
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold tracking-tight">新建事件</h2>
-          <Button
-            aria-label="关闭"
-            className="-mr-2"
-            onClick={onClose}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <X />
-          </Button>
-        </div>
-        <form className="mt-4 flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <Input
-            autoFocus
-            className="h-10 px-0 text-15 font-medium"
-            maxLength={120}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="例如：小组讨论"
-            value={title}
-            variant="ghost"
-          />
-          <div className="grid divide-y overflow-hidden rounded-card border border-line">
-            <div className="flex min-h-11 items-center gap-2 px-3">
-              <span className="w-8 shrink-0 text-xs text-ink-3">开始</span>
-              <div className="flex-1">
-                <DateTimeStepper label="开始时间" onChange={changeStart} value={startAt} />
-              </div>
-            </div>
-            <div className="flex min-h-11 items-center gap-2 px-3">
-              <span className="w-8 shrink-0 text-xs text-ink-3">结束</span>
-              <div className="flex-1">
-                <DateTimeStepper label="结束时间" onChange={setEndAt} value={endAt} />
-              </div>
-            </div>
-            <div className="flex h-11 items-center gap-2 px-3 transition-colors has-[:focus-visible]:bg-hover">
-              <span className="w-8 shrink-0 text-xs text-ink-3">地点</span>
-              <Input
-                aria-label="地点"
-                className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
-                maxLength={120}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="会议室、教室或线上"
-                value={location}
-              />
-            </div>
-            <EventColorRow className="transition-colors" onColorChange={setColor} value={color} />
-          </div>
-          {error ? (
-            <p className="break-words text-xs text-red" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="flex justify-end gap-2">
-            <Button onClick={onClose} variant="ghost">
-              取消
-            </Button>
-            <Button disabled={saving} type="submit">
-              {saving ? '创建中…' : '创建'}
+    <Dialog.Root onOpenChange={(open) => !open && onClose()} open>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50" />
+        <Dialog.Content
+          aria-label="新建事件"
+          aria-modal="true"
+          className={cn(
+            sheetUp,
+            'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[calc(100%-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-overlay outline-none max-md:px-4',
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <Dialog.Title className="text-base font-semibold tracking-tight">新建事件</Dialog.Title>
+            <Button
+              aria-label="关闭"
+              className="-mr-2"
+              onClick={onClose}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <X />
             </Button>
           </div>
-        </form>
-      </section>
-    </div>
+          <form className="mt-4 flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+            <Input
+              autoFocus
+              className="h-10 px-0 text-15 font-medium"
+              maxLength={120}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="例如：小组讨论"
+              value={title}
+              variant="ghost"
+            />
+            <div className="grid divide-y overflow-hidden rounded-card border border-line">
+              <div className="flex min-h-11 items-center gap-2 px-3">
+                <span className="w-8 shrink-0 text-xs text-ink-3">开始</span>
+                <div className="flex-1">
+                  <DateTimeStepper label="开始时间" onChange={changeStart} value={startAt} />
+                </div>
+              </div>
+              <div className="flex min-h-11 items-center gap-2 px-3">
+                <span className="w-8 shrink-0 text-xs text-ink-3">结束</span>
+                <div className="flex-1">
+                  <DateTimeStepper label="结束时间" onChange={setEndAt} value={endAt} />
+                </div>
+              </div>
+              <div className="flex h-11 items-center gap-2 px-3 transition-colors has-[:focus-visible]:bg-hover">
+                <span className="w-8 shrink-0 text-xs text-ink-3">地点</span>
+                <Input
+                  aria-label="地点"
+                  className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                  maxLength={120}
+                  onChange={(event) => setLocation(event.target.value)}
+                  placeholder="会议室、教室或线上"
+                  value={location}
+                />
+              </div>
+              <EventColorRow className="transition-colors" onColorChange={setColor} value={color} />
+            </div>
+            {error ? (
+              <p className="break-words text-xs text-red" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button onClick={onClose} variant="ghost">
+                取消
+              </Button>
+              <Button disabled={saving} type="submit">
+                {saving ? '创建中…' : '创建'}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

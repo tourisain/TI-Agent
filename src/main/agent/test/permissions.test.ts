@@ -1,4 +1,7 @@
 // 权限判定：带空格的路径不能被误判越界，越界时要说清允许哪些目录。
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkCommand, checkCommandUrls, checkPath } from '../permissions';
 
@@ -22,6 +25,38 @@ describe('路径归属', () => {
 
   it('只读档不许写', () => {
     expect(checkPath('read-only', roots, 'D:\\work\\项目\\a.md', 'write').allowed).toBe(false);
+  });
+});
+
+describe('符号链接越界', () => {
+  it('工作区里指向根外的链接判越界', () => {
+    const base = mkdtempSync(join(tmpdir(), 'tiAgent-perm-'));
+    const root = join(base, 'root');
+    const outside = join(base, 'outside');
+    mkdirSync(root);
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'secret.txt'), 'secret');
+    const link = join(root, 'link');
+    try {
+      // Windows 的目录 junction 不需要管理员权限（pnpm 的 node_modules 就是这种链接）。
+      symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch {
+      rmSync(base, { recursive: true, force: true });
+      return; // 权限受限的环境建不出链接，跳过这条断言。
+    }
+    try {
+      const decision = checkPath('workspace', [root], join(link, 'secret.txt'));
+      expect(decision.allowed).toBe(false);
+      expect(decision.reason).toContain('符号链接');
+      expect(decision.reason).toContain('secret.txt');
+      // 新文件还不存在：按父目录的真实路径判，同样越界。
+      expect(checkPath('workspace', [root], join(link, 'new.txt')).allowed).toBe(false);
+      // 根内的普通文件不受影响。
+      writeFileSync(join(root, 'ok.txt'), 'ok');
+      expect(checkPath('workspace', [root], join(root, 'ok.txt')).allowed).toBe(true);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
 

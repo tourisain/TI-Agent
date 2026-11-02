@@ -21,7 +21,7 @@ import {
 } from './skills';
 import { piAgentDir, type OpenSessionInput } from './pi';
 import { extraProjectSkillDirs } from './discovery';
-import { mcpToolDefinitions, executeMcpTool } from './mcp';
+import { mcpToolDefinitions, executeMcpTool, type McpGuardContext } from './mcp';
 import { readDisabledTools } from './tools';
 import { readWebSearchConfig, webSearch } from './web-search';
 import { fetchWebPage } from './web-fetch';
@@ -149,9 +149,10 @@ export function agentEnvironment() {
             (name) => !BUILTIN_TOOL_NAMES.includes(name),
           ),
           // 联网搜索与 MCP 都在本机跑，与项目在不在远端无关，照旧给上。
+          // 远端会话没有本地工作区，MCP 工具不判路径边界（仍走授权闸门与审计）。
           customTools: [
             ...webTools,
-            ...mcpTools(),
+            ...mcpTools({ cwd: null, tier: savedSandboxTier(), sessionId: sessionId ?? null }),
             ...(await remoteTools(cwd, target)),
             ...(planTool ? [planTool] : []),
             ...(memoryTool ? [memoryTool] : []),
@@ -198,7 +199,8 @@ export function agentEnvironment() {
         // 远端会话不加：那里的工具走远端 helper，本地权限管不着。
         customTools: [
           ...webTools,
-          ...mcpTools(),
+          // MCP 工具与内核自带工具同一套判定：路径要过 checkPath，写盘与执行要过授权闸门。
+          ...mcpTools({ cwd, tier, sessionId: sessionId ?? null }),
           createCodeSearchTool(cwd, sessionId ?? null),
           ...(planTool ? [planTool] : []),
           ...(memoryTool ? [memoryTool] : []),
@@ -275,14 +277,14 @@ const webTools: ToolDefinition[] = [
 ];
 
 /** 已连接 MCP 服务器的工具：以 Pi 自定义工具注入，执行路由回 mcp.ts 的连接。 */
-function mcpTools(): ToolDefinition[] {
+function mcpTools(context: McpGuardContext): ToolDefinition[] {
   return mcpToolDefinitions().map(({ function: definition }) => ({
     name: definition.name,
     label: definition.name,
     description: definition.description,
     parameters: definition.parameters as ToolDefinition['parameters'],
     async execute(_id, params) {
-      const result = await executeMcpTool(definition.name, params);
+      const result = await executeMcpTool(definition.name, params, context);
       if (!result.ok)
         return {
           content: [{ type: 'text', text: result.error?.message ?? 'MCP 调用失败' }],

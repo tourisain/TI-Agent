@@ -37,7 +37,7 @@ import { useExperimental } from '../features/settings/experimental';
 import { GitStatusChip } from './GitStatusChip';
 import { navEntryLabel, useVisibleNavEntries, type NavEntryId } from './entries';
 import { errorText, useWorkspaceStore } from '../workspace/store';
-import { showToast } from '../app/toasts';
+import { errorTitle, showToast } from '../app/toasts';
 import { SessionRow, type NavSessionSummary, type SessionRunBadge } from './SessionRow';
 import { useNavigationStore, useProjectNavPrefs } from './store';
 import { closeSessionTabs, refreshSessionLists } from '../sessions/store';
@@ -309,7 +309,7 @@ export function ProjectSessionNav({
                   </Menu.Sub>
                   <DropdownMenuItem
                     onSelect={() =>
-                      void runAction('打开目录失败', async () =>
+                      void runAction(errorTitle.open, async () =>
                         window.tiAgent?.workspace.openLocal(key),
                       )
                     }
@@ -353,7 +353,7 @@ export function ProjectSessionNav({
               variant="destructive"
               disabled={archiving}
               onClick={() =>
-                void runAction('归档失败', async () => {
+                void runAction(errorTitle.archive, async () => {
                   if (!window.tiAgent) throw new Error('会话管理仅在桌面端可用');
                   setArchiving(true);
                   try {

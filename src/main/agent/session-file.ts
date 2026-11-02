@@ -9,7 +9,17 @@
  * 1. 打开会话前把尾部半截修掉：先写临时文件、校验后再替换，原文件留一份备份。
  * 2. 把「修过什么」记下来，出问题时说得清，而不是默默少一段对话。
  */
-import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 
 export interface SessionFileStatus {
   /** 文件能不能读（至少有一行是好的）。 */
@@ -22,17 +32,54 @@ export interface SessionFileStatus {
   note?: string;
 }
 
-/** 逐行判断哪几行是完整的 JSON，以及文件末尾是否留了半截。 */
-function scan(buffer: Buffer): {
+/**
+ * 尾部看多少字节。
+ *
+ * 会话文件是追加写的：坏行只会出现在末尾（写一半就断电）。整份读一遍再逐行
+ * JSON.parse，长会话要几百毫秒，而打开会话每次都走这一条路 —— 只看尾部就够。
+ */
+const TAIL_BYTES = 64 * 1024;
+
+interface FileScan {
+  /** 尾部区域里完好的行数。 */
   good: number;
+  /** 坏行数。 */
   malformed: number;
+  /** 末尾是不是半截。 */
   truncated: boolean;
+  /** 有效内容到哪一字节（文件绝对偏移），从这里往后是坏的。 */
   keep: number;
-} {
+}
+
+/**
+ * 扫尾部：判断末尾有没有半截。
+ *
+ * 只读文件最后 TAIL_BYTES 字节；文件更小就读全份（这时与整份扫一个结果）。
+ * 区域的第一行可能只是整行的一半（切在中间）—— 跳过它，别把半行当成坏行，
+ * 那会把整个文件截没。
+ */
+function scan(file: string): FileScan {
+  const size = statSync(file).size;
+  if (size === 0) return { good: 0, malformed: 0, truncated: false, keep: 0 };
+  const start = Math.max(0, size - TAIL_BYTES);
+  const length = size - start;
+  const buffer = Buffer.alloc(length);
+  const handle = openSync(file, 'r');
+  try {
+    readSync(handle, buffer, 0, length, start);
+  } finally {
+    closeSync(handle);
+  }
+  let index = 0;
+  if (start > 0) {
+    const firstNewline = buffer.indexOf(0x0a);
+    // 整个尾部区域都在同一行里：这一行比 64 KB 还长，判断不了，别乱截。
+    if (firstNewline < 0) return { good: 1, malformed: 0, truncated: false, keep: size };
+    index = firstNewline + 1;
+  }
   let good = 0;
   let malformed = 0;
-  let keep = 0;
-  let index = 0;
+  let keep = index;
   while (index < buffer.length) {
     const end = buffer.indexOf(0x0a, index);
     if (end < 0) {
@@ -49,14 +96,14 @@ function scan(buffer: Buffer): {
       }
       break;
     }
-    const line = buffer.subarray(index, end).toString('utf8').trim();
+    const text = buffer.subarray(index, end).toString('utf8').trim();
     index = end + 1;
-    if (!line) {
+    if (!text) {
       keep = index;
       continue;
     }
     try {
-      JSON.parse(line);
+      JSON.parse(text);
       good += 1;
       keep = index;
     } catch {
@@ -65,14 +112,19 @@ function scan(buffer: Buffer): {
       break;
     }
   }
-  return { good, malformed, truncated: malformed > 0 && keep < buffer.length, keep };
+  return {
+    good,
+    malformed,
+    truncated: malformed > 0 && keep < buffer.length,
+    keep: start + keep,
+  };
 }
 
 /** 检查会话文件：尾部是否半截、有几行坏。不修改文件。 */
 export function inspectSessionFile(file: string): SessionFileStatus {
   if (!existsSync(file)) return { readable: true, truncated: false, malformed: 0 };
   try {
-    const result = scan(readFileSync(file));
+    const result = scan(file);
     return {
       readable: result.good > 0,
       truncated: result.truncated,
@@ -99,8 +151,8 @@ export function repairSessionFile(file: string): SessionFileStatus {
   const status = inspectSessionFile(file);
   if (!status.truncated || !existsSync(file)) return status;
   try {
+    const result = scan(file);
     const buffer = readFileSync(file);
-    const result = scan(buffer);
     const backup = `${file}.bak`;
     const temp = `${file}.repair`;
     writeFileSync(temp, buffer.subarray(0, result.keep));

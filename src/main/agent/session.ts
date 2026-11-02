@@ -3,7 +3,7 @@
  * renderer 看到的 WorkspaceChat 是 Pi 消息的投影；cwd 解析失败直接报错，不静默换目录。
  */
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
@@ -1040,9 +1040,11 @@ export function openSession(id: string): WorkspaceChat {
   return snapshot(id);
 }
 
-export function updateSessionVisibility(
+/** 改会话属性：归档/置顶/重命名。重命名走这里而不是 /name 命令，界面才有入口。
+ *  title 已由 IPC 边界校验（去空白、非空、≤60 字），这里不再重复处理。 */
+export function updateSession(
   id: string,
-  patch: { archived?: boolean; pinned?: boolean },
+  patch: { archived?: boolean; pinned?: boolean; title?: string },
 ) {
   row(id);
   const db = getDatabase();
@@ -1050,6 +1052,8 @@ export function updateSessionVisibility(
     db.prepare('UPDATE sessions SET archived=? WHERE id=?').run(Number(patch.archived), id);
   if (patch.pinned !== undefined)
     db.prepare('UPDATE sessions SET pinned=? WHERE id=?').run(Number(patch.pinned), id);
+  if (patch.title !== undefined)
+    db.prepare('UPDATE sessions SET title=? WHERE id=?').run(patch.title, id);
 }
 
 export function archiveProjectSessions(projectId: string | null): string[] {
@@ -1077,6 +1081,8 @@ export async function deleteSession(id: string) {
   const { file } = row(id);
   getDatabase().prepare('DELETE FROM sessions WHERE id=?').run(id);
   await changes.deleteTurnChanges(id);
+  // 私有工作目录一起删：它跟着会话数线性增长，留着就是一份没人要的垃圾。
+  rmSync(join(storageDirectory(), 'chat-sessions', id), { recursive: true, force: true });
   if (file && existsSync(file)) {
     const { shell } = await import('electron');
     await shell.trashItem(file).catch(() => {});

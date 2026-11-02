@@ -195,7 +195,11 @@ export function parseSessionCommand(
 
 export interface SessionApi {
   archived(): Promise<ChatSessionSummary[]>;
-  update(sessionId: string, patch: { archived?: boolean; pinned?: boolean }): Promise<void>;
+  /** 改会话属性：归档/置顶/重命名。title 传空串或纯空白会被主进程拒绝（不覆盖原标题）。 */
+  update(
+    sessionId: string,
+    patch: { archived?: boolean; pinned?: boolean; title?: string },
+  ): Promise<void>;
   archiveProject(projectId: string | null): Promise<string[]>;
   /** 列出会话：projectId 为 null 列通用池；query 按标题或消息原文过滤。 */
   list(projectId: string | null, query?: string): Promise<ChatSessionSummary[]>;
