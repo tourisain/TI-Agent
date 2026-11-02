@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { FontId, Locale, ThemePreference, ZoomPreference } from '../../shared/api';
 import { fontSizeDefault, fontSizeMax, fontSizeMin } from '../../shared/api';
 import { fontStack } from '../../shared/fonts';
+import { ensureFont } from './fonts';
 import { useLocaleStore } from './i18n';
 
 const themeStorageKey = 'ti-agent.theme';
@@ -81,6 +82,9 @@ export function useAppearance() {
     applyFonts(uiFont, codeFont);
     localStorage.setItem(uiFontStorageKey, uiFont);
     localStorage.setItem(codeFontStorageKey, codeFont);
+    // 字体栈只是「想要谁」：系统没装的要先下载，字体到位才有完整效果。
+    void ensureFont('ui', uiFont).catch((error) => console.error('[fonts]', error));
+    void ensureFont('code', codeFont).catch((error) => console.error('[fonts]', error));
   }, [uiFont, codeFont]);
 
   // 浏览器预览没有主进程缩放，用 CSS zoom 降级；桌面端由主进程 setZoomFactor 生效。

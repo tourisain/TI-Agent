@@ -1,4 +1,5 @@
 import type { KeybindingOverrides } from './keybindings';
+import type { FontFamilyFiles } from './fonts';
 import type { AuditEvent, KernelSandboxView, KernelTier, SandboxTier } from './permissions';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -88,6 +89,10 @@ export interface SettingsApi {
   /** 界面字体与代码字体档位。 */
   getFonts(): Promise<{ ui: FontId; code: FontId }>;
   setFonts(fonts: { ui: FontId; code: FontId }): Promise<{ ui: FontId; code: FontId }>;
+  /** 已下载的字体清单（主进程管的目录）。 */
+  getDownloadedFonts(): Promise<FontFamilyFiles[]>;
+  /** 下载一个字体家族；下载源由主进程的表里查。 */
+  installFont(kind: 'ui' | 'code', id: string): Promise<FontFamilyFiles>;
   /** 模型价格表文本（每行「模型id 输入 输出 缓存读」，单位元/百万 token）。 */
   getPricing(): Promise<string>;
   setPricing(text: string): Promise<string>;

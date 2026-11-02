@@ -109,6 +109,7 @@ export type {
   SettingsApi,
   SettingsSectionId,
 } from './settings';
+export type { FontFaceFile, FontFamilyFiles, FontOption } from './fonts';
 export {
   zoomLevels,
   fontSizeMin,

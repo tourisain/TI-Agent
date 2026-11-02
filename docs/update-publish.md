@@ -58,8 +58,8 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.38.0-win-x64.exe           ← 当前版
-├── TI-Agent-2.38.0-win-x64.exe.blockmap
+├── TI-Agent-2.39.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.39.0-win-x64.exe.blockmap
 ├── TI-Agent-2.37.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.37.0-win-x64.exe.blockmap
 └── TI-Agent-2.36.0-win-x64.exe           ← 再上一版
@@ -74,12 +74,12 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.38.0 的实际校验值：
+当前版本 2.39.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.38.0
-  url/path: TI-Agent-2.38.0-win-x64.exe
+  version: 2.39.0
+  url/path: TI-Agent-2.39.0-win-x64.exe
   size: 175127500
   sha512: MDhcyZ8F4kCb0tU+RH1Uxhoyj5VOmhqgYx/uxGrn4YOBKKQEwWqY5E7/faQ62V8PdQKIpA+KYdwHbidIj7yHvg==
 

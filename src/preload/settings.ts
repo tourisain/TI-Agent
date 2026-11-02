@@ -1,5 +1,6 @@
 import type {
   ContextBudgetTier,
+  FontFamilyFiles,
   FontId,
   Locale,
   ContextCompactionPrefs,
@@ -36,6 +37,9 @@ export const settings = {
   getFonts: () => invoke('settings:get-fonts') as Promise<{ ui: FontId; code: FontId }>,
   setFonts: (fonts: { ui: FontId; code: FontId }) =>
     invoke('settings:set-fonts', fonts) as Promise<{ ui: FontId; code: FontId }>,
+  getDownloadedFonts: () => invoke('settings:list-font-files') as Promise<FontFamilyFiles[]>,
+  installFont: (kind: 'ui' | 'code', id: string) =>
+    invoke('settings:install-font', kind, id) as Promise<FontFamilyFiles>,
   getTheme: () => invoke('settings:get-theme'),
   setTheme: (theme: ThemePreference) => invoke('settings:set-theme', theme),
   getIcon: () => invoke('settings:get-icon'),

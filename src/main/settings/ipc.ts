@@ -45,6 +45,8 @@ import {
   setAuditKeepAll,
 } from '../agent/audit';
 import { kernelSandboxCapability } from '../agent/kernel-sandbox';
+import { downloadFontFamily, listFontFamilies } from '../fonts';
+import { fontOption } from '../../shared/fonts';
 import { EXPERIMENT_KEYS } from '../../shared/settings';
 import { formatPricing, savePricing, savedPricing } from './pricing';
 
@@ -97,6 +99,19 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-fonts', (event, value) => {
     checkWorkspaceSender(event);
     return setFonts(value);
+  });
+  // 字体下载：清单在主进程，渲染层只说「要哪一档」。
+  ipcMain.handle('settings:list-font-files', (event) => {
+    checkWorkspaceSender(event);
+    return listFontFamilies(app.getPath('userData'));
+  });
+  ipcMain.handle('settings:install-font', async (event, kind, id) => {
+    checkWorkspaceSender(event);
+    // 下载源由主进程自己的表里查：渲染层不能指定地址，否则等于开了一个任意下载口。
+    const which = z.enum(['ui', 'code']).parse(kind);
+    const option = fontOption(which, z.string().parse(id));
+    if (!option.download) throw new Error('这个字体是系统字体，不需要下载。');
+    return downloadFontFamily(app.getPath('userData'), option.family, option.download);
   });
   // 模型价格表（试验功能）：手填每百万 token 单价，把用量换算成钱。
   ipcMain.handle('settings:get-pricing', (event) => {

@@ -27,11 +27,15 @@ function render(fontSize: number) {
   act(() =>
     root.render(
       <AppearanceSection
+        codeFont="system"
         fontSize={fontSize}
+        onCodeFontChange={async () => {}}
         onFontSizeChange={onFontSizeChange}
         onThemeChange={async () => {}}
+        onUiFontChange={async () => {}}
         onZoomChange={async () => {}}
         theme="light"
+        uiFont="system"
         zoom={1}
       />,
     ),

@@ -19,6 +19,7 @@
 - 按版本分节的变更记录：[CHANGELOG.md](../CHANGELOG.md)
 - 日常编码约束：[AGENTS.md](../AGENTS.md)
 - 远端 helper 的协议与端点表：[helper/README.md](../helper/README.md)
+- 待办清单与排序（2026-11 巡检产出）：[optimization-plan.md](optimization-plan.md)
 
 ## 1. 产品与边界
 
@@ -238,7 +239,11 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
     - **Harbor 适配器**（`eval/harbor/ti_agent.py` + 同目录 README）：按 Harbor 的 `BaseInstalledAgent` 契约写的 agent 适配器 —— 把 Harbor 解析出来的模型连接转成 `TI_AGENT_*` 环境变量，跑一轮 `ti-agent --headless --json`，输出落到 Harbor 的 agent 目录。接入 Harbor 要改它的两处：`AgentName` 枚举加 `TI_AGENT`、`factory.py` 加一行映射（README 里写了确切位置）。命令行的完整契约（指令来源、配置优先级、退出码、未知参数怎么处理）也写在那份 README 里，别的评测框架照抄即可。
   - **界面语言**（`src/shared/i18n.ts` + `src/shared/locales/en.ts`）：中文写在调用点（`t('key', '中文')`），英文放在语言包里，**包里没有的落回中文** —— 翻译没跟上时界面仍然可读，不必一次改完所有文案，也不用为此换 i18n 运行时。原生菜单与托盘在主进程（没有 React），共用同一个英文包（`menuLabels`）。启动瞬间读 localStorage 镜像（与主题、字号同一套做法），避免闪一下中文。
     - **检查脚本进质量门禁**（`scripts/check-i18n.ts`，`pnpm i18n:check`）：英文包与调用点的**占位符集合必须一致**（中文里的 `{{count}}` 写成 `{{coutn}}` 会原样渲染出来），语言包里没人用的条目会被挡下。做法参照 Electron + React i18n 的通行经验：分域放语言包、每种语言一张表、CI 里跑一致性检查、复数与数字格式按语言处理。
-  - **界面字体与代码字体**（`src/shared/fonts.ts`）：设置 › 外观 里各一档，栈按「选中的 → 系统兜底」排，**没装就自动降一档**。落到两个 CSS 变量：界面读 `--font-ui`，代码区（`font-mono` 工具类）读 `--font-code`；改完即时生效（`renderer/app/theme.ts` 的 `applyFonts`）。
+  - **界面字体与代码字体**（`src/shared/fonts.ts`）：设置 › 外观 里各一档，栈按「选中的 → 系统兜底」排，**逐字符回退**（拉丁字形用选中的字体，中文字形落到系统里的中文字体）。落到两个 CSS 变量：界面读 `--font-ui`，代码区（`font-mono` 工具类）读 `--font-code`；改完即时生效（`renderer/app/theme.ts` 的 `applyFonts`）。
+  - **系统没装的字体自动下载**（`src/main/fonts.ts`）：字体栈只是「想要谁」，系统没装就下下来再注册 —— 不用管理员权限，也不往系统字体目录塞东西（下到应用数据目录的 fonts 下，删目录就干净了）。来源是 Google Fonts：CSS 清单取自 fonts.googleapis.com，文件取自 fonts.gstatic.com；**CSS 是远端内容，里面的地址一律重新校验域名**（只放行 fonts.gstatic.com），单个文件有 24 MB 上限，写盘先写临时文件再改名。系统自带的（Segoe UI、PingFang SC、Consolas…）没有下载源，装不上就落回兜底。
+    - 渲染层用 FontFace 对象而不是 CSS `@font-face`：**Chromium 不允许 file:// 页面用 CSS url() 从自定义协议取字体**（报 NetworkError），取回字节再构造 FontFace 才work。协议那一路是 `ti-resource://font/<文件名>`（只放行应用自己起的文件名，带 CORS 头）。
+    - 中文一个字重约 10 MB：思源黑体与思源宋体只取常规与粗体两个字重，其余字重由浏览器合成。shortcut: 两个字重，要全套字重得上游出子集包。
+    - 中文等宽（Sarasa Mono SC、Noto Sans Mono CJK SC）没有可下载的开源版本：那一档下的是拉丁的 Noto Sans Mono，中文字形仍靠系统里有没有装那两款。
   - **计划状态与项目记忆（长程任务不丢目标、跨会话不丢结论）**：`src/main/agent/notes.ts`。计划是会话级文件（`userData/notes/plan/<会话 id>.md`，人可读），模型用 `plan_update` 写；每轮由 `before_agent_start` 钩子现取一次注入 `session_state` 节（**节名必须是小写 ASCII** —— 内核对自定义节名校验 `^[a-z][a-z0-9_-]*$`，中文名会被丢掉；内容可以是中文）。记忆是项目级文件（`userData/notes/memory/<项目>.md`），模型用 `memory` 工具追加与读出。两样都是「状态存在上下文之外，需要时读回来」——照 Anthropic 的文件化记忆（memory tool）做的，跨会话复用同一份项目记忆。
     - 计划与记忆这一层不碰 Electron（存储根由调用方传入），所以评估脚本与单测能离线跑。
     - 记忆补的是「查清了什么」，不是「发生过什么」：前者跨会话有用，后者会把上下文灌满。

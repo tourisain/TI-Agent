@@ -15,26 +15,34 @@ import { SkillsSection } from './sections/SkillsSection';
 import { TermsSection } from './sections/TermsSection';
 import { WorkspaceSection } from './sections/WorkspaceSection';
 import { SettingsNav, type SettingsSectionId } from './SettingsNav';
-import type { ThemePreference, ZoomPreference } from '../../../shared/api';
+import type { FontId, ThemePreference, ZoomPreference } from '../../../shared/api';
 
 type SettingsViewProps = {
+  codeFont: FontId;
   fontSize: number;
+  onCodeFontChange: (font: FontId) => Promise<void>;
   onFontSizeChange: (size: number) => Promise<void>;
   onThemeChange: (theme: ThemePreference) => Promise<void>;
+  onUiFontChange: (font: FontId) => Promise<void>;
   onZoomChange: (zoom: ZoomPreference) => Promise<void>;
   /** 全局搜索选中设置入口时的定位请求;对象每次新建,已在设置页也会触发切换。 */
   sectionRequest?: { section: SettingsSectionId };
   theme: ThemePreference;
+  uiFont: FontId;
   zoom: ZoomPreference;
 };
 
 export function SettingsView({
+  codeFont,
   fontSize,
+  onCodeFontChange,
   onFontSizeChange,
   onThemeChange,
+  onUiFontChange,
   onZoomChange,
   sectionRequest,
   theme,
+  uiFont,
   zoom,
 }: SettingsViewProps) {
   const [section, setSection] = useState<SettingsSectionId>('general');
@@ -52,11 +60,15 @@ export function SettingsView({
           {section === 'general' && <GeneralSection />}
           {section === 'appearance' && (
             <AppearanceSection
+              codeFont={codeFont}
               fontSize={fontSize}
+              onCodeFontChange={onCodeFontChange}
               onFontSizeChange={onFontSizeChange}
               onThemeChange={onThemeChange}
+              onUiFontChange={onUiFontChange}
               onZoomChange={onZoomChange}
               theme={theme}
+              uiFont={uiFont}
               zoom={zoom}
             />
           )}

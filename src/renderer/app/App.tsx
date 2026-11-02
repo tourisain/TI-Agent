@@ -109,7 +109,18 @@ export default function App() {
   const todoRequest = useNavigationStore((state) => state.todoRequest);
   const settingsRequest = useNavigationStore((state) => state.settingsRequest);
 
-  const { theme, zoom, fontSize, changeTheme, changeZoom, changeFontSize } = useAppearance();
+  const {
+    theme,
+    zoom,
+    fontSize,
+    uiFont,
+    codeFont,
+    changeTheme,
+    changeZoom,
+    changeFontSize,
+    changeUiFont,
+    changeCodeFont,
+  } = useAppearance();
   const notifications = useNotifications(appVisible);
   const { sessionsByProject } = useSessionNavData();
   const homeSessionId = useNavigationStore((state) => state.generalChat?.sessionId ?? null);
@@ -321,12 +332,16 @@ export default function App() {
                   )}
                   {view === 'settings' && (
                     <SettingsView
+                      codeFont={codeFont}
                       fontSize={fontSize}
+                      onCodeFontChange={changeCodeFont}
                       onFontSizeChange={changeFontSize}
                       onThemeChange={changeTheme}
+                      onUiFontChange={changeUiFont}
                       onZoomChange={changeZoom}
                       sectionRequest={settingsRequest ?? undefined}
                       theme={theme}
+                      uiFont={uiFont}
                       zoom={zoom}
                     />
                   )}

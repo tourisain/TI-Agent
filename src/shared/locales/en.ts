@@ -59,6 +59,8 @@ export const en: Record<string, string> = {
   'appearance.uiFont': 'Interface font',
   'appearance.codeFont': 'Code font',
   'appearance.uiFont.hint':
-    'Fonts fall back to the system default when the chosen one is not installed.',
-  'appearance.codeFont.hint': 'Used for code blocks, the terminal and diff views.',
+    'Fonts that are not installed are downloaded and enabled automatically (about 20 MB for CJK, 1 MB for Latin).',
+  'appearance.codeFont.hint':
+    'Used for code blocks, the terminal and diff views. Missing fonts are downloaded automatically.',
+  'appearance.font.downloading': 'Downloading the font…',
 };

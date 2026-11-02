@@ -1,9 +1,10 @@
-import { protocol } from 'electron';
+import { app, protocol } from 'electron';
 import { createReadStream } from 'node:fs';
 import { stat as fileStat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { Readable } from 'node:stream';
 import { officeZipMime } from '../documents/parse';
+import { fontFilePath } from '../fonts';
 import { resolveMediaPath, mediaMime } from '../media/api';
 import { remoteById, targetOf, withinRemoteRoot } from '../remotes/api';
 import { readRemoteRange, statRemoteFile } from '../remotes/operations';
@@ -168,6 +169,25 @@ export function registerPreviewProtocol(): void {
         const path = url.searchParams.get('path');
         if (!projectId || !path) throw new Error('无效的远端文档地址');
         return await remoteFileResponse(projectId, path, request);
+      }
+      // 字体：ti-resource://font/<文件名>（只放行应用自己起的文件名，别的读不到）。
+      if (url.hostname === 'font') {
+        const file = decodeURIComponent(url.pathname.slice(1));
+        const path = fontFilePath(app.getPath('userData'), file);
+        const size = (await fileStat(path)).size;
+        const headers = new Headers({
+          'content-type': 'font/ttf',
+          'content-length': String(size),
+          'cache-control': 'no-cache',
+          // 字体是跨源资源：不带这个头浏览器会拦下（图片不受这条限制）。
+          'access-control-allow-origin': '*',
+          'x-content-type-options': 'nosniff',
+        });
+        const body =
+          request.method === 'HEAD' || size === 0
+            ? null
+            : (Readable.toWeb(createReadStream(path)) as never);
+        return new Response(body, { status: 200, headers });
       }
       // 笔记/导入文档的相对图片：ti-resource://note-asset/<ref>?id=<条目ID>。
       // 协议只是显示通道；解析按条目目录约束，不向 renderer 开放任意磁盘读取。

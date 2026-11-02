@@ -15,6 +15,13 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 ## Unreleased
 
+## 2.39.0 - 2026-11-02
+
+- **系统没装的字体自动下载**：在 设置 › 外观 里选了系统没有的字体（Inter、思源黑体、JetBrains Mono、Cascadia Code 等），切换时自动从 Google Fonts 下载并启用 —— 不用管理员权限，也不往系统字体目录里塞东西（下到应用数据目录的 fonts 下，删掉目录就干净了）。下载只认 fonts.googleapis.com 与 fonts.gstatic.com 两个域名，CSS 里的地址逐个复核，单个文件有 24 MB 上限。中文一个字重约 10 MB，因此思源黑体与思源宋体只取常规与粗体两个字重。
+- **字体栈逐字符回退**：拉丁字形用选中的字体，中文字形落到系统里的中文字体 —— 选 Inter 不会让中文变成缺字方块。系统自带的字体（Segoe UI、PingFang SC、Consolas 等）没有下载源，装不上时仍落回兜底。
+- **等宽字体档位改名**：「等宽衬线 / Mono Serif」改为「等宽 / Noto Sans Mono」—— 中文等宽的 Sarasa Mono SC 与 Noto Sans Mono CJK 没有可下载的开源版本，这一档下的是拉丁的 Noto Sans Mono，中文字形仍取决于系统里装没装那两款。
+- **隐私条款补上字体下载的联网说明**：请求里只有字体家族名与字重，不含会话、资料或模型密钥。
+
 ## 2.38.0 - 2026-11-02
 
 - **无头模式**：`TI Agent --headless [--cwd <目录>] [--model <id>] "<指令>"` 不起窗口、不抢单实例锁，跑一轮会话把结果打到标准输出，退出码即结果（失败为 1）。指令既能从命令行参数读，也能从标准输入读（评测框架两种都用）。模型配置优先级是「命令行参数 > 环境变量（`TI_AGENT_BASE_URL`/`TI_AGENT_API_KEY`/`TI_AGENT_MODEL`）> 应用里已存的服务商」——走环境变量时不写库，评测容器里不会留下用户的配置。

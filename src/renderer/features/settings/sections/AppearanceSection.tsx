@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select';
-import { applyFonts } from '../../../app/theme';
+import { ensureFont } from '../../../app/fonts';
 import { cn } from '../../../lib/utils';
 import { StepperControl } from '../../../components/ui/stepper';
 import blackLogo from '../../../../../assets/TI_Agent_black_bg.svg';
@@ -78,7 +78,7 @@ function ThemePreview({ mode }: { mode: ThemePreference }) {
 }
 
 // 每个外观选项（主题/图标/缩放/字号）独立的写入状态：互不阻塞，失败经 toast 提示。
-function useOptionSave() {
+function useOptionSave(errorTitle = '保存失败') {
   const [busy, setBusy] = useState(false);
   const save = async (operation: () => Promise<void>) => {
     if (busy) return;
@@ -86,7 +86,7 @@ function useOptionSave() {
     try {
       await operation();
     } catch (cause) {
-      showToast({ variant: 'error', title: '保存失败', description: errorText(cause) });
+      showToast({ variant: 'error', title: errorTitle, description: errorText(cause) });
     } finally {
       setBusy(false);
     }
@@ -95,29 +95,37 @@ function useOptionSave() {
 }
 
 export function AppearanceSection({
+  codeFont,
   fontSize,
+  onCodeFontChange,
   onFontSizeChange,
   onThemeChange,
+  onUiFontChange,
   onZoomChange,
   theme,
+  uiFont,
   zoom,
 }: {
+  codeFont: FontId;
   fontSize: number;
+  onCodeFontChange: (font: FontId) => Promise<void>;
   onFontSizeChange: (size: number) => Promise<void>;
   onThemeChange: (theme: ThemePreference) => Promise<void>;
+  onUiFontChange: (font: FontId) => Promise<void>;
   onZoomChange: (zoom: ZoomPreference) => Promise<void>;
   theme: ThemePreference;
+  uiFont: FontId;
   zoom: ZoomPreference;
 }) {
   const [icon, setIcon] = useState<IconPreference>('white');
   const [locale, setLocale] = useState<Locale>('zh-CN');
-  const [uiFont, setUiFont] = useState<FontId>('system');
-  const [codeFont, setCodeFont] = useState<FontId>('system');
+  const [fontBusy, setFontBusy] = useState(false);
   const { t } = useI18n();
   const themeSave = useOptionSave();
   const iconSave = useOptionSave();
   const zoomSave = useOptionSave();
-  const fontSave = useOptionSave();
+  // 字体失败要说「字体不可用」而不是「保存失败」：下载不上时设置其实已经存下去了。
+  const fontSave = useOptionSave('字体不可用');
 
   useEffect(() => {
     void window.tiAgent?.settings
@@ -127,13 +135,6 @@ export function AppearanceSection({
     void window.tiAgent?.settings
       .getLocale()
       .then(setLocale)
-      .catch(() => {});
-    void window.tiAgent?.settings
-      .getFonts()
-      .then((fonts) => {
-        setUiFont(fonts.ui);
-        setCodeFont(fonts.code);
-      })
       .catch(() => {});
   }, []);
 
@@ -170,26 +171,35 @@ export function AppearanceSection({
     });
   };
 
-  const selectUiFont = (next: FontId) => {
+  const selectUiFont = async (next: FontId) => {
     if (next === uiFont || fontSave.busy) return;
-    void fontSave.save(async () => {
-      const saved = window.tiAgent
-        ? await window.tiAgent.settings.setFonts({ ui: next, code: codeFont })
-        : { ui: next, code: codeFont };
-      setUiFont(saved.ui);
-      applyFonts(saved.ui, saved.code);
-    });
+    setFontBusy(true);
+    try {
+      await fontSave.save(async () => {
+        await onUiFontChange(next);
+      });
+      // 系统没装的要先下载：下不成要说清楚，否则用户以为换了字体，其实用的是兜底。
+      await ensureFont('ui', next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: '字体不可用', description: errorText(cause) });
+    } finally {
+      setFontBusy(false);
+    }
   };
 
-  const selectCodeFont = (next: FontId) => {
+  const selectCodeFont = async (next: FontId) => {
     if (next === codeFont || fontSave.busy) return;
-    void fontSave.save(async () => {
-      const saved = window.tiAgent
-        ? await window.tiAgent.settings.setFonts({ ui: uiFont, code: next })
-        : { ui: uiFont, code: next };
-      setCodeFont(saved.code);
-      applyFonts(saved.ui, saved.code);
-    });
+    setFontBusy(true);
+    try {
+      await fontSave.save(async () => {
+        await onCodeFontChange(next);
+      });
+      await ensureFont('code', next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: '字体不可用', description: errorText(cause) });
+    } finally {
+      setFontBusy(false);
+    }
   };
 
   return (
@@ -277,11 +287,22 @@ export function AppearanceSection({
           </Select>
         </SettingRow>
         <SettingRow
-          description={t('appearance.uiFont.hint', '选中的字体没装时自动落到系统默认。')}
+          description={
+            fontBusy
+              ? t('appearance.font.downloading', '正在下载字体…')
+              : t(
+                  'appearance.uiFont.hint',
+                  '系统没装的会自动下载后启用（中文约 20 MB，拉丁文字约 1 MB）。',
+                )
+          }
           settingId="ui-font"
           title={t('appearance.uiFont', '界面字体')}
         >
-          <Select onValueChange={(value) => selectUiFont(value)} value={uiFont}>
+          <Select
+            disabled={fontBusy}
+            onValueChange={(value) => void selectUiFont(value as FontId)}
+            value={uiFont}
+          >
             <SelectTrigger aria-label="界面字体" className="w-40">
               <SelectValue />
             </SelectTrigger>
@@ -295,11 +316,22 @@ export function AppearanceSection({
           </Select>
         </SettingRow>
         <SettingRow
-          description={t('appearance.codeFont.hint', '用于代码块、终端与差异视图。')}
+          description={
+            fontBusy
+              ? t('appearance.font.downloading', '正在下载字体…')
+              : t(
+                  'appearance.codeFont.hint',
+                  '用于代码块、终端与差异视图；没装的会自动下载后启用。',
+                )
+          }
           settingId="code-font"
           title={t('appearance.codeFont', '代码字体')}
         >
-          <Select onValueChange={(value) => selectCodeFont(value)} value={codeFont}>
+          <Select
+            disabled={fontBusy}
+            onValueChange={(value) => void selectCodeFont(value as FontId)}
+            value={codeFont}
+          >
             <SelectTrigger aria-label="代码字体" className="w-40">
               <SelectValue />
             </SelectTrigger>
