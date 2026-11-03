@@ -47,6 +47,8 @@ it('登录项等待系统批准时保持关闭、说明原因，批准后可重�
       getWatchPeek: async () => false,
       setWatchPeek: async (enabled: boolean) => enabled,
       getWatchVoice: async () => false,
+      getVoiceModel: async () => 'whisper-1',
+      setVoiceModel: async (model: string) => model,
       setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
       getSandboxTier: async () => 'workspace',

@@ -36,39 +36,17 @@ function windowsScript(output: string, region?: ScreenRegion): string {
   ].join('; ');
 }
 
-/** macOS 截图：screencapture（-x 不响铃，-R 截指定区域）。 */
-function macosArgs(output: string, region?: ScreenRegion): string[] {
-  if (!region) return ['-x', output];
-  return [
-    '-x',
-    '-R' +
-      `${Math.round(region.x)},${Math.round(region.y)},${Math.round(region.width)},${Math.round(region.height)}`,
-    output,
-  ];
-}
-
 /** 截屏并返回文件路径（失败时抛错，错误信息说清原因）。 */
 export async function captureScreen(outputDir: string, region?: ScreenRegion): Promise<string> {
   const file = join(outputDir, `screen-${Date.now()}.png`);
-  const platform = process.platform;
-  if (platform === 'win32') {
-    await new Promise<void>((resolve, reject) => {
-      execFile(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', windowsScript(file, region)],
-        { timeout: 20_000, windowsHide: true },
-        (error) => (error ? reject(new Error(`截图失败：${error.message}`)) : resolve()),
-      );
-    });
-  } else if (platform === 'darwin') {
-    await new Promise<void>((resolve, reject) => {
-      execFile('screencapture', macosArgs(file, region), { timeout: 20_000 }, (error) =>
-        error ? reject(new Error(`截图失败：${error.message}`)) : resolve(),
-      );
-    });
-  } else {
-    throw new Error('这个平台还没有截图实现（Linux 需要另外接 X11/Wayland 的截图工具）。');
-  }
+  await new Promise<void>((resolve, reject) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', windowsScript(file, region)],
+      { timeout: 20_000, windowsHide: true },
+      (error) => (error ? reject(new Error(`截图失败：${error.message}`)) : resolve()),
+    );
+  });
   if (!existsSync(file)) throw new Error('截图命令跑完了，但没拿到图片。');
   return file;
 }

@@ -65,7 +65,7 @@ interface Capture {
   startedAt: number;
   /** 抽帧定时器。 */
   timer: number | null;
-  /** 首帧是否全黑（macOS 没给屏幕录制权限时会是黑帧）。 */
+  /** 首帧是否全黑（没给桌面捕获权限、或显示器在休眠时会是黑帧）。 */
   black: boolean;
   /** 一共看了多少帧、最高变化分、最高变化格数：诊断用。 */
   scanned: number;
@@ -190,7 +190,7 @@ function cropRect(
   };
 }
 
-/** 首帧是不是全黑：macOS 没给屏幕录制权限时，拿到的就是黑帧。 */
+/** 首帧是不是全黑：没给桌面捕获权限时拿到的就是黑帧。 */
 function isBlack(data: Uint8ClampedArray): boolean {
   for (let index = 0; index < data.length; index += 4) {
     if (data[index]! > 8 || data[index + 1]! > 8 || data[index + 2]! > 8) return false;

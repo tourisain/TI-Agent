@@ -191,6 +191,16 @@ export function savedDesktopNotifications(): boolean {
   return desktopNotificationsSchema.parse(legacy);
 }
 
+/** 语音转写用的模型名：走服务商的转写接口时用（OpenAI 兼容的默认是 whisper-1）。 */
+export function savedVoiceModel(): string {
+  return readSetting('voice-model') || 'whisper-1';
+}
+
+export function setVoiceModel(model: string): string {
+  const value = model.trim() || 'whisper-1';
+  writeSetting('voice-model', value);
+  return value;
+}
 /** 看屏结果窗：模型看到的那张图与它说的话，弹一个置顶小窗给人看。默认开。 */
 export function savedWatchPeek(): boolean {
   return readSetting('watch-peek') !== '0';

@@ -44,6 +44,8 @@ beforeEach(() => {
       getWatchPeek: async () => false,
       setWatchPeek: async (enabled: boolean) => enabled,
       getWatchVoice: async () => false,
+      getVoiceModel: async () => 'whisper-1',
+      setVoiceModel: async (model: string) => model,
       setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
     },

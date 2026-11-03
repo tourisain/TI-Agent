@@ -37,6 +37,7 @@ import type { TodoApi } from './todo';
 import type { MediaApi } from './media';
 import type { TerminalApi } from './terminal';
 import type { UpdateApi } from './update';
+import type { VoiceApi } from './voice';
 import type { WindowApi } from './window';
 import type { WorkspaceApi } from './workspace';
 
@@ -59,6 +60,8 @@ export interface TiAgentApi {
   readonly llm: LlmApi;
   readonly chat: ChatApi;
   readonly media: MediaApi;
+  /** 语音输入：录音转写。 */
+  readonly voice: VoiceApi;
   readonly tasks: TasksApi;
   readonly timetable: TimetableApi;
   readonly workspace: WorkspaceApi;

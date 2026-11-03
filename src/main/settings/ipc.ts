@@ -36,8 +36,10 @@ import {
   themeSchema,
   writeSetting,
   zoomSchema,
+  savedVoiceModel,
   savedWatchPeek,
   savedWatchVoice,
+  setVoiceModel,
   setWatchPeek,
   setWatchVoice,
 } from './prefs';
@@ -175,31 +177,13 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:get-open-at-login', (event) => {
     checkWorkspaceSender(event);
     if (!app.isPackaged) return savedOpenAtLogin();
-    return process.platform === 'win32'
-      ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin
-      : app.getLoginItemSettings().openAtLogin;
+    return app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
   });
   ipcMain.handle('settings:set-open-at-login', (event, value) => {
     checkWorkspaceSender(event);
     const enabled = z.boolean().parse(value);
-    if (app.isPackaged && process.platform === 'darwin') {
-      app.setLoginItemSettings({ openAtLogin: enabled });
-      const actual = app.getLoginItemSettings();
-      if (enabled && actual.status === 'requires-approval')
-        throw new Error('请在 macOS「系统设置 › 通用 › 登录项」中允许 TI Agent，然后返回重试。');
-      if (actual.openAtLogin !== enabled || (!enabled && actual.status === 'requires-approval'))
-        throw new Error(
-          `macOS 未能${enabled ? '开启' : '关闭'}登录时启动，请在「系统设置 › 通用 › 登录项」中检查 TI Agent。`,
-        );
-      writeSetting('open-at-login', enabled ? '1' : '0');
-      return enabled;
-    }
     writeSetting('open-at-login', enabled ? '1' : '0');
-    if (app.isPackaged)
-      app.setLoginItemSettings({
-        openAtLogin: enabled,
-        ...(process.platform === 'win32' ? { args: ['--hidden'] } : {}),
-      });
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
     return enabled;
   });
   // 桌面通知提醒：只影响 notifications/system.ts 的桌面弹窗，通知收集与应用内列表不受影响。
@@ -227,6 +211,15 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-watch-voice', (event, value) => {
     checkWorkspaceSender(event);
     return setWatchVoice(z.boolean().parse(value));
+  });
+  // 语音转写用的模型名（服务商那条路）。
+  ipcMain.handle('settings:get-voice-model', (event) => {
+    checkWorkspaceSender(event);
+    return savedVoiceModel();
+  });
+  ipcMain.handle('settings:set-voice-model', (event, value) => {
+    checkWorkspaceSender(event);
+    return setVoiceModel(z.string().max(120).parse(value));
   });
   // Agent 任务通知偏好：Run 终态（completed/failed）是否发系统提醒。
   ipcMain.handle('settings:get-task-notifications', (event) => {

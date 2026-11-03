@@ -18,6 +18,7 @@ import { tasks } from './tasks';
 import { timetable } from './timetable';
 import { todo } from './todo';
 import { media } from './media';
+import { voice } from './voice';
 import { terminal } from './terminal';
 import { update } from './update';
 import { windowApi } from './window';
@@ -29,6 +30,7 @@ contextBridge.exposeInMainWorld('tiAgent', {
   updatedOnLaunch: process.argv.includes('--tiAgent-updated'),
   todo,
   media,
+  voice,
   terminal,
   remotes,
   search,

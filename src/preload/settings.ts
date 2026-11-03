@@ -59,6 +59,8 @@ export const settings = {
   getWatchVoice: () => invoke('settings:get-watch-voice') as Promise<boolean>,
   setWatchVoice: (enabled: boolean) =>
     invoke('settings:set-watch-voice', enabled) as Promise<boolean>,
+  getVoiceModel: () => invoke('settings:get-voice-model') as Promise<string>,
+  setVoiceModel: (model: string) => invoke('settings:set-voice-model', model) as Promise<string>,
   getTaskNotifications: () => invoke('settings:get-task-notifications'),
   setTaskNotifications: (prefs: TaskNotificationPrefs) =>
     invoke('settings:set-task-notifications', prefs),

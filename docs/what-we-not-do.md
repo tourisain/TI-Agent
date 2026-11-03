@@ -14,7 +14,7 @@
 
 - 学校选课社区的功能：TI Agent 目前并没有和选课社区官方达成任何正式的合作，暂时不考虑加入相关的功能；如果您能够联系选课社区官方并能够为TI Agent 的合作做出贡献，请首先联系项目作者 @tourisain (tourisain@163.com)
 - 校园传承类应用的功能：TI Agent 目前并没有和相关应用官方达成任何正式的合作，暂时不考虑加入相关的功能；如果您能够联系相关社区官方并能够为TI Agent 的合作做出贡献，请首先联系项目作者 @tourisain (tourisain@163.com)
-- Linux平台适配：TI Agent 团队目前还没有计划适配Linux平台，如果您可以为Linux平台做出贡献并能够长期维护Linux平台分发，请先联系作者
+- macOS 与 Linux 平台适配：TI Agent 只做 Windows（2026-11 起不再维护 macOS 与 Linux）。如果您可以为 Windows 平台做出贡献并能够长期维护Windows平台分发，请先联系作者
 - 全面的代码编辑功能：TI Agent 不以成为通用 IDE 为目标，TI Agent 的定位是面向学习场景，专为在校生研发的 Agent，最终的目标是「通用Agent」
 - 云同步功能：TI Agent 目前定位是桌面运行的本地应用，暂不考虑连接私有服务器实现云同步的功能
 - 账号认证功能：TI Agent 是学生独立开发的产品，和学校无互相隶属关系，所以TI Agent 暂时没有接入学校统一身份认证（SSO）功能，也暂不考虑账号的认证存储功能

@@ -70,6 +70,12 @@ macOS 未给屏幕录制权限时会拿到纯黑帧，采集页会探出来并�
 - **Linux 构建**：给评测容器用的 Dockerfile 与 electron-builder 目标（**未验收**：本机没有容器
   运行时）；非 Windows 不再下载 MinGit 与编译 Windows 沙箱启动器。
 
+**平台收敛（2026-11-03，2.49.0）**：产品**只做 Windows** —— macOS 的构建目标、随包发布物
+（`vendor/bin/darwin-arm64/`）、打包校验脚本（`scripts/verify-macos-package.ts`）与文档一并删除；
+截图、登录项、窗口标题栏等 macOS 分支也去掉了。运行时里还留着少量 macOS 分支（终端、文档组件、
+内核沙箱的 Seatbelt、键位表）—— 它们在 Windows 上永远走不到，删它们是一次没有收益的回归风险，
+留着不再改。Linux 只留评测容器用的那一份构建（`build/linux.Dockerfile`），不再维护。
+
 **没做完（按批次留着）**：
 
 - **22 / 23 i18n 全量英文：界面文案已经全部进语言包**（门禁显示未翻译 0 条）。渲染层还剩

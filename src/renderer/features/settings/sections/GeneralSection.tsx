@@ -24,6 +24,7 @@ export function GeneralSection() {
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
   const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
   const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
+  const [voiceModel, setVoiceModel] = useState('whisper-1');
   const [busy, setBusy] = useState(false);
   const hiddenEntries = useNavEntryPrefs((state) => state.hidden);
   const setEntryVisible = useNavEntryPrefs((state) => state.setVisible);
@@ -47,6 +48,10 @@ export function GeneralSection() {
       .getWatchVoice()
       .then(setWatchVoice)
       .catch(() => setWatchVoice(false));
+    void window.tiAgent?.settings
+      .getVoiceModel()
+      .then((model) => setVoiceModel(model))
+      .catch(() => undefined);
   }, []);
 
   const toggleWatchPeek = async (next: boolean) => {
@@ -160,6 +165,30 @@ export function GeneralSection() {
               disabled={watchVoice === null}
               label={t('settings.watchVoice', '看屏时朗读回复')}
               onChange={(next) => void toggleWatchVoice(next)}
+            />
+          </SettingRow>
+        </SettingsGroup>
+      </div>
+      <div className="grid gap-2">
+        <SettingsGroup title={t('settings.voiceInput', '语音输入')}>
+          <SettingRow
+            description={t(
+              'settings.voiceModelHint',
+              '语音转写用的模型名（OpenAI 兼容的服务商默认是 whisper-1）。服务商不支持转写时自动改用 Windows 自带识别。',
+            )}
+            settingId="voice-model"
+            title={t('settings.voiceModel', '语音转写模型')}
+          >
+            <input
+              aria-label={t('settings.voiceModel', '语音转写模型')}
+              className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+              onChange={(event) => {
+                const next = event.target.value;
+                setVoiceModel(next);
+                void window.tiAgent?.settings.setVoiceModel(next);
+              }}
+              placeholder="whisper-1"
+              value={voiceModel}
             />
           </SettingRow>
         </SettingsGroup>

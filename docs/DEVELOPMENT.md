@@ -25,7 +25,7 @@
 
 本地个人 Agent：内核是通用 agent，领域知识外置为 skills 与 `ti` 命令，工作台 GUI 是壳。
 
-- 单用户、单应用、单 package。正式分发仅 Windows x64；macOS（Apple Silicon）在适配中，详见 §16。
+- 单用户、单应用、单 package。正式分发仅 Windows x64；2026-11 起不再维护 macOS 与 Linux，后续只做 Windows，详见 §16。
 - 无服务端，无账号系统。模型服务与检索 API 都由用户自己配置。
 - **固定约束**：学校统一身份认证（SSO）的开放平台 `client_id` 不对外发放，凡是需要官方 SSO 授权的方案都不可行；现有能力走用户在本机导入的数据。
 - 不做的功能见 [what-we-not-do.md](what-we-not-do.md)。
@@ -85,8 +85,6 @@
 **下载源按「大陆直连快 → 官方源兜底」排序，每个源都过同一个 SHA256 校验**：镜像只加速，不作信任源（同 MinGit 的规矩）。实测（2026-10，大陆网络）11 MB 的 Python 官方源要十几秒，npmmirror 与华为云各 1~2 秒。**每个源连接 15 秒无响应就换下一个**，连上之后不再限时（慢速下载不该被当成「源不可用」）。pip 走国内镜像（清华 / 阿里云 / 官方依次试），锁文件里的 hashes 与源无关，换源不换结果。
 
 **uv 走 PyPI 官方 wheel 而不是 GitHub 发布物**：GitHub 代理实测只有 60 KB/s（23.7 MB 要 6 分钟，还会中途断），而 Astral 官方发布的 wheel 在国内 PyPI 镜像上 **1 秒**下完。GitHub 压缩包留作兜底（境外网络里它才是最快的那个）。两者都是 0.11.1，完整性各自用**压缩包自身**的 SHA256 兜底 —— wheel 的哈希由 PyPI 公布并写进 simple index。wheel 里的可执行文件在 `uv-0.11.1.data/scripts/` 下，压缩包在根目录，解压后统一复制成 `installer/uv.exe`（macOS 是 `installer/uv`）。
-
-macOS 的 Python 仍只有 python-build-standalone 的 GitHub 发布物（没有官方镜像），走第三方代理兜底。
 
 实测：用生产代码在隔离 profile 里真装一遍，**56.7 秒**装完（Python 11 MB + uv 23.7 MB + 约 80 MB 的 wheel 依赖）。
 
@@ -237,7 +235,7 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
     - **召回整份索引（2.41.0）**：记录按分段读、整份过一遍，不再只读尾部 16 MB —— 16 MB 之前的历史以前压根没进过索引，模型怎么搜都搜不到。单条正文上限从 2000 字符提到 12000 字符（命中之后能看清原文）。解析整份 40 MB 的记录约 100 毫秒，可以接受。
   - **无头模式**（`src/main/headless.ts`）：`--headless` 不起窗口、不抢单实例锁（评测会并发跑很多个），跑一轮会话把结果打到标准输出，退出码即结果。**指令既能从命令行参数读，也能从标准输入读** —— 评测框架两种都用（Harbor 那一类「在容器里跑一个命令行代理」的跑法）。模型配置优先级：命令行参数 > 环境变量（`TI_AGENT_BASE_URL` / `TI_AGENT_API_KEY` / `TI_AGENT_MODEL`）> 应用里已存的服务商；**走环境变量时不写库**，评测容器里不会留下用户的配置。别人的参数（`--agent-env KEY=VALUE` 这类）不认也不报错：只吃掉「看着像 KEY=VALUE」的那个，免得把指令当成它的值。
     - **参数从 `--headless` 之后取**：开发态 `argv[1]` 是入口脚本路径，混着取会把脚本路径当成指令的一部分。另有 `--version`：只打印版本号就退出，不起窗口也不碰数据库 —— 评测框架要问版本时用得上。
-    - 前提：Harbor 的容器是 Linux，我们只出 Windows/macOS 包 —— 要真在 Harbor 上跑，得先有 Linux 构建。
+    - 前提：Harbor 的容器是 Linux，我们的产品只出 Windows 包 —— 评测要在 Harbor 里跑，得另出 Linux 产物（见 §16，那是评测容器用的，不是面向用户的分发）。
     - **Harbor 适配器**（`eval/harbor/ti_agent.py` + 同目录 README）：按 Harbor 的 `BaseInstalledAgent` 契约写的 agent 适配器 —— 把 Harbor 解析出来的模型连接转成 `TI_AGENT_*` 环境变量，跑一轮 `ti-agent --headless --json`，输出落到 Harbor 的 agent 目录。接入 Harbor 要改它的两处：`AgentName` 枚举加 `TI_AGENT`、`factory.py` 加一行映射（README 里写了确切位置）。命令行的完整契约（指令来源、配置优先级、退出码、未知参数怎么处理）也写在那份 README 里，别的评测框架照抄即可。
   - **界面语言**（`src/shared/i18n.ts` + `src/shared/locales/en.ts`）：中文写在调用点（`t('key', '中文')`），英文放在语言包里，**包里没有的落回中文** —— 翻译没跟上时界面仍然可读，不必一次改完所有文案，也不用为此换 i18n 运行时。原生菜单与托盘在主进程（没有 React），共用同一个英文包（`menuLabels`）。启动瞬间读 localStorage 镜像（与主题、字号同一套做法），避免闪一下中文。
     - **检查脚本进质量门禁**（`scripts/check-i18n.ts`，`pnpm i18n:check`）：英文包与调用点的**占位符集合必须一致**（中文里的 `{{count}}` 写成 `{{coutn}}` 会原样渲染出来），语言包里没人用的条目会被挡下。做法参照 Electron + React i18n 的通行经验：分域放语言包、每种语言一张表、CI 里跑一致性检查、复数与数字格式按语言处理。
@@ -323,11 +321,20 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **后台唤醒模型**：画面变了以后主进程用 Pi 的 `sendCustomMessage(..., { triggerTurn: true })` 把拼图递给会话，模型自己醒过来接着回话。消息不冒充用户发言（`display: false`，界面上不多一条气泡）。
 - **看屏结果窗**：模型这一轮说完后，弹一个置顶小窗（`src/renderer/peek.html`）显示它看到的那张图与结论，20 秒后自己收起、不抢焦点。设置 › 通用 › 看屏里可以关。朗读用系统自带的 TTS（Windows 是 PowerShell 的 `System.Speech`，macOS 是 `say`，Linux 是 `spd-say`），文本走子进程环境变量，不拼进命令行；默认关。
 - **授权闸门**：画面会随请求发给模型服务商，所以开看屏与 peek 都要过一次 `screen` 授权（智能授权下也问）。
-- **已知边界**：macOS 未给屏幕录制权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来（macOS 上顺带把系统设置的「屏幕录制」那一页打开）；Windows 上一般是被遮挡或显示器在休眠。摄像头在 macOS 上要先过一次系统授权。
+- **已知边界**：没给桌面捕获权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来；Windows 上一般是被遮挡、显示器在休眠或显卡驱动不给权限。
+
+## 5.2 语音输入
+
+输入框里的麦克风按钮：录一段 → 转写成文字 → 插进输入框（可以改了再发）。
+
+- **采样在渲染进程**（src/renderer/content/chat/voice-input.ts）：`getUserMedia` + `ScriptProcessorNode` 直接拿 PCM，省掉「先录成 webm 再解码回 PCM」这一圈；麦克风接的是增益为 0 的节点，用户不会听见自己的回声。
+- **格式统一成 16 kHz 单声道 WAV**：Windows 自带识别与各家转写接口都吃这个格式，一条录音两条路都能用。
+- **两条转写路径**（src/main/agent/voice.ts）：先走服务商（OpenAI 兼容的 `POST {base}/audio/transcriptions`，multipart 上传，用会话当前的服务商），失败或不支持时退回 Windows 自带识别（`src/main/agent/windows-asr.ts`，PowerShell + `System.Speech` 的听写语法，本地离线）。退回时把原因一并告诉用户 —— 音频发给了谁、用的哪条路，要说清楚。
+- **转写模型名可配**（设置 › 通用 › 语音输入，默认 `whisper-1`）：服务商的转写接口各家叫法不同，写死了必然有一家不对。
 
 ## 6. 应用内更新
 
-Windows 与 macOS 共用一套：`electron-updater` + `electron-builder` 的 NSIS / DMG-ZIP，不自行实现版本比较、差分下载或安装器。其余平台直接返回 `unsupported`，不注册检查、不调用更新器。
+Windows 一套：`electron-updater` + `electron-builder` 的 NSIS，不自行实现版本比较、差分下载或安装器。其余平台直接返回 `unsupported`，不注册检查、不调用更新器。
 
 - 更新源是自有 CDN 上的 Generic provider，读取 `latest.yml` / `latest-mac.yml`；客户端不解析下载页 HTML，固定 latest、拒绝预发布与降级。CDN 由独立侧同步，**CI 不持有 CDN 凭据**；同步时安装包与 blockmap 必须先于元数据就绪。
 - 差分更新是尽力而为：缺少缓存、旧 blockmap 或差分失败都退回全量下载。SHA-512 校验由更新器完成。
@@ -436,8 +443,7 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **内置服务令牌**（通知服务）：拆成四段、各自异或后存在源码里（`src/main/notifications/remote.ts`），**源码里不出现完整明文**，且有单测盯着（明文一旦被写回源码就红）。它只是「不一眼看出来」，不是密钥库 —— 装在别人机器上终究能取出来；真要保密得服务端按安装发短期令牌。
 - **内核沙箱**（`src/main/agent/kernel-sandbox.ts` + `sandbox-launcher/`）：命令交给操作系统强制，不靠模式匹配。
   - **Windows**：Job Object —— 同时活动进程数上限（512）、整棵进程树的内存上限（8 GB）、超时由内核杀掉整棵树、主进程退出即清场（不留孤儿进程）。这是普通用户机器上**真实可用**的内核级保护。启动器是随包的 C# 程序（`sandbox-launcher/TiSandbox.cs`，用 Windows 自带的 `csc.exe` 编译，零工具链安装）。
-  - **macOS**：用系统自带的 `sandbox-exec`（Seatbelt）按 profile 限制文件写入：默认允许，只把写入限制在项目目录与临时目录。
-  - **写隔离为什么不做**（实测结论，别自欺）：Windows 上更严的两条路（低完整性、AppContainer）都要求「要执行的程序本身也是低完整性」，而低完整性进程**执行不了普通完整性级别的程序**（内核的 no-execute-up 规则）。实测普通用户降不了**目录**的完整性标签（`icacls` 返回成功但标签没变，只有单文件可以），于是 Git Bash 那一整棵运行时降不下来，命令根本起不来；目录联接也不行（内核返回 ERROR_DIRECTORY，联接不能当可执行文件路径）。真要做，得让用户自己把项目与运行时降级、或用管理员权限安装 —— 代价与风险超出「点一下就生效」的范围，所以不假装有这层能力。
+    - **写隔离为什么不做**（实测结论，别自欺）：Windows 上更严的两条路（低完整性、AppContainer）都要求「要执行的程序本身也是低完整性」，而低完整性进程**执行不了普通完整性级别的程序**（内核的 no-execute-up 规则）。实测普通用户降不了**目录**的完整性标签（`icacls` 返回成功但标签没变，只有单文件可以），于是 Git Bash 那一整棵运行时降不下来，命令根本起不来；目录联接也不行（内核返回 ERROR_DIRECTORY，联接不能当可执行文件路径）。真要做，得让用户自己把项目与运行时降级、或用管理员权限安装 —— 代价与风险超出「点一下就生效」的范围，所以不假装有这层能力。
   - **AppContainer 档**是可选的严格档（命令读不到未授权的目录：你的 SSH 私钥、别的项目）。它需要系统支持，不支持时**探测并如实说明**（本机实测被内核拒绝，错误 50），自动退回进程限额。
   - **内核沙箱只管子进程**：`read/write/edit` 工具跑在主进程里，路径判定仍靠应用层。
 - **AI 行为授权**（`src/main/agent/approval.ts`）：跟权限分级正交 —— 分级管「允不允许」，授权档位管「允许之前要不要问用户」。主动询问 / 智能授权 / 始终授权三档，按会话记（`workspace_settings` 的 `approval-mode:<会话 id>`），输入框里大模型选择左边切换。确认走主进程 → 渲染层的一次 IPC 往返（`agent:approval-request` / `agent:approval-respond`），120 秒不答按拒绝处理，会话被中断时挂着的请求一并拒绝。各档都拦的破坏性命令照旧硬拦，授权档位不影响它。语义参考 Claude Code 的 permission modes。
@@ -475,7 +481,7 @@ schema v7。业务代码只认当前格式；旧数据在启动时由 `src/main/
 
 ## 9. 终端
 
-Git Bash + node-pty + xterm.js，与 Agent 的 bash 同源（同一份 ti 桥注入）。以下安装流程仅用于 Windows；macOS 固定用 `/bin/bash` 与 Unix PTY，不装 MinGit，不读用户的 Zsh 配置，不执行登录 shell 来取环境。
+Git Bash + node-pty + xterm.js，与 Agent 的 bash 同源（同一份 ti 桥注入）。只支持 Windows：装 MinGit、用 Windows PTY，不读用户的 PowerShell 配置，不执行登录 shell 来取环境。
 
 - **Git Bash 探测顺序：系统 Git for Windows → 随包 MinGit → 应用自装的 MinGit**，都缺失时明确报错，**不回退 PowerShell**。
 - 随包 MinGit 由打包前脚本按源码里写死的版本与 SHA256 下载校验（版本定义只有一处），仓库不提交这份约 40MB 的产物。
@@ -510,8 +516,6 @@ CI 从上述文件读取固定版本，本地推荐与 CI 一致；`engines` 声
 . ./scripts/use-local-tools.ps1
 ```
 
-Apple Silicon 则把校验后的官方 Node 解压到 `.tools/`，保留原目录名，并将其 `bin` 目录前插 PATH，版本取自 `.node-version`。
-
 - `allowBuilds` 里 `better-sqlite3: false`、`node-pty: true`——原生依赖用随包预编译产物，关闭源码重建。
 - `postinstall` 先下载 Electron 运行时，再执行 `fix-native-permissions.ts`：后者**仅在 Darwin** 上给 node-pty 的 `spawn-helper` 补可执行位（包内原为 0644，会导致 `posix_spawnp failed`）。只改了 postinstall 脚本时需显式重跑，增量 install 可能不重新执行。
 - `@earendil-works/*` 在 main 构建中保持 external、随 node_modules 打包进 asar；pi 系是纯 ESM，main 的 CJS 产物经动态 `import()` 加载。
@@ -545,7 +549,6 @@ Apple Silicon 则把校验后的官方 Node 解压到 `.tools/`，保留原目�
 | `pnpm smoke:desktop`                | 原生菜单、关闭/恢复、取消退出后终端与命令桥存活                         |
 | `pnpm smoke:workspace`              | 工作区回归                                                              |
 | `pnpm smoke:packages`               | Pi packages 回归：夹具包的安装、扩展运行与卸载，不联网                  |
-| `pnpm smoke:documents`              | Apple Silicon 文档组件真实安装与读取（显式联网、隔离数据）              |
 | `pnpm smoke:cache`                  | 缓存命中率实测：用本机已存的真实 Key 连真实服务商（显式联网、只读凭据） |
 | `pnpm smoke:sandbox`                | 沙箱自检：不连模型，真跑权限判定与审计（三档各来一条命令）              |
 | `pnpm smoke:repo`                   | 仓库加载压测：临时造一个大仓库，测清单、索引与目录快照的耗时（纯 node） |
@@ -611,65 +614,28 @@ pnpm test
 - 发版前把 `CHANGELOG.md` 的 `## Unreleased` 改成 `## <版本> - <发布日>`。更新内容弹窗只认 `## X.Y.Z - 日期` 分节，留在 `Unreleased` 下的条目会被静默跳过，弹窗不出现。
 - 上传顺序与保留策略见 [docs/update-publish.md](update-publish.md)：先传 `latest.yml` 之外的文件，最后传 `latest.yml`，否则客户端会拿到指向旧版本的元数据。
 - **不要覆盖重建已分发的安装包**：CDN 缓存可能与新元数据不一致；程序变更一律升版发布。
-- macOS 签名与公证只能在 macOS 上做，需要自备 Apple Developer ID 证书与公证凭据（`APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`）。
 - Windows 代码签名仍未启用（见 §7），安装包未签名，SmartScreen 会拦一下。
 
 ## 16. 平台基线
 
-| 平台    | 最低系统基线 | 架构  | 产物               | 构建环境       |
-| ------- | ------------ | ----- | ------------------ | -------------- |
-| Windows | Windows 10   | x64   | NSIS `.exe` 安装包 | Windows 10 x64 |
-| macOS   | macOS 13.0   | arm64 | DMG / ZIP          | macOS 13 arm64 |
-| Linux   | —            | x64   | AppImage / tar.gz  | Linux 容器     |
+| 平台    | 最低系统基线 | 架构 | 产物               | 构建环境       |
+| ------- | ------------ | ---- | ------------------ | -------------- |
+| Windows | Windows 10   | x64  | NSIS `.exe` 安装包 | Windows 10 x64 |
 
 以上是构建基线，不代表最低系统实机兼容性已验收；构建环境，与最低运行系统不同。
 
-**Linux 只为评测容器出**（Harbor 的容器是 Linux，见 §3 无头模式），不是面向用户的分发 —— 产品口径见 [docs/what-we-not-do.md](what-we-not-do.md)。构建走 `build/linux.Dockerfile`：
+**2026-11 起只做 Windows。** macOS 与 Linux 不再维护、不再出包：
+
+- macOS 的构建目标、随包发布物（`vendor/bin/darwin-arm64/`）、打包校验脚本与文档一并删除。
+- 运行时里还留着少量 macOS 分支（终端、文档组件、内核沙箱的 Seatbelt、键位表）—— 它们在 Windows 上永远走不到，删它们是一次没有收益的回归风险；留着不再改。
+
+**Linux 另有一份产物，只给评测容器用**（Harbor 的容器是 Linux，见 §3 无头模式），不是面向用户的分发，构建走 `build/linux.Dockerfile`：
 
 ```sh
 docker build -f build/linux.Dockerfile -t ti-agent-linux .
 docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 ```
 
-- **未验收**：这份 Dockerfile 没在本机跑过（构建它的机器没有容器运行时），Electron 的 Linux 依赖清单与 AppImage 打包都可能还要调。
+- **未验收且不再维护**：这份 Dockerfile 没在本机跑过（构建它的机器没有容器运行时），Electron 的 Linux 依赖清单与 AppImage 打包都可能还要调。
 - **搜索工具要自己带**：内核的 `grep` / `find` spawn 外部的 `rg` / `fd`，Pi 自己的兜底是去 GitHub 直连下载（容器里大概率失败）。Dockerfile 按 `vendor/bin/README.md` 的版本下载到 `vendor/bin/linux-amd64`，SHA256 用构建参数传进去 —— 先下载一次核对哈希，再把值填进 README 与构建命令。
-- **非 Windows 不带 MinGit 与沙箱启动器**：`scripts/prepare-runtime.ts` 在 macOS 与 Linux 上直接跳过（用系统 Bash / Git）。
-
-### 16.1 macOS 开发约定
-
-只支持 Apple Silicon，不适配 Intel，不构建 Universal。保持一个应用、一个 package、一套主干代码：业务逻辑、数据格式与 IPC 共用，平台差异优先留在现有的进程启动、路径与系统交互函数里，出现真实重复和多个调用方后再提取。
-
-几处平台差异记住结论即可，细节在代码里：
-
-- PPTX 在 Mac 只提供「用系统默认应用打开」，不接 Keynote 或转换器；Windows 保留 PowerPoint 转换。
-- VS Code 入口先查 PATH 的 `code`，再查应用包内的 CLI；未安装时明确提示。
-- 路径归属按**路径格式**判断，不按宿主系统：Windows 盘符与 UNC 兼容大小写及两种分隔符，POSIX 逐字匹配并保留文件名里的反斜杠，避免大小写敏感卷上的不同项目相互干扰。
-- 登录启动不使用 `openAsHidden`：Windows 传 `--hidden`，Mac 读 `wasOpenedAtLogin`。Mac 开关以系统实际状态为准，待批准也不算未成功。
-- 快捷键的 `Mod` 在 Windows 为 Control、Mac 为 Command；Mac 的 Control 单独记为 `Ctrl`。系统菜单保留的组合（⌘Q、⌘H、⌘M 与原生编辑组合）有优先权，不建议录制为其他动作。
-
-### 16.2 跨平台取舍
-
-| 项目           | 当前处理                                      | 影响                                                                         |
-| -------------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
-| 核心业务       | 单应用、同一主干与 IPC，功能共用              | 新增系统调用、路径假设、外部程序依赖仍需双平台回归                           |
-| 窗口与退出     | Mac 原生按钮与导航共用一行；两端关闭都隐藏    | 只有真正退出才结束终端；Mac 经 Dock 唤回                                     |
-| Shell 与环境   | Mac 系统 Bash、SSH、Git；不执行用户登录 shell | 只写在 Zsh 初始化里的 SDK 环境不一定可见；暂不随包引入另一套 Bash/GNU 工具链 |
-| PPTX 预览      | Mac 仅系统默认应用打开                        | Mac 不显示导出按钮，主进程提前拒绝转换                                       |
-| Agent 文档读取 | 两端共用脚本与锁文件，安装器按平台选运行时    | 扫描件只输出页面图片，不宣称 OCR                                             |
-| 分发与凭据     | 相同源码生成不同平台产物                      | 签名与公证已接入发布，Gatekeeper 首启与两版升级未验收                        |
-
-**未验收**：Mac 的实际登录启动、系统级键位冲突、多显示器与动画表现；Windows 实机、真实 SSH 与 VS Code Remote-SSH 链路。模拟的平台分支测试不能替代实机回归。
-
-### 16.3 macOS 本地验证
-
-打包复用本机 Electron，不寻找签名身份、不发布：
-
-```sh
-pnpm build && pnpm smoke && pnpm smoke:runtime
-pnpm smoke:desktop && pnpm smoke:workspace
-CSC_IDENTITY_AUTO_DISCOVERY=false pnpm package:dist --mac --arm64 -c.electronDist=node_modules/electron/dist
-node scripts/verify-macos-package.ts dist/mac-arm64/TI Agent.app
-dist/mac-arm64/TI Agent.app/Contents/MacOS/TI Agent --smoke-test
-```
-
-冒烟也可以传入 `app.asar` 路径，用开发 Electron 加载包内代码与资源；实际 `.app` 另用 `--smoke-test` 检查。**这些检查不代表正式签名应用、全部账号业务或全部模型调用已验收。**
+- **Linux 不带 MinGit 与沙箱启动器**：`scripts/prepare-runtime.ts` 在 Linux 上直接跳过（用系统 Bash / Git）。

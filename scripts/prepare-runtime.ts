@@ -16,12 +16,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
-if (process.platform !== 'win32') {
-  // macOS 与 Linux 都用系统 Bash / Git 与 vendor/bin 下的对应架构搜索工具：
-  // 随包带 MinGit 与 Windows 沙箱启动器都只对 Windows 有意义。
-  console.log(
-    `${process.platform === 'darwin' ? 'macOS' : 'Linux'} 使用系统 Bash / Git 与 vendor/bin 下的对应架构搜索工具，无需 MinGit。`,
-  );
+if (process.platform === 'linux') {
+  // Linux 只出评测容器用的产物：用系统 Bash / Git，不带 MinGit 与 Windows 沙箱启动器。
+  console.log('Linux 使用系统 Bash / Git 与 vendor/bin 下的对应架构搜索工具，无需 MinGit。');
   process.exit(0);
 }
 

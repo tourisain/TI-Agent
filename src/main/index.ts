@@ -54,7 +54,6 @@ import {
   shutdownSessions,
   subscribeChat,
 } from './agent';
-import { isCaptureContents } from './agent/screen-watch';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { applyPythonEnvironment } from './python';
 import {
@@ -350,8 +349,7 @@ async function createWindow(): Promise<void> {
     icon: nativeImage.createFromPath(
       join(app.getAppPath(), 'assets', `TI_Agent_${savedIcon()}_bg.png`),
     ),
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-    titleBarOverlay: process.platform === 'darwin',
+    titleBarStyle: 'hidden',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -421,12 +419,12 @@ async function createWindow(): Promise<void> {
   // 渲染进程的 navigator.clipboard.writeText 走 clipboard-sanitized-write 权限；
   // 终端粘贴的 navigator.clipboard.readText 走 clipboard-read 权限；
   // 预览里的 <video> 原生全屏按钮走 fullscreen 权限；其余（通知、定位等）一律拒绝。
-  const allowClipboardAndFullscreen = (contents: unknown, permission: string) =>
+  // media 是麦克风与摄像头：语音输入在主窗口录、看屏在采集窗口取摄像头流，都要用。
+  const allowClipboardAndFullscreen = (_contents: unknown, permission: string) =>
     permission === 'clipboard-sanitized-write' ||
     permission === 'clipboard-read' ||
     permission === 'fullscreen' ||
-    // 摄像头走 getUserMedia 的 media 权限，只有离屏的采集窗口能拿到。
-    (permission === 'media' && isCaptureContents(contents));
+    permission === 'media';
   session.setPermissionRequestHandler((contents, permission, callback) =>
     callback(allowClipboardAndFullscreen(contents, permission)),
   );

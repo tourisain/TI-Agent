@@ -17,8 +17,6 @@ import {
   ipcMain,
   screen as electronScreen,
   session as electronSession,
-  shell,
-  systemPreferences,
 } from 'electron';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
@@ -126,13 +124,6 @@ let cameras: { id: string; label: string }[] = [];
 const watchers = new Map<string, Watcher>();
 let sheetWaiters: ((sheet: ScreenSheet) => void)[] = [];
 let startResolve: ((outcome: StartOutcome) => void) | null = null;
-
-/** 这个 WebContents 是不是采集窗口：只有它能拿摄像头权限。 */
-export function isCaptureContents(contents: unknown): boolean {
-  return Boolean(
-    captureWindow && !captureWindow.isDestroyed() && contents === captureWindow.webContents,
-  );
-}
 
 function base64Of(dataUrl: string): string {
   const index = dataUrl.indexOf(',');
@@ -372,11 +363,6 @@ async function doWatch(sessionId: string, params: ScreenWatchParams): Promise<st
   const resolved = resolveWatchOptions(params);
   if ('error' in resolved) return resolved.error;
   const options = resolved;
-  if (options.source === 'camera' && process.platform === 'darwin') {
-    const status = systemPreferences.getMediaAccessStatus('camera');
-    if (status !== 'granted' && !(await systemPreferences.askForMediaAccess('camera')))
-      return '没有拿到摄像头权限。';
-  }
   if (options.source === 'screen') {
     // 显示器边界要跟着走：区域是屏幕坐标，画面是显示器自己的分辨率。
     const list = await displaySources();
@@ -406,21 +392,11 @@ async function doWatch(sessionId: string, params: ScreenWatchParams): Promise<st
     : await startCapture(options, videoBytes);
   if (!outcome.ok) return outcome.message;
   watchers.set(sessionId, { sessionId, lastWakeAt: 0, dropped: 0 });
-  if (outcome.black) {
-    if (process.platform === 'darwin') {
-      // macOS 没给屏幕录制权限时拿到的就是黑帧：直接把系统设置的那一页打开，
-      // 用户在那儿给 TI Agent 打勾就行（改完要重启应用）。
-      void shell.openExternal(
-        'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
-      );
-    }
+  if (outcome.black)
     return (
       `看屏已经跑起来了，但第一帧是全黑的。` +
-      (process.platform === 'darwin'
-        ? '已经打开系统设置的「屏幕录制」那一页：给 TI Agent 打勾后重启应用即可。'
-        : 'Windows 上一般是被遮挡或显示器在休眠。')
+      'Windows 上一般是被遮挡、显示器在休眠，或者显卡驱动没给桌面捕获权限。'
     );
-  }
   return `开始看屏：${describeWatchTarget(options)}，质量档位 ${options.quality}，节奏 ${options.pace}。画面有变化时会自动发给你。`;
 }
 

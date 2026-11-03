@@ -10,6 +10,7 @@ import {
   FileText,
   Globe,
   LoaderCircle,
+  Mic,
   Paperclip,
   Settings,
   ShieldAlert,
@@ -60,6 +61,7 @@ import {
 import type { ChatReference } from './use-chat';
 import { effortLevelLabel } from '../../../shared/llm-presets';
 import { ComposerEditor, type ComposerEditorHandle } from './ComposerEditor';
+import { startVoice, type VoiceSession } from './voice-input';
 import { setChatMediaPreview } from './media';
 import { loadSessionCommands, useExtensionSessionState } from './extension-session';
 import { EffortSlider } from './EffortSlider';
@@ -482,6 +484,67 @@ export function ChatComposer({
     comments.length > 0;
 
   const sendable = configured && !modelUnavailable && canSend;
+
+  // 语音输入：点一下开始录，再点一下停并转写；转写出来的字插到光标处。
+  const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const voiceRef = useRef<VoiceSession | null>(null);
+
+  // 组件没了就把麦克风放掉：否则任务栏上的录音指示灯会一直亮着。
+  useEffect(() => () => voiceRef.current?.cancel(), []);
+
+  const toggleVoice = async () => {
+    if (!sessionId) {
+      showToast({
+        variant: 'error',
+        title: t('voice.noSession', '语音输入需要先打开一个会话'),
+        description: '',
+      });
+      return;
+    }
+    if (voiceState === 'recording') {
+      const session = voiceRef.current;
+      voiceRef.current = null;
+      setVoiceState('transcribing');
+      try {
+        const result = await session?.stop();
+        if (result?.text) {
+          const caret = editorRef.current?.selectionStart() ?? value.length;
+          editorRef.current?.insertAt(caret, result.text);
+        }
+        if (result?.note)
+          showToast({
+            variant: 'neutral',
+            title: t('voice.note', '语音识别说明'),
+            description: result.note,
+          });
+        if (result && !result.text)
+          showToast({
+            variant: 'error',
+            title: t('voice.empty', '没有听清'),
+            description: t('voice.emptyHint', '离麦克风近一点、说慢一点再试一次。'),
+          });
+      } catch (error) {
+        showToast({
+          variant: 'error',
+          title: t('voice.failed', '语音转写失败'),
+          description: errorText(error),
+        });
+      } finally {
+        setVoiceState('idle');
+      }
+      return;
+    }
+    try {
+      voiceRef.current = await startVoice(sessionId);
+      setVoiceState('recording');
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: t('voice.micDenied', '拿不到麦克风'),
+        description: errorText(error),
+      });
+    }
+  };
 
   const openModelPicker = (open: boolean) => {
     setModelPickerOpen(open);
@@ -934,6 +997,33 @@ export function ChatComposer({
               </Popover.Portal>
             </Popover.Root>
           )}
+          <IconButton
+            aria-label={
+              voiceState === 'recording'
+                ? t('voice.stop', '停止录音')
+                : t('voice.start', '语音输入')
+            }
+            className={
+              voiceState === 'recording' ? 'bg-red text-white hover:bg-red hover:text-white' : ''
+            }
+            disabled={voiceState === 'transcribing'}
+            onClick={() => void toggleVoice()}
+            title={
+              voiceState === 'recording'
+                ? t('voice.stop', '停止录音')
+                : voiceState === 'transcribing'
+                  ? t('voice.transcribing', '正在转写…')
+                  : t('voice.start', '语音输入')
+            }
+          >
+            {voiceState === 'recording' ? (
+              <Square className="size-3 fill-current" />
+            ) : voiceState === 'transcribing' ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Mic className="size-4" />
+            )}
+          </IconButton>
           {busy ? (
             <IconButton
               aria-label={t('auto.3bd371fc', '停止执行')}

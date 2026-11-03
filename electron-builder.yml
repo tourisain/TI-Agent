@@ -105,29 +105,6 @@ win:
     - target: nsis
       arch:
         - x64
-mac:
-  icon: out/main/icons/TI_Agent_white_bg.png
-  category: public.app-category.productivity
-  # 与 Windows 同一个 CDN 目录：electron-updater 据此生成 latest-mac.yml 并把
-  # app-update.yml 打进 .app；mac 更新走 zip，dmg 仅供首次安装。
-  publish:
-    provider: generic
-    url: https://tiagent.net/update/
-    channel: latest
-    useMultipleRangeRequest: false
-  target:
-    - target: dmg
-      arch:
-        - arm64
-    - target: zip
-      arch:
-        - arm64
-  extraResources:
-    - from: 'vendor/bin/darwin-${arch}'
-      to: 'bin/darwin-${arch}'
-      filter:
-        - 'rg'
-        - 'fd'
 nsis:
   include: build/installer.nsh
   oneClick: false
@@ -136,25 +113,3 @@ nsis:
   # 桌面快捷方式与任务栏固定都由安装选项页决定（build/installer.nsh），并交给应用自己写：
   # NSIS 的 CreateShortCut 带不了 AppUserModelID，任务栏上会分成「固定的一个 + 运行的一个」。
   createDesktopShortcut: false
-
-# Linux 只为评测容器出（Harbor 的容器是 Linux）：没有面向用户的 Linux 分发，
-# 见 docs/what-we-not-do.md。产物是 AppImage 与 tar.gz，不做签名。
-linux:
-  icon: assets/TI_Agent_white_bg.png
-  category: Utility
-  synopsis: Local-first desktop agent workspace
-  extraResources:
-    # 内核的 grep / find 要 spawn 外部的 rg / fd，缺失时 Pi 会去 GitHub 直连下载
-    # （评测容器里大概率失败）。构建时按 linux-<arch> 目录取，见 build/linux.Dockerfile。
-    - from: vendor/bin/linux-${arch}
-      to: bin
-      filter:
-        - 'rg'
-        - 'fd'
-  target:
-    - target: AppImage
-      arch:
-        - x64
-    - target: tar.gz
-      arch:
-        - x64

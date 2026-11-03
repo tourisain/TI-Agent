@@ -116,6 +116,9 @@ export interface SettingsApi {
   /** 看屏时朗读模型的回复（会出声）。 */
   getWatchVoice(): Promise<boolean>;
   setWatchVoice(enabled: boolean): Promise<boolean>;
+  /** 语音转写用的模型名（走服务商的转写接口）。 */
+  getVoiceModel(): Promise<string>;
+  setVoiceModel(model: string): Promise<string>;
   getTaskNotifications(): Promise<TaskNotificationPrefs>;
   setTaskNotifications(prefs: TaskNotificationPrefs): Promise<TaskNotificationPrefs>;
   /** 快捷键覆盖项（只存与默认不同的动作）；null 表示显式解绑。 */

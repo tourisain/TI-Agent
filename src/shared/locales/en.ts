@@ -1509,4 +1509,18 @@ export const en: Record<string, string> = {
   'screenPeek.close': 'Close',
   'settings.kernelWindowsWrite':
     'Windows default tier: process limits only cap process count, memory and lifetime — writes are not restricted, so a command can still write outside the workspace. Blocking writes at the system level needs the AppContainer strict tier (not supported on every machine).',
+  // 语音输入。
+  'voice.start': 'Voice input',
+  'voice.stop': 'Stop recording',
+  'voice.transcribing': 'Transcribing…',
+  'voice.noSession': 'Voice input needs an open chat',
+  'voice.note': 'How the speech was recognized',
+  'voice.empty': "Couldn't make that out",
+  'voice.emptyHint': 'Get closer to the microphone and speak a little slower.',
+  'voice.failed': 'Speech transcription failed',
+  'voice.micDenied': "Couldn't reach the microphone",
+  'settings.voiceModel': 'Speech-to-text model',
+  'settings.voiceModelHint':
+    'The model name used for transcription (OpenAI-compatible services use whisper-1 by default). If the service does not support transcription, Windows built-in recognition takes over.',
+  'settings.voiceInput': 'Voice input',
 };

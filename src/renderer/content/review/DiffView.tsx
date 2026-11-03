@@ -77,7 +77,10 @@ export const DiffView = memo(function DiffView({ patch }: { patch: string }) {
     setCursor(next);
     setPage(Math.floor((starts[next] ?? 0) / PAGE_ROWS));
     requestAnimationFrame(() => {
-      viewRef.current?.querySelector(`[data-hunk="${next}"]`)?.scrollIntoView({ block: 'center' });
+      // scrollIntoView 在 jsdom 里没有这个方法，用可选调用免得整段崩掉。
+      viewRef.current
+        ?.querySelector(`[data-hunk="${next}"]`)
+        ?.scrollIntoView?.({ block: 'center' });
     });
   };
 
