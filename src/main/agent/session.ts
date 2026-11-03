@@ -75,6 +75,7 @@ import {
   shutdownSession,
 } from './extensions';
 import { packagesEnabled } from './packages';
+import { setWakeupHandler } from './wakeup';
 import type { ChatSlashCommand } from '../../shared/chat';
 import type { ApprovalMode } from '../../shared/permissions';
 
@@ -458,6 +459,25 @@ async function ensureLive(id: string): Promise<Live> {
   });
   return entry;
 }
+
+/**
+ * 后台唤醒：看屏这类事件不需要用户说话，但模型该看一眼。
+ *
+ * 消息不冒充用户发言（display: false，界面上不多一条气泡），但会真的开一轮对话 ——
+ * 模型看到画面后可以接着回话。
+ */
+setWakeupHandler(async (sessionId, message) => {
+  const entry = await ensureLive(sessionId);
+  await entry.session.sendCustomMessage(
+    {
+      customType: message.customType,
+      content: message.content,
+      display: false,
+      details: message.details,
+    },
+    { triggerTurn: true },
+  );
+});
 
 /**
  * 输入框的 `/` 候选：扩展命令要等会话实例建好、扩展加载完才知道。只在开了 Pi packages

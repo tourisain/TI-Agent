@@ -5,7 +5,17 @@ export default defineConfig({
   build: {
     target: 'chrome152',
     outDir: 'out/preload',
-    lib: { entry: 'src/preload/index.ts', formats: ['cjs'], fileName: () => 'index.cjs' },
-    rolldownOptions: { external: ['electron'] },
+    rollupOptions: {
+      // 两个入口：主窗口的 tiAgent API，采集页的窄通道。
+      input: {
+        index: 'src/preload/index.ts',
+        capture: 'src/preload/capture.ts',
+      },
+      external: ['electron'],
+      output: {
+        format: 'cjs',
+        entryFileNames: '[name].cjs',
+      },
+    },
   },
 });

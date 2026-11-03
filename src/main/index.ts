@@ -54,6 +54,7 @@ import {
   shutdownSessions,
   subscribeChat,
 } from './agent';
+import { isCaptureContents } from './agent/screen-watch';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { applyPythonEnvironment } from './python';
 import {
@@ -420,10 +421,12 @@ async function createWindow(): Promise<void> {
   // 渲染进程的 navigator.clipboard.writeText 走 clipboard-sanitized-write 权限；
   // 终端粘贴的 navigator.clipboard.readText 走 clipboard-read 权限；
   // 预览里的 <video> 原生全屏按钮走 fullscreen 权限；其余（通知、定位等）一律拒绝。
-  const allowClipboardAndFullscreen = (_contents: unknown, permission: string) =>
+  const allowClipboardAndFullscreen = (contents: unknown, permission: string) =>
     permission === 'clipboard-sanitized-write' ||
     permission === 'clipboard-read' ||
-    permission === 'fullscreen';
+    permission === 'fullscreen' ||
+    // 摄像头走 getUserMedia 的 media 权限，只有离屏的采集窗口能拿到。
+    (permission === 'media' && isCaptureContents(contents));
   session.setPermissionRequestHandler((contents, permission, callback) =>
     callback(allowClipboardAndFullscreen(contents, permission)),
   );

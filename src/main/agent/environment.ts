@@ -36,6 +36,7 @@ import { createRecallTool } from './memory-recall';
 import { createMemoryTool, createPlanTool, planSection } from './notes';
 import { createEnvProbeTool } from './env-probe';
 import { createScreenCaptureTool } from './screen-capture';
+import { createScreenWatchTool } from './screen-watch';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
 let bridge: ReturnType<typeof startDomainBridge> | undefined;
@@ -207,6 +208,8 @@ export function agentEnvironment() {
           // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。
           createEnvProbeTool(),
           createScreenCaptureTool(sessionId ?? null),
+          // 实时看屏：画面变了会主动把模型叫醒（静止画面不花 token）。
+          createScreenWatchTool(sessionId ?? null),
           // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
           // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
           ...(recallTool ? [recallTool] : []),

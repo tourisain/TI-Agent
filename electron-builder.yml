@@ -52,6 +52,9 @@ extraResources:
     filter:
       - 'LICENSE-*.txt'
       - 'README.md'
+  # 实时看屏移植自 dsh-see-now（Apache-2.0）：许可与 NOTICE 随包分发。
+  - from: vendor/dsh-see-now
+    to: dsh-see-now
 npmRebuild: false
 # Electron fuses：打包时翻掉 Electron 二进制里的开关（官方机制，见
 # https://www.electronjs.org/docs/latest/tutorial/fuses）。这些开关只改二进制不改 JS，

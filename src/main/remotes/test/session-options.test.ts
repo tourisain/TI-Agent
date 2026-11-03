@@ -159,6 +159,7 @@ describe('本地会话环境', () => {
       'memory',
       'read',
       'screen_capture',
+      'screen_watch',
       'search_code',
       'web_fetch',
       'web_search',

@@ -82,6 +82,13 @@ export default defineConfig({
     // 写的代码（好只混淆这些）。混淆脚本用完就把 map 全删了，electron-builder 也额外
     // 排除 *.map —— 随包发 map 等于把源码发出去。
     sourcemap: true,
+    rollupOptions: {
+      // 两个页面：主界面与采集页（离屏看屏用）。
+      input: {
+        main: resolve('src/renderer/index.html'),
+        capture: resolve('src/renderer/capture.html'),
+      },
+    },
   },
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
 });

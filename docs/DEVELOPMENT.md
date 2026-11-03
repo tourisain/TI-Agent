@@ -311,6 +311,19 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **预览走既有协议**：地址形如 `ti-resource://media/<id>`，复用预览协议的 Range 支持以支持拖动；id 先做路径校验（拒绝 `..`、反斜杠与空段），解析后仍须在扫描根内且扩展名在白名单内。
 - **已知边界**：用「链接文件夹」登记到存储目录之外的项目、以及换存储目录之前的旧目录，里面的文件不会出现在列表里。
 
+## 5.1 实时看屏
+
+「让模型实时看见屏幕」移植自 [SAOS-3624/dsh-see-now](https://github.com/SAOS-3624/dsh-see-now)（Apache-2.0，许可与 NOTICE 在 `vendor/dsh-see-now/`，改动说明见同目录 README）。判定与拼图在渲染进程，主进程只收成品图。
+
+- **采集在离屏窗口里**：一个 `offscreen: true` 的 BrowserWindow 加载 `src/renderer/capture.html`，用 `getDisplayMedia` 拿流（主进程 `setDisplayMediaRequestHandler` 按显示器序号替他选，用户不用面对系统选择框）。窗口不画到屏幕上、不抢焦点、不占任务栏。
+- **抽帧用定时器，不用 `requestVideoFrameCallback`**：rVFC 要等页面合成才触发，而合成又要等有东西变化 —— 拿它当时钟会自己把自己锁死（第一帧之后再也不回调）。定时器在离屏窗口里照常跑，实测 125ms 一跳不抖。
+- **判定与拼图在 canvas 里**：变化分（64×36 网格降采样 → HSV → 加权绝对差，色相按环形算、低饱和降权）与留帧的三条判据（地板 / 尖峰 / 积分）在 `src/shared/screen-frames.ts`；拼图的排布与等比居中在 `src/shared/screen-pack.ts`。canvas 只有渲染进程有，主进程没有 PNG 编码器，自己写一个等于白背一个库。
+- **判定滞后一帧**：尖峰要下一帧才能确认（持续变化不该被切成一块块），所以 `createFrameSelector.push()` 返回的是**上一帧**的判定，画布用两张轮着画。
+- **两条旋钮**：质量档位（采样帧率与单格大小）与节奏档位（切点门槛 20/12/7，叫醒间隔 30/15/8 秒，取自上游 `PACES`）。小面积变化按设计抓不到 —— 门槛调到能抓住它时噪音也会一起进来；想抓小变化就只看那一小块区域（区域会把扫描网格放大）。
+- **后台唤醒模型**：画面变了以后主进程用 Pi 的 `sendCustomMessage(..., { triggerTurn: true })` 把拼图递给会话，模型自己醒过来接着回话。消息不冒充用户发言（`display: false`，界面上不多一条气泡）。
+- **授权闸门**：画面会随请求发给模型服务商，所以开看屏与 peek 都要过一次 `screen` 授权（智能授权下也问）。
+- **已知边界**：macOS 未给屏幕录制权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来；Windows 上一般是被遮挡或显示器在休眠。摄像头在 macOS 上要先过一次系统授权。
+
 ## 6. 应用内更新
 
 Windows 与 macOS 共用一套：`electron-updater` + `electron-builder` 的 NSIS / DMG-ZIP，不自行实现版本比较、差分下载或安装器。其余平台直接返回 `unsupported`，不注册检查、不调用更新器。

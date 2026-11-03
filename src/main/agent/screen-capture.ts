@@ -15,31 +15,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
+import { validRegion, type ScreenRegion } from '../../shared/screen-watch';
 import { confirmAction } from './approval';
 
-export interface CaptureRegion {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** 区域参数必须是有限正数：坐标会被拼进命令，脏数据不能进去。 */
-export function validRegion(region: unknown): region is CaptureRegion {
-  if (!region || typeof region !== 'object') return false;
-  const value = region as Record<string, unknown>;
-  return (
-    ['x', 'y', 'width', 'height'].every((key) => {
-      const item = value[key];
-      return typeof item === 'number' && Number.isFinite(item) && item >= 0;
-    }) &&
-    (value.width as number) > 0 &&
-    (value.height as number) > 0
-  );
-}
-
 /** Windows 截图脚本：GDI+ 抓屏并存 PNG。坐标与路径都是校验过的数字/系统路径。 */
-function windowsScript(output: string, region?: CaptureRegion): string {
+function windowsScript(output: string, region?: ScreenRegion): string {
   const bounds = region
     ? `$b = New-Object System.Drawing.Rectangle(${Math.round(region.x)}, ${Math.round(region.y)}, ${Math.round(region.width)}, ${Math.round(region.height)})`
     : `$b = [System.Windows.Forms.SystemInformation]::VirtualScreen`;
@@ -57,7 +37,7 @@ function windowsScript(output: string, region?: CaptureRegion): string {
 }
 
 /** macOS 截图：screencapture（-x 不响铃，-R 截指定区域）。 */
-function macosArgs(output: string, region?: CaptureRegion): string[] {
+function macosArgs(output: string, region?: ScreenRegion): string[] {
   if (!region) return ['-x', output];
   return [
     '-x',
@@ -68,7 +48,7 @@ function macosArgs(output: string, region?: CaptureRegion): string[] {
 }
 
 /** 截屏并返回文件路径（失败时抛错，错误信息说清原因）。 */
-export async function captureScreen(outputDir: string, region?: CaptureRegion): Promise<string> {
+export async function captureScreen(outputDir: string, region?: ScreenRegion): Promise<string> {
   const file = join(outputDir, `screen-${Date.now()}.png`);
   const platform = process.platform;
   if (platform === 'win32') {
@@ -143,7 +123,7 @@ export function createScreenCaptureTool(sessionId?: string | null): ToolDefiniti
             ? `局部区域（${Math.round(region.x)}, ${Math.round(region.y)} 起 ${Math.round(region.width)}×${Math.round(region.height)}）`
             : '整屏',
         });
-        const file = await captureScreen(dir, region as CaptureRegion | undefined);
+        const file = await captureScreen(dir, region as ScreenRegion | undefined);
         // 画面直接进工具结果（内核的工具结果支持图片块）：模型这一轮就看见了，
         // 不用再 read 一次，也就不必把图片落在用户的工作目录里。
         const data = readFileSync(file).toString('base64');
