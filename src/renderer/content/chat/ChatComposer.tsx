@@ -1064,7 +1064,7 @@ function ComposerChip({
       {detail && <span className="shrink-0 text-ink-3">{detail}</span>}
       <button
         aria-label={removeLabel}
-        className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink"
+        className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink"
         onClick={onRemove}
         type="button"
       >

@@ -243,7 +243,7 @@ export function DirectoryBrowser({
           <span className="shrink-0 text-ink-3">{t('auto.997a5e6e', '最近')}</span>
           {recent.map((item) => (
             <button
-              className="shrink-0 rounded-chip bg-hover px-1.5 py-0.5 font-mono text-ink-2 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
+              className="shrink-0 rounded-chip bg-hover px-1.5 py-0.5 font-mono text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
               key={item}
               onClick={() => onNavigate(item)}
               title={item}

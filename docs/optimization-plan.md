@@ -56,8 +56,14 @@
   `npm test` 这类包装命令仍能写到项目外 —— Windows 的写隔离要么把整个运行时降完整性（命令就跑不起来），
   要么用 AppContainer（需用户显式选严格档，部分机器不支持）。代码里写明了原因，不假装有这层能力。
 - **30 同类控件多套实现**：按钮 3 套、图标钮 3 套样式、空状态各写各的。空状态已由 28 顺带收敛，
-  按钮与图标钮的统一还没做（改动面大，先没动）。三套图标钮里有一套是行内的（本来就该更小），
-  真正要统一的是悬浮底色（bg-hover 与 bg-hover-2 混用）与圆角（control 与 chip 混用）。
+  按钮与图标钮的统一还没做（改动面大，先没动）。**悬浮底色已按组件库的约定统一**（2.47.0）：
+  8 处小图标钮的 `hover:bg-hover-2` 改成 `hover:bg-hover`，与 `IconButton`、`button.tsx` 的
+  outline/ghost 变体一致；侧栏与轨道的强高亮（`--sidebar-accent` 映射到 `--hover-2`）、分段控件与
+  选中态按设计保持重色。剩下的清单：裸 `<button>` 共 145 处 —— **127 处是带文字的整行/条目类**
+  （导航项、列表行、菜单项，本来就不该塞进 `Button` 组件），**15 处是纯图标钮**（可收敛到
+  `IconButton`：`AppShell` 3、`ChatComposer` 4、`ChatThread` 1、`reply-comment` 1、`ConsentStep` 1、
+  `WizardShell` 1、`ProjectFileTree` 1、`ProjectSessionNav` 2、`ConnectionForm` 1），3 处短文本。
+  真正该改的是那 15 处；其余的收敛要先定每处该用哪个 variant 与尺寸。
 - **14 的完整补丁式编辑**：候选提示与补丁工具本体都已落地（`apply_patch`：模型给统一 diff，
   工具按上下文贴上去；行号偏几行也能贴上，对不上就报错并指出位置）。
 

@@ -22,7 +22,7 @@ export const chromeIconButton =
   'grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40 aria-[current=page]:bg-hover-2 aria-[current=page]:text-ink';
 
 export const rowIconButton =
-  'grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink [&_svg]:size-3.5';
+  'grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink [&_svg]:size-3.5';
 
 /** 行尾悬浮操作区：盖住被截断的标题尾部。 */
 export const rowActions =

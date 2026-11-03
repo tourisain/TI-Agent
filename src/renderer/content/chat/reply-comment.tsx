@@ -375,7 +375,7 @@ function CommentChip({
               </button>
               <button
                 aria-label={t('auto.2d6dc72e', '移除评论')}
-                className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink"
+                className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink"
                 onClick={onRemove}
                 type="button"
               >
