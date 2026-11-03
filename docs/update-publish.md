@@ -58,33 +58,33 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.46.1-win-x64.exe           ← 当前版
+├── TI-Agent-2.47.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.47.0-win-x64.exe.blockmap
+├── TI-Agent-2.46.1-win-x64.exe           ← 上一版
 ├── TI-Agent-2.46.1-win-x64.exe.blockmap
-├── TI-Agent-2.37.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.37.0-win-x64.exe.blockmap
-└── TI-Agent-2.36.0-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.36.0-win-x64.exe.blockmap
+└── TI-Agent-2.46.0-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.46.0-win-x64.exe.blockmap
 ```
 
 理由：
 
 - **差分更新要拿上一版的 blockmap**。electron-updater 算差分时读的是「当前已安装版本」那份 `.blockmap`（在客户端的更新缓存里），但服务端保留旧文件能兜住「缓存被清掉后重新下一份完整包」的路径。
 - **更新失败要能回退**：用户装到一半失败、或新版本有 bug 时，重装旧版要还能下到包。
-- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包 164 MB，占着 CDN 不值。
+- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包约 167 MB，占着 CDN 不值。
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.46.1 的实际校验值：
+当前版本 2.47.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.46.1
-  url/path: TI-Agent-2.46.1-win-x64.exe
-  size: 174705808
-  sha512: tpe32mA2clvgCfisEVbAKGIWtajQUvqdDp2D/kjC5WItphblKuWcbvEh/35GPszJ5PWrDr76vcRNnsCs2GmO4g==
+  version: 2.47.0
+  url/path: TI-Agent-2.47.0-win-x64.exe
+  size: 174751937
+  sha512: 8yNef+2CdfIpOa0w+q5uW6YOrrIOdZi8xFz0VXLxif104hwHbtleW/W2Gi5JX0GHfzjDq9kyq1tFWl2LjdAZhg==
 
-安装包 SHA256: 74b4f0a745f155b2e623b1f76704b455cba279b3a679ee7c9bb51b43ea0b937a
-blockmap SHA256: 30757f89d3bba9a1f42e0b8264d17c85b9f9349f1e17a8f09c82bf5f7bf5554e
+安装包 SHA256: 0fb327ba2bbc0bca35a345c43166c48d70b1e0bb8d02d773889f962fc60b5115
+blockmap SHA256: b122da1411154fbbd26346d282e163f0fe43a9504869609d9ed45c0131562f3c
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
