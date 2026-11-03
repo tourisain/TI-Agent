@@ -58,12 +58,12 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.47.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.48.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.48.0-win-x64.exe.blockmap
+├── TI-Agent-2.47.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.47.0-win-x64.exe.blockmap
-├── TI-Agent-2.46.1-win-x64.exe           ← 上一版
-├── TI-Agent-2.46.1-win-x64.exe.blockmap
-└── TI-Agent-2.46.0-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.46.0-win-x64.exe.blockmap
+└── TI-Agent-2.46.1-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.46.1-win-x64.exe.blockmap
 ```
 
 理由：
@@ -74,17 +74,17 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.47.0 的实际校验值：
+当前版本 2.48.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.47.0
-  url/path: TI-Agent-2.47.0-win-x64.exe
-  size: 174751937
-  sha512: 8yNef+2CdfIpOa0w+q5uW6YOrrIOdZi8xFz0VXLxif104hwHbtleW/W2Gi5JX0GHfzjDq9kyq1tFWl2LjdAZhg==
+  version: 2.48.0
+  url/path: TI-Agent-2.48.0-win-x64.exe
+  size: 174754539
+  sha512: lnzdJn4pDRkjgk2maHPdnGoSAfeaGrq+i/Q+1bzYBv5S/f0auRoicpIJ4V5aOYfo/GRfONRD1Ib3EcTzy1TsDg==
 
-安装包 SHA256: 0fb327ba2bbc0bca35a345c43166c48d70b1e0bb8d02d773889f962fc60b5115
-blockmap SHA256: b122da1411154fbbd26346d282e163f0fe43a9504869609d9ed45c0131562f3c
+安装包 SHA256: 34cfc74cdf0f426de3919f4975dd60bcaf63d6484361af9123b6155c19b57f8c
+blockmap SHA256: 6b1a19372f7117df148b9299eb85c8f7652c00d8de5a6d380a691d60abe0c1fb
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
