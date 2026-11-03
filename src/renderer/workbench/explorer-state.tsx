@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { PanelLeft } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { t } from '../app/i18n';
+import { IconButton } from '../components/ui/beautifului/atoms/IconButton';
 
 const NARROW_QUERY = '(max-width: 767px)';
 const collapsedStorageKey = 'ti-agent.workspace.collapsed';
@@ -82,21 +83,17 @@ export function ExplorerRevealButton({ className }: { className?: string }) {
   const hidden = useExplorerState(selectExplorerHidden);
   if (!hidden) return null;
   return (
-    <button
+    <IconButton
       aria-label={t('auto.a49f5287', '展开目录')}
-      className={cn(
-        'grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover-2 hover:text-ink',
-        className,
-      )}
+      className={cn('hover:bg-hover-2', className)}
       onClick={() => {
         const state = useExplorerState.getState();
         if (state.narrow) state.setMobileOpen(true);
         else state.setCollapsed(false);
       }}
       title={t('auto.a49f5287', '展开目录')}
-      type="button"
     >
       <PanelLeft className="size-4" strokeWidth={1.8} />
-    </button>
+    </IconButton>
   );
 }

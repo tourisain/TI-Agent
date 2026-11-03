@@ -17,8 +17,27 @@ type Handler = (sessionId: string, message: WakeupMessage) => Promise<void>;
 
 let handler: Handler | null = null;
 
+/**
+ * 唤醒后这一轮的内容：回合结束时才知道模型说了什么，那时才弹结果窗、才朗读。
+ *
+ * 记的是模型看到的那张图（base64，不带 data URL 前缀）。
+ */
+const pending = new Map<string, string>();
+
 export function setWakeupHandler(next: Handler): void {
   handler = next;
+}
+
+/** 记下这一轮是看屏唤醒的。 */
+export function rememberWakeup(sessionId: string, image: string): void {
+  pending.set(sessionId, image);
+}
+
+/** 取走并清掉：一回合用一次。 */
+export function takeWakeup(sessionId: string): string | null {
+  const image = pending.get(sessionId) ?? null;
+  pending.delete(sessionId);
+  return image;
 }
 
 /** 没有注册就当作没听见：没有会话时唤醒本来也无处可去。 */

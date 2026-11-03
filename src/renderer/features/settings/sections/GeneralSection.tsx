@@ -22,6 +22,8 @@ import { t } from '../../../app/i18n';
 export function GeneralSection() {
   // null 表示尚未读到当前状态，开关保持禁用避免闪烁出错误的默认值。
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
+  const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
+  const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const hiddenEntries = useNavEntryPrefs((state) => state.hidden);
   const setEntryVisible = useNavEntryPrefs((state) => state.setVisible);
@@ -35,6 +37,33 @@ export function GeneralSection() {
       .then(setOpenAtLogin)
       .catch(() => setOpenAtLogin(false));
   }, []);
+
+  useEffect(() => {
+    void window.tiAgent?.settings
+      .getWatchPeek()
+      .then(setWatchPeek)
+      .catch(() => setWatchPeek(false));
+    void window.tiAgent?.settings
+      .getWatchVoice()
+      .then(setWatchVoice)
+      .catch(() => setWatchVoice(false));
+  }, []);
+
+  const toggleWatchPeek = async (next: boolean) => {
+    try {
+      setWatchPeek(window.tiAgent ? await window.tiAgent.settings.setWatchPeek(next) : next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    }
+  };
+
+  const toggleWatchVoice = async (next: boolean) => {
+    try {
+      setWatchVoice(window.tiAgent ? await window.tiAgent.settings.setWatchVoice(next) : next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    }
+  };
 
   // 浏览器预览没有 preload，只维护选择态；桌面端经主进程持久化并同步系统启动项。
   const toggleOpenAtLogin = async (next: boolean) => {
@@ -100,6 +129,37 @@ export function GeneralSection() {
               checked={streamOutput}
               label={t('auto.c65e6c6e', '流式输出')}
               onChange={(next) => setStreamOutput(next)}
+            />
+          </SettingRow>
+        </SettingsGroup>
+      </div>
+      <div className="grid gap-2">
+        <SettingsGroup title={t('settings.watch', '看屏')}>
+          <SettingRow
+            description={t(
+              'settings.watchPeekHint',
+              '模型看完屏幕后，把它看到的那张图与结论弹在一个置顶小窗里，看一眼就自己收起。',
+            )}
+            settingId="watch-peek"
+            title={t('settings.watchPeek', '看屏时弹出小窗')}
+          >
+            <Switch
+              checked={watchPeek ?? false}
+              disabled={watchPeek === null}
+              label={t('settings.watchPeek', '看屏时弹出小窗')}
+              onChange={(next) => void toggleWatchPeek(next)}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t('settings.watchVoiceHint', '用系统自带的语音把回复念出来（会出声）。')}
+            settingId="watch-voice"
+            title={t('settings.watchVoice', '看屏时朗读回复')}
+          >
+            <Switch
+              checked={watchVoice ?? false}
+              disabled={watchVoice === null}
+              label={t('settings.watchVoice', '看屏时朗读回复')}
+              onChange={(next) => void toggleWatchVoice(next)}
             />
           </SettingRow>
         </SettingsGroup>

@@ -41,6 +41,10 @@ beforeEach(() => {
       getOpenAtLogin: async () => true,
       getExperiments: async () => ({ master: false }),
       getDesktopNotifications: async () => true,
+      getWatchPeek: async () => false,
+      setWatchPeek: async (enabled: boolean) => enabled,
+      getWatchVoice: async () => false,
+      setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
     },
     notifications: {

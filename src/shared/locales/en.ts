@@ -1499,4 +1499,14 @@ export const en: Record<string, string> = {
   'auto.c6dc212d': 'Must return JSON shaped like {{0}} (SearXNG compatible).',
   'auto.754da065': 'Project folder {{0}}',
   'auto.f5fd683e': ': imported {{0}}, skipped {{1}}',
+  // 看屏（实时看屏）与它的结果窗。
+  'settings.watch': 'Screen watching',
+  'settings.watchPeek': 'Show a small window while watching',
+  'settings.watchPeekHint':
+    'After the model looks at the screen, show what it saw and its conclusion in a small always-on-top window. It closes itself after a moment.',
+  'settings.watchVoice': 'Read replies aloud while watching',
+  'settings.watchVoiceHint': 'Speak the reply with the system voice (it makes sound).',
+  'screenPeek.close': 'Close',
+  'settings.kernelWindowsWrite':
+    'Windows default tier: process limits only cap process count, memory and lifetime — writes are not restricted, so a command can still write outside the workspace. Blocking writes at the system level needs the AppContainer strict tier (not supported on every machine).',
 };

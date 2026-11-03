@@ -110,6 +110,12 @@ export interface SettingsApi {
   /** 桌面通知提醒开关；关闭只停桌面弹窗，应用内通知列表不受影响。 */
   getDesktopNotifications(): Promise<boolean>;
   setDesktopNotifications(enabled: boolean): Promise<boolean>;
+  /** 看屏时弹结果小窗（模型看到的那张图与它说的话）。 */
+  getWatchPeek(): Promise<boolean>;
+  setWatchPeek(enabled: boolean): Promise<boolean>;
+  /** 看屏时朗读模型的回复（会出声）。 */
+  getWatchVoice(): Promise<boolean>;
+  setWatchVoice(enabled: boolean): Promise<boolean>;
   getTaskNotifications(): Promise<TaskNotificationPrefs>;
   setTaskNotifications(prefs: TaskNotificationPrefs): Promise<TaskNotificationPrefs>;
   /** 快捷键覆盖项（只存与默认不同的动作）；null 表示显式解绑。 */

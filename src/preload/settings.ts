@@ -53,6 +53,12 @@ export const settings = {
   getDesktopNotifications: () => invoke('settings:get-desktop-notifications'),
   setDesktopNotifications: (enabled: boolean) =>
     invoke('settings:set-desktop-notifications', enabled),
+  getWatchPeek: () => invoke('settings:get-watch-peek') as Promise<boolean>,
+  setWatchPeek: (enabled: boolean) =>
+    invoke('settings:set-watch-peek', enabled) as Promise<boolean>,
+  getWatchVoice: () => invoke('settings:get-watch-voice') as Promise<boolean>,
+  setWatchVoice: (enabled: boolean) =>
+    invoke('settings:set-watch-voice', enabled) as Promise<boolean>,
   getTaskNotifications: () => invoke('settings:get-task-notifications'),
   setTaskNotifications: (prefs: TaskNotificationPrefs) =>
     invoke('settings:set-task-notifications', prefs),

@@ -18,11 +18,18 @@ export const navSubRow = (active: boolean) =>
 
 export const navSectionTitle = 'px-2 pb-1 text-xs font-medium text-ink-3';
 
-export const chromeIconButton =
-  'grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40 aria-[current=page]:bg-hover-2 aria-[current=page]:text-ink';
+/**
+ * 图标钮的补充类（其余样式由 `IconButton` 统一）。
+ *
+ * 标题栏与侧栏的图标钮以前各自写了一份 class 串，悬浮色与按压反馈各写各的 ——
+ * 现在底子都用 IconButton，这里只留它没有的两件事：选中态与小一号尺寸。
+ */
 
-export const rowIconButton =
-  'grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink [&_svg]:size-3.5';
+/** 选中态（配 `aria-current="page"` 用）。 */
+export const iconButtonCurrent = 'aria-[current=page]:bg-hover-2 aria-[current=page]:text-ink';
+
+/** 行内小图标钮：比标题栏的小一号、圆角用 chip。 */
+export const iconButtonSm = 'size-6 rounded-chip [&_svg]:size-3.5';
 
 /** 行尾悬浮操作区：盖住被截断的标题尾部。 */
 export const rowActions =

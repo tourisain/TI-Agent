@@ -11,7 +11,8 @@ import { useSessionRunStatus } from '../sessions/runs';
 import { updateSession } from '../sessions/store';
 import { errorText } from '../workspace/store';
 import { errorTitle, showToast } from '../app/toasts';
-import { navSubRow, rowActions, rowIconButton } from './nav-styles';
+import { iconButtonSm, navSubRow, rowActions } from './nav-styles';
+import { IconButton } from '../components/ui/beautifului/atoms/IconButton';
 import { t } from '../app/i18n';
 
 export interface NavSessionSummary {
@@ -173,37 +174,34 @@ export function SessionRow({
         </Button>
       ) : (
         <div className={cn(rowActions, active ? 'bg-hover-2' : 'bg-hover')}>
-          <button
+          <IconButton
             disabled={busy}
             aria-label={`${session.pinned ? t('auto.c92179b7', '取消置顶') : t('auto.173f88d2', '置顶')} ${title}`}
             title={session.pinned ? t('auto.c92179b7', '取消置顶') : t('auto.173f88d2', '置顶')}
-            className={rowIconButton}
+            className={iconButtonSm}
             onClick={() => void change(false)}
-            type="button"
           >
             {session.pinned ? <PinOff /> : <Pin />}
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             disabled={busy}
             aria-label={t('auto.104b2859', '重命名 {{0}}', { 0: title })}
             title={t('auto.26ddc38f', '重命名对话')}
-            className={rowIconButton}
+            className={iconButtonSm}
             onClick={openRename}
-            type="button"
           >
             <Pencil />
-          </button>
+          </IconButton>
           {onDelete && (
-            <button
+            <IconButton
               disabled={busy}
               aria-label={t('auto.e2439cd5', '归档 {{0}}', { 0: title })}
               title={t('auto.8553ed76', '归档对话')}
-              className={rowIconButton}
+              className={iconButtonSm}
               onClick={() => void change(true)}
-              type="button"
             >
               <Archive />
-            </button>
+            </IconButton>
           )}
         </div>
       )}

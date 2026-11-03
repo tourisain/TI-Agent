@@ -1,7 +1,7 @@
 import { CircleArrowUp } from 'lucide-react';
 import { useNavigationStore } from '../../navigation/view';
 import { cn } from '../../lib/utils';
-import { chromeIconButton } from '../../navigation/nav-styles';
+import { IconButton } from '../../components/ui/beautifului/atoms/IconButton';
 import { useUpdateState, pendingUpdate } from './update';
 import { t } from '../../app/i18n';
 
@@ -14,18 +14,14 @@ export function UpdateBadge() {
   if (!snapshot || !pendingUpdate(snapshot)) return null;
 
   return (
-    <button
-      // tailwind-merge 会把 chromeIconButton 里的 text-ink-3 / hover:text-ink 换成绿色。
-      className={cn(
-        chromeIconButton,
-        '[-webkit-app-region:no-drag] ml-2 text-green hover:text-green',
-      )}
+    <IconButton
+      // tailwind-merge 会把 IconButton 里的 text-ink-3 / hover:text-ink 换成绿色。
+      className={cn('[-webkit-app-region:no-drag] ml-2 text-green hover:text-green')}
       aria-label={t('auto.d7d50bdf', '有可用的更新')}
       onClick={() => useNavigationStore.getState().openSettings('general')}
       title={t('auto.d7d50bdf', '有可用的更新')}
-      type="button"
     >
       <CircleArrowUp className="size-4" strokeWidth={1.8} />
-    </button>
+    </IconButton>
   );
 }

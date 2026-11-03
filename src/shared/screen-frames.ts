@@ -35,6 +35,12 @@ export const DUP_MIN = 8;
 export const CUT_MIN_GAP = 1;
 /** 两次采样之间至少隔多久（秒）。 */
 export const MARK_MIN_GAP = 1;
+/**
+ * 单格差异超过这个值才算「这一格明显变了」。
+ *
+ * 24 ≈ 三个通道平均各差 8% —— 肉眼能看出来的程度。光标抖动、时钟跳动都在这以下。
+ */
+export const CELL_CHANGE = 24;
 /** 这么久一个采样点都没有，就补一张（兜底：画面缓变时也要让模型看得见）。 */
 export const SILENT_FLOOR_SEC = 8;
 
@@ -46,6 +52,13 @@ export interface FrameSample {
   score: number | null;
   /** 这一帧的 HSV（去重要用）。**是复用的缓冲**，要留就自己拷走。 */
   hsv: Float32Array;
+  /**
+   * 与前一帧相比「明显变化」的格子数。
+   *
+   * 变化分是全屏平均：小面积变化（终端多打了一行字）摊到 2304 个格子上就没了。
+   * 桌面场景要的是「有多少地方动了」，所以另数一遍格子。
+   */
+  changed: number;
 }
 
 /** 打分器：内部记住前一帧的 HSV。 */
@@ -116,6 +129,31 @@ export function scorePair(prev: Float32Array, cur: Float32Array): number {
   return sum / ((cur.length / 3) * 3);
 }
 
+/**
+ * 数「明显变化」的格子：单格差异超过阈值的算一个。
+ *
+ * 桌面场景用：光标移动只动 1 格、终端多打一行字动十几格 —— 用格子数分得开。
+ * 单格差异与变化分用同一套加权（色相环形、低饱和降权），只是不取平均。
+ */
+export function countChangedCells(
+  prev: Float32Array,
+  cur: Float32Array,
+  threshold: number,
+): number {
+  let changed = 0;
+  for (let i = 0; i < cur.length; i += 3) {
+    const dh = Math.abs(cur[i]! - prev[i]!);
+    const hueDiff = Math.min(dh, 255 - dh);
+    const hueWeight = Math.min(cur[i + 1]!, prev[i + 1]!) / 255;
+    const difference =
+      hueDiff * hueWeight +
+      Math.abs(cur[i + 1]! - prev[i + 1]!) +
+      Math.abs(cur[i + 2]! - prev[i + 2]!);
+    if (difference >= threshold) changed += 1;
+  }
+  return changed;
+}
+
 export function createFrameScorer(): FrameScorer {
   const n = SCAN_W * SCAN_H;
   const rgb = new Float32Array(n * 3);
@@ -127,15 +165,16 @@ export function createFrameScorer(): FrameScorer {
       gridRgb(rgba, width, height, rgb);
       rgbaToHsv(rgb, cur);
       const score = prev ? scorePair(prev, cur) : null;
+      const changed = prev ? countChangedCells(prev, cur, CELL_CHANGE) : 0;
       if (!prev) prev = new Float32Array(n * 3);
       prev.set(cur);
-      return { score, hsv: cur };
+      return { score, hsv: cur, changed };
     },
   };
 }
 
 /** 留帧的原因：给调试与测试看，也说明这一帧是被哪条判据留下的。 */
-export type KeepReason = 'start' | 'cut' | 'mark' | 'floor';
+export type KeepReason = 'start' | 'cut' | 'cells' | 'mark' | 'floor';
 
 export interface FrameDecision {
   keep: boolean;
@@ -147,6 +186,8 @@ export interface WatchFrame<T> {
   time: number;
   /** 与前一帧的变化分；第一帧是 null。 */
   score: number | null;
+  /** 与前一帧相比明显变化的格子数（桌面判据用）。 */
+  changed?: number;
   hsv: Float32Array;
   payload: T;
 }
@@ -168,6 +209,8 @@ export interface SelectorOptions {
   markMinGap?: number;
   /** 这么久没有采样就补一张（秒）。 */
   silentFloorSec?: number;
+  /** 局部判据的门槛：明显变化的格子数达到它就算变了（0 = 不用这条判据）。 */
+  cellCount?: number;
 }
 
 export interface FrameSelector<T> {
@@ -197,6 +240,7 @@ export function createFrameSelector<T = unknown>(options: SelectorOptions = {}):
   const cutMinGap = options.cutMinGap ?? CUT_MIN_GAP;
   const markMinGap = options.markMinGap ?? MARK_MIN_GAP;
   const silentFloorSec = options.silentFloorSec ?? SILENT_FLOOR_SEC;
+  const cellCount = options.cellCount ?? 0;
 
   const integralNeed = REFERENCE_SCORE * fps * integralSeconds;
   let prevScore: number | null = null;
@@ -231,6 +275,17 @@ export function createFrameSelector<T = unknown>(options: SelectorOptions = {}):
       return { keep: true, reason: 'cut' };
     }
     accumulated += score;
+    // 局部判据：变化摊到全屏平均里没了，但「有多少格动了」还在 —— 桌面场景靠这条。
+    if (
+      cellCount > 0 &&
+      (frame.changed ?? 0) >= cellCount &&
+      frame.time - lastKeptAt >= markMinGap &&
+      !isDuplicate(frame.hsv)
+    ) {
+      accumulated = 0;
+      keep(frame);
+      return { keep: true, reason: 'cells' };
+    }
     if (accumulated >= integralNeed && frame.time - lastKeptAt >= markMinGap) {
       // 被去重挡掉时保留累积值：这一段的运动量已经攒够了，下一个采样点不该重新等。
       if (!isDuplicate(frame.hsv)) {

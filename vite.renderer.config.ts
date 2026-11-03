@@ -83,10 +83,11 @@ export default defineConfig({
     // 排除 *.map —— 随包发 map 等于把源码发出去。
     sourcemap: true,
     rollupOptions: {
-      // 两个页面：主界面与采集页（离屏看屏用）。
+      // 三个页面：主界面、采集页（离屏看屏用）、看屏结果窗。
       input: {
         main: resolve('src/renderer/index.html'),
         capture: resolve('src/renderer/capture.html'),
+        peek: resolve('src/renderer/peek.html'),
       },
     },
   },

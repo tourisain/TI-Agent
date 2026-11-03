@@ -28,6 +28,20 @@ macOS 发布物（沿用相同版本）：
   见同目录 `LICENSE-ripgrep-*.txt` 与 `LICENSE-fd-*.txt`，随应用一起分发。
   Mac 发布物中的四份许可证已逐字节核对，与现有许可证一致。
 
+## Linux（只为评测容器出）
+
+Linux 包由 `build/linux.Dockerfile` 在构建时下载到 `vendor/bin/linux-amd64`（不进仓库：
+仓库只放 Windows 与 macOS 的发布物）。版本沿用上面两行的版本号：
+
+| 文件           | 来源                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| linux-amd64/rg | <https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz> |
+| linux-amd64/fd | <https://github.com/sharkdp/fd/releases/download/v10.5.0/fd-v10.5.0-x86_64-unknown-linux-musl.tar.gz>            |
+
+**这两个发布物的 SHA256 还没有记进本文件** —— 写下这份时构建机连不上 GitHub 的发布物下载
+（只有 API 可达），拿不到二进制就核不了哈希。构建前先下载一次、核对哈希，把值补进本表，
+并作为 `RG_SHA256` / `FD_SHA256` 构建参数传给 Dockerfile（留空表示不校验，只用于本机试验）。
+
 ## 升级步骤
 
 1. 从 release 页下载对应平台 zip/tar.gz，核对发布物 SHA256，取 `rg.exe` / `fd.exe` 或 `rg` / `fd` 覆盖对应目录；macOS 保留 0755 权限。

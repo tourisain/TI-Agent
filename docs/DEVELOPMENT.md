@@ -319,10 +319,11 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **抽帧用定时器，不用 `requestVideoFrameCallback`**：rVFC 要等页面合成才触发，而合成又要等有东西变化 —— 拿它当时钟会自己把自己锁死（第一帧之后再也不回调）。定时器在离屏窗口里照常跑，实测 125ms 一跳不抖。
 - **判定与拼图在 canvas 里**：变化分（64×36 网格降采样 → HSV → 加权绝对差，色相按环形算、低饱和降权）与留帧的三条判据（地板 / 尖峰 / 积分）在 `src/shared/screen-frames.ts`；拼图的排布与等比居中在 `src/shared/screen-pack.ts`。canvas 只有渲染进程有，主进程没有 PNG 编码器，自己写一个等于白背一个库。
 - **判定滞后一帧**：尖峰要下一帧才能确认（持续变化不该被切成一块块），所以 `createFrameSelector.push()` 返回的是**上一帧**的判定，画布用两张轮着画。
-- **两条旋钮**：质量档位（采样帧率与单格大小）与节奏档位（切点门槛 20/12/7，叫醒间隔 30/15/8 秒，取自上游 `PACES`）。小面积变化按设计抓不到 —— 门槛调到能抓住它时噪音也会一起进来；想抓小变化就只看那一小块区域（区域会把扫描网格放大）。
+- **两条旋钮**：质量档位（采样帧率与单格大小）与节奏档位（切点门槛 20/12/7，叫醒间隔 30/15/8 秒，取自上游 `PACES`）。另加一档 `fine`（门槛 7 + 局部判据）：上游那三档是按「整屏换了画面」标的（12 分 ≈ 14% 的画面整个变掉），桌面上的小变化摊到全屏平均里就没了 —— `fine` 另数「有多少格明显变了」，12 格（≈ 屏幕面积的 0.25%）就留帧。光标移动只动 1 格、终端多打一行字动十几格，分得开。
 - **后台唤醒模型**：画面变了以后主进程用 Pi 的 `sendCustomMessage(..., { triggerTurn: true })` 把拼图递给会话，模型自己醒过来接着回话。消息不冒充用户发言（`display: false`，界面上不多一条气泡）。
+- **看屏结果窗**：模型这一轮说完后，弹一个置顶小窗（`src/renderer/peek.html`）显示它看到的那张图与结论，20 秒后自己收起、不抢焦点。设置 › 通用 › 看屏里可以关。朗读用系统自带的 TTS（Windows 是 PowerShell 的 `System.Speech`，macOS 是 `say`，Linux 是 `spd-say`），文本走子进程环境变量，不拼进命令行；默认关。
 - **授权闸门**：画面会随请求发给模型服务商，所以开看屏与 peek 都要过一次 `screen` 授权（智能授权下也问）。
-- **已知边界**：macOS 未给屏幕录制权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来；Windows 上一般是被遮挡或显示器在休眠。摄像头在 macOS 上要先过一次系统授权。
+- **已知边界**：macOS 未给屏幕录制权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来（macOS 上顺带把系统设置的「屏幕录制」那一页打开）；Windows 上一般是被遮挡或显示器在休眠。摄像头在 macOS 上要先过一次系统授权。
 
 ## 6. 应用内更新
 
@@ -619,8 +620,20 @@ pnpm test
 | ------- | ------------ | ----- | ------------------ | -------------- |
 | Windows | Windows 10   | x64   | NSIS `.exe` 安装包 | Windows 10 x64 |
 | macOS   | macOS 13.0   | arm64 | DMG / ZIP          | macOS 13 arm64 |
+| Linux   | —            | x64   | AppImage / tar.gz  | Linux 容器     |
 
 以上是构建基线，不代表最低系统实机兼容性已验收；构建环境，与最低运行系统不同。
+
+**Linux 只为评测容器出**（Harbor 的容器是 Linux，见 §3 无头模式），不是面向用户的分发 —— 产品口径见 [docs/what-we-not-do.md](what-we-not-do.md)。构建走 `build/linux.Dockerfile`：
+
+```sh
+docker build -f build/linux.Dockerfile -t ti-agent-linux .
+docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
+```
+
+- **未验收**：这份 Dockerfile 没在本机跑过（构建它的机器没有容器运行时），Electron 的 Linux 依赖清单与 AppImage 打包都可能还要调。
+- **搜索工具要自己带**：内核的 `grep` / `find` spawn 外部的 `rg` / `fd`，Pi 自己的兜底是去 GitHub 直连下载（容器里大概率失败）。Dockerfile 按 `vendor/bin/README.md` 的版本下载到 `vendor/bin/linux-amd64`，SHA256 用构建参数传进去 —— 先下载一次核对哈希，再把值填进 README 与构建命令。
+- **非 Windows 不带 MinGit 与沙箱启动器**：`scripts/prepare-runtime.ts` 在 macOS 与 Linux 上直接跳过（用系统 Bash / Git）。
 
 ### 16.1 macOS 开发约定
 

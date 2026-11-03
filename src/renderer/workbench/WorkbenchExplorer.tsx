@@ -18,6 +18,7 @@ import {
 import { workspaceArchiveId } from '../../shared/api';
 import { parseRemoteNodeId } from '../../shared/remotes';
 import { Button } from '../components/ui/button';
+import { IconButton } from '../components/ui/beautifului/atoms/IconButton';
 import { Input } from '../components/ui/input';
 import { Resizer } from '../components/ui/resizer';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
@@ -330,20 +331,19 @@ export function WorkbenchExplorer({
           style={narrow ? undefined : { width: effectiveWidth }}
         >
           <div className="flex h-10 shrink-0 items-center gap-1 px-2">
-            <button
+            <IconButton
               aria-controls="workspace-explorer"
               aria-expanded={visible}
               aria-label={visible ? t('auto.47c91fad', '收起目录') : t('auto.a49f5287', '展开目录')}
-              className="grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover-2 hover:text-ink"
+              className="hover:bg-hover-2"
               onClick={() => {
                 if (narrow) useExplorerState.getState().setMobileOpen(false);
                 else useExplorerState.getState().setCollapsed(!collapsed);
               }}
               title={visible ? t('auto.47c91fad', '收起目录') : t('auto.a49f5287', '展开目录')}
-              type="button"
             >
               <PanelLeft className="size-3.5" strokeWidth={1.8} />
-            </button>
+            </IconButton>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button

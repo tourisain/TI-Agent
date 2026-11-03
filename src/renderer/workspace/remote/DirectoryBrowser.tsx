@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronRight, Clock, Folder, FolderPlus, House, Search } from 'lucide-react';
 import { Input } from '../../components/ui/input';
+import { IconButton } from '../../components/ui/beautifului/atoms/IconButton';
 import { cn } from '../../lib/utils';
 import type { RemoteBrowseResult, RemoteDraft } from '../../../shared/api';
 import { errorTitle, showToast } from '../../app/toasts';
@@ -162,16 +163,15 @@ export function DirectoryBrowser({
   return (
     <div className="grid min-h-0 grid-rows-[auto_auto_1fr_auto] overflow-hidden rounded-card border border-line">
       <div className="flex items-center gap-1.5 border-b border-line px-2 py-1.5">
-        <button
+        <IconButton
           aria-label={t('auto.6bff6a71', '主目录')}
-          className="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink disabled:opacity-40"
+          className="size-6 rounded-chip disabled:opacity-40"
           disabled={!home}
           onClick={() => home && onNavigate(home)}
           title={t('auto.6bff6a71', '主目录')}
-          type="button"
         >
           <House className="size-3.5" />
-        </button>
+        </IconButton>
         {editing ? (
           <Input
             aria-label={t('auto.a4df6ede', '远端路径')}

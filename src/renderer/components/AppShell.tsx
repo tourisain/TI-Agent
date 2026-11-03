@@ -48,7 +48,8 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
 import { dialogOverlay, dialogPanel, drawerFromLeft, overlayFade } from './ui/motion';
-import { chromeIconButton, navIcon, navRow } from '../navigation/nav-styles';
+import { iconButtonCurrent, navIcon, navRow } from '../navigation/nav-styles';
+import { IconButton } from './ui/beautifului/atoms/IconButton';
 import { UpdateBadge } from '../features/settings/UpdateBadge';
 import { navEntryLabel, useVisibleNavEntries } from '../navigation/entries';
 import { t } from '../app/i18n';
@@ -456,14 +457,14 @@ export function AppShell({
         )}
       >
         <div className="flex h-full items-center">
-          <button
+          <IconButton
             aria-controls="main-nav"
             aria-expanded={!navHidden}
             aria-label={
               navHidden ? t('auto.eea954b9', '展开侧边栏') : t('auto.ce1d67c2', '收起侧边栏')
             }
             className={cn(
-              chromeIconButton,
+              iconButtonCurrent,
               '[-webkit-app-region:no-drag] ml-2',
               !navHidden && 'opacity-70 hover:opacity-100',
             )}
@@ -473,7 +474,6 @@ export function AppShell({
                 : setSidebarCollapsed((value) => !value)
             }
             title={navHidden ? t('auto.eea954b9', '展开侧边栏') : t('auto.ce1d67c2', '收起侧边栏')}
-            type="button"
           >
             {navHidden ? (
               narrow ? (
@@ -484,69 +484,64 @@ export function AppShell({
             ) : (
               <PanelLeftClose className="size-4" strokeWidth={1.8} />
             )}
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             aria-label={t('auto.2d1d8c1e', '后退')}
-            className={cn(chromeIconButton, '[-webkit-app-region:no-drag] ml-1.5')}
+            className={cn(iconButtonCurrent, '[-webkit-app-region:no-drag] ml-1.5')}
             disabled={!canBack}
             onClick={onBack}
             title={t('auto.2d1d8c1e', '后退')}
-            type="button"
           >
             <ArrowLeft className="size-4" strokeWidth={1.8} />
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             aria-label={t('auto.d681c6e2', '前进')}
-            className={cn(chromeIconButton, '[-webkit-app-region:no-drag] ml-0.5')}
+            className={cn(iconButtonCurrent, '[-webkit-app-region:no-drag] ml-0.5')}
             disabled={!canForward}
             onClick={onForward}
             title={t('auto.d681c6e2', '前进')}
-            type="button"
           >
             <ArrowRight className="size-4" strokeWidth={1.8} />
-          </button>
+          </IconButton>
           {/* 侧栏折叠后首页与功能入口随侧栏隐藏，这里补回可达入口（与侧栏同一份可见性，窄屏由抽屉承载）。 */}
           {!narrow && sidebarCollapsed && (
             <div className="[-webkit-app-region:no-drag] ml-2 flex h-full items-center gap-1">
-              <button
+              <IconButton
                 aria-current={view === 'home' ? 'page' : undefined}
                 aria-label={t('auto.203c08e0', '首页')}
-                className={chromeIconButton}
+                className={iconButtonCurrent}
                 onClick={onOpenGeneralChat}
                 title={t('auto.203c08e0', '首页')}
-                type="button"
               >
                 <House className="size-4" strokeWidth={1.8} />
-              </button>
+              </IconButton>
               {visibleEntries.map((item) => {
                 const Icon = item.icon;
                 const active = item.id === 'sources' ? sourcesActive : view === item.id;
                 return (
-                  <button
+                  <IconButton
                     aria-current={active ? 'page' : undefined}
                     aria-label={navEntryLabel(item)}
-                    className={chromeIconButton}
+                    className={iconButtonCurrent}
                     key={item.id}
                     onClick={() =>
                       item.id === 'sources' ? onOpenSources() : onNavigateBusiness(item.id)
                     }
                     title={navEntryLabel(item)}
-                    type="button"
                   >
                     <Icon className="size-4" strokeWidth={1.8} />
-                  </button>
+                  </IconButton>
                 );
               })}
-              <button
+              <IconButton
                 aria-current={view === 'settings' ? 'page' : undefined}
                 aria-label={t('auto.df3d58c7', '设置')}
-                className={chromeIconButton}
+                className={iconButtonCurrent}
                 onClick={() => navigate('settings')}
                 title={t('auto.df3d58c7', '设置')}
-                type="button"
               >
                 <Settings className="size-4" strokeWidth={1.8} />
-              </button>
+              </IconButton>
             </div>
           )}
           {/* 更新提示固定排在左侧这一组的最右端：它是状态提示，不属于前进/后退那串导航动作。 */}
@@ -556,34 +551,32 @@ export function AppShell({
           {/* 侧栏折叠后铃铛/搜索随侧栏隐藏，这里补回可达入口（窄屏由抽屉承载）。 */}
           {!narrow && sidebarCollapsed && (
             <div className="[-webkit-app-region:no-drag] flex h-full items-center gap-1 pr-1">
-              <button
+              <IconButton
                 aria-current={view === 'todo' ? 'page' : undefined}
                 aria-label={
                   todoUnreadCount > 0
                     ? t('auto.59d7bc0d', 'TODO，{{0}} 条新消息', { 0: todoUnreadCount })
                     : 'TODO'
                 }
-                className={chromeIconButton}
+                className={iconButtonCurrent}
                 onClick={() => navigate('todo')}
                 title="TODO"
-                type="button"
               >
                 <SquareCheckBig
                   className={cn('size-4', todoUnreadCount > 0 && 'text-bui-accent')}
                   strokeWidth={1.8}
                 />
-              </button>
-              <button
+              </IconButton>
+              <IconButton
                 aria-label={
                   notificationCount > 0
                     ? t('auto.02aae9be', '通知，{{0}} 条未读', { 0: notificationCount })
                     : t('auto.4b6ded8a', '通知')
                 }
                 aria-current={view === 'notifications' ? 'page' : undefined}
-                className={cn(chromeIconButton, 'relative')}
+                className={cn(iconButtonCurrent, 'relative')}
                 onClick={() => navigate('notifications')}
                 title={t('auto.4b6ded8a', '通知')}
-                type="button"
               >
                 <Bell className="size-4" strokeWidth={1.8} />
                 {notificationCount > 0 && (
@@ -592,16 +585,15 @@ export function AppShell({
                     className="absolute right-1 top-1 size-1.5 rounded-full bg-bui-accent ring-2 ring-page"
                   />
                 )}
-              </button>
-              <button
+              </IconButton>
+              <IconButton
                 aria-label={t('auto.44ce7ae9', '搜索')}
-                className={chromeIconButton}
+                className={iconButtonCurrent}
                 onClick={onSearch}
                 title={t('auto.966db787', '全局搜索 (Ctrl/⌘+K)')}
-                type="button"
               >
                 <Search className="size-4" strokeWidth={1.8} />
-              </button>
+              </IconButton>
             </div>
           )}
           {view === 'workbench' && projectId && window.tiAgent && (
@@ -655,28 +647,26 @@ export function AppShell({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              <button
+              <IconButton
                 aria-label={t('auto.f54692db', '打开项目终端')}
-                className={chromeIconButton}
+                className={iconButtonCurrent}
                 onClick={() => projectId && useNavigationStore.getState().openTerminal(projectId)}
                 title={t('auto.f54692db', '打开项目终端')}
-                type="button"
               >
                 <SquareTerminal className="size-4" strokeWidth={1.8} />
-              </button>
+              </IconButton>
             </div>
           )}
           {/* 资料页（通用工作台）的聊天入口：新对话落为工作台标签，单组分屏、多组进最右组。 */}
           {view === 'workbench' && projectId === null && window.tiAgent && (
-            <button
+            <IconButton
               aria-label={t('auto.a72bea78', '新聊天')}
-              className={cn(chromeIconButton, '[-webkit-app-region:no-drag] mr-1')}
+              className={cn(iconButtonCurrent, '[-webkit-app-region:no-drag] mr-1')}
               onClick={() => void useNavigationStore.getState().newChat(null)}
               title={t('auto.a72bea78', '新聊天')}
-              type="button"
             >
               <MessageCirclePlus className="size-4" strokeWidth={1.8} />
-            </button>
+            </IconButton>
           )}
           <WindowControls />
         </div>
@@ -697,13 +687,12 @@ export function AppShell({
                 </Dialog.Description>
               </div>
               <Dialog.Close asChild>
-                <button
+                <IconButton
                   aria-label={t('auto.3fd47edc', '关闭')}
-                  className={cn(chromeIconButton, '-mr-1 -mt-1')}
-                  type="button"
+                  className={cn(iconButtonCurrent, '-mr-1 -mt-1')}
                 >
                   <X className="size-4" strokeWidth={1.8} />
-                </button>
+                </IconButton>
               </Dialog.Close>
             </div>
             <div className="mt-8 grid items-start gap-x-12 gap-y-8 sm:grid-cols-2">
@@ -787,24 +776,23 @@ export function AppShell({
               </span>
             </div>
             <div className="flex-1" />
-            <button
+            <IconButton
               aria-current={view === 'todo' ? 'page' : undefined}
               aria-label={
                 todoUnreadCount > 0
                   ? t('auto.59d7bc0d', 'TODO，{{0}} 条新消息', { 0: todoUnreadCount })
                   : 'TODO'
               }
-              className={chromeIconButton}
+              className={iconButtonCurrent}
               onClick={() => navigate('todo')}
               title="TODO"
-              type="button"
             >
               <SquareCheckBig
                 className={cn('size-4', todoUnreadCount > 0 && 'text-bui-accent')}
                 strokeWidth={1.8}
               />
-            </button>
-            <button
+            </IconButton>
+            <IconButton
               aria-label={
                 notificationCount > 0
                   ? t('auto.02aae9be', '通知，{{0}} 条未读', { 0: notificationCount })
@@ -812,13 +800,12 @@ export function AppShell({
               }
               aria-current={view === 'notifications' ? 'page' : undefined}
               className={cn(
-                chromeIconButton,
+                iconButtonCurrent,
                 'relative',
                 view === 'notifications' && 'bg-hover-2 text-ink',
               )}
               onClick={() => navigate('notifications')}
               title={t('auto.4b6ded8a', '通知')}
-              type="button"
             >
               <Bell className="size-4" strokeWidth={1.8} />
               {notificationCount > 0 && (
@@ -827,19 +814,18 @@ export function AppShell({
                   className="absolute right-1 top-1 size-1.5 rounded-full bg-bui-accent ring-2 ring-page"
                 />
               )}
-            </button>
-            <button
+            </IconButton>
+            <IconButton
               aria-label={t('auto.44ce7ae9', '搜索')}
-              className={chromeIconButton}
+              className={iconButtonCurrent}
               onClick={() => {
                 onMobileDrawerChange?.(null);
                 onSearch();
               }}
               title={t('auto.966db787', '全局搜索 (Ctrl/⌘+K)')}
-              type="button"
             >
               <Search className="size-4" strokeWidth={1.8} />
-            </button>
+            </IconButton>
           </div>
           <ProjectSessionNav
             activeBusinessId={view === 'tasks' || view === 'media' ? view : null}

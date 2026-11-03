@@ -191,6 +191,25 @@ export function savedDesktopNotifications(): boolean {
   return desktopNotificationsSchema.parse(legacy);
 }
 
+/** 看屏结果窗：模型看到的那张图与它说的话，弹一个置顶小窗给人看。默认开。 */
+export function savedWatchPeek(): boolean {
+  return readSetting('watch-peek') !== '0';
+}
+
+export function setWatchPeek(enabled: boolean): boolean {
+  writeSetting('watch-peek', enabled ? '1' : '0');
+  return enabled;
+}
+
+/** 看屏时朗读模型的回复：会出声，默认关。 */
+export function savedWatchVoice(): boolean {
+  return readSetting('watch-voice') === '1';
+}
+
+export function setWatchVoice(enabled: boolean): boolean {
+  writeSetting('watch-voice', enabled ? '1' : '0');
+  return enabled;
+}
 export function setDesktopNotifications(enabled: boolean): boolean {
   writeSetting(DESKTOP_NOTIFICATIONS_KEY, enabled ? '1' : '0');
   return enabled;

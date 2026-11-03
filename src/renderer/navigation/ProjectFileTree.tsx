@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { workspaceArchiveId, type WorkspaceEntry } from '../../shared/api';
 import { hiddenWorkspaceNames } from '../../shared/workspace';
 import { Explorer, type ExplorerItem, type ExplorerPending } from '../components/ui/explorer';
+import { IconButton } from '../components/ui/beautifului/atoms/IconButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -298,13 +299,12 @@ export function ProjectFileTree({
   /** 两个菜单共用的触发器与「在侧边打开」：本地菜单的其余项远端一个都不能给。 */
   const menuTrigger = (name: string) => (
     <DropdownMenuTrigger asChild>
-      <button
-        type="button"
-        className="grid size-6 place-items-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink"
+      <IconButton
+        className="size-6 rounded-chip"
         aria-label={t('auto.12b283d5', '{{0}} 的操作', { 0: name })}
       >
         <Ellipsis className="size-4" />
-      </button>
+      </IconButton>
     </DropdownMenuTrigger>
   );
   const openToSideItem = (id: string) => (

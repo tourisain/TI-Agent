@@ -36,6 +36,10 @@ import {
   themeSchema,
   writeSetting,
   zoomSchema,
+  savedWatchPeek,
+  savedWatchVoice,
+  setWatchPeek,
+  setWatchVoice,
 } from './prefs';
 import {
   auditKeepAll,
@@ -206,6 +210,23 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-desktop-notifications', (event, value) => {
     checkWorkspaceSender(event);
     return setDesktopNotifications(z.boolean().parse(value));
+  });
+  // 看屏的两个开关：结果小窗与朗读。
+  ipcMain.handle('settings:get-watch-peek', (event) => {
+    checkWorkspaceSender(event);
+    return savedWatchPeek();
+  });
+  ipcMain.handle('settings:set-watch-peek', (event, value) => {
+    checkWorkspaceSender(event);
+    return setWatchPeek(z.boolean().parse(value));
+  });
+  ipcMain.handle('settings:get-watch-voice', (event) => {
+    checkWorkspaceSender(event);
+    return savedWatchVoice();
+  });
+  ipcMain.handle('settings:set-watch-voice', (event, value) => {
+    checkWorkspaceSender(event);
+    return setWatchVoice(z.boolean().parse(value));
   });
   // Agent 任务通知偏好：Run 终态（completed/failed）是否发系统提醒。
   ipcMain.handle('settings:get-task-notifications', (event) => {

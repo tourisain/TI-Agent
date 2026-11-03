@@ -1,9 +1,11 @@
 // 屏幕帧的判据：变化分算得对不对、留帧判据选得对不对。
 import { describe, expect, it } from 'vitest';
 import {
+  CELL_CHANGE,
   CUT_ABS,
   SCAN_H,
   SCAN_W,
+  countChangedCells,
   createFrameScorer,
   createFrameSelector,
   type WatchFrame,
@@ -22,10 +24,10 @@ function solid(width: number, height: number, rgb: [number, number, number]): Ui
 }
 
 /** 判据用的帧：hsv 固定，按需要微调以避开跨帧去重。 */
-function frame(time: number, score: number | null, tone = 0): WatchFrame<number> {
+function frame(time: number, score: number | null, tone = 0, changed = 0): WatchFrame<number> {
   const hsv = new Float32Array(SCAN_W * SCAN_H * 3);
   hsv.fill(tone);
-  return { time, score, hsv, payload: time };
+  return { time, score, changed, hsv, payload: time };
 }
 
 describe('变化分', () => {
@@ -124,5 +126,46 @@ describe('留帧判据', () => {
     selector.push(frame(0, null));
     selector.push(frame(1, 50));
     expect(selector.flush()).toEqual({ keep: true, reason: 'cut' });
+  });
+
+  it('局部变化：格子数够多就留帧（桌面判据）', () => {
+    const selector = createFrameSelector({ cellCount: 12 });
+    selector.push(frame(0, null));
+    // 变化分只有 1（远低于地板 12），但有 14 个格子明显变了 —— 桌面场景靠这条。
+    // tone 40 让这一帧与基准帧不像（跨帧去重才不会先把它挡掉）。
+    selector.push(frame(1, 1, 40, 14));
+    expect(selector.push(frame(2, 1, 40))).toEqual({ keep: true, reason: 'cells' });
+  });
+
+  it('不开局部判据时，小变化留不下（默认行为不变）', () => {
+    const selector = createFrameSelector();
+    selector.push(frame(0, null));
+    selector.push(frame(1, 1, 40, 14));
+    expect(selector.push(frame(2, 1, 40))?.keep).toBe(false);
+  });
+
+  it('格子数不够就不算局部变化', () => {
+    const selector = createFrameSelector({ cellCount: 12 });
+    selector.push(frame(0, null));
+    selector.push(frame(1, 1, 40, 3));
+    expect(selector.push(frame(2, 1, 40))?.keep).toBe(false);
+  });
+});
+
+describe('局部变化计数', () => {
+  it('数出明显变化的格子数', () => {
+    const prev = new Float32Array(SCAN_W * SCAN_H * 3);
+    const cur = new Float32Array(SCAN_W * SCAN_H * 3);
+    // 前 10 格把明度拉满（差 255），其余不动。
+    for (let index = 0; index < 10; index += 1) cur[index * 3 + 2] = 255;
+    expect(countChangedCells(prev, cur, CELL_CHANGE)).toBe(10);
+    // 门槛抬高到 255 以上就没有格子算数了。
+    expect(countChangedCells(prev, cur, 256)).toBe(0);
+  });
+
+  it('整帧没变时一格都不算', () => {
+    const prev = new Float32Array(SCAN_W * SCAN_H * 3);
+    const cur = new Float32Array(SCAN_W * SCAN_H * 3);
+    expect(countChangedCells(prev, cur, CELL_CHANGE)).toBe(0);
   });
 });

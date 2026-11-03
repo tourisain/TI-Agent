@@ -5,6 +5,7 @@ import { HoverCard, Popover } from 'radix-ui';
 import { Check, MessageSquarePlus, TextQuote, X } from 'lucide-react';
 import type { ChatComment } from '../../../shared/api';
 import { menuPanel } from '@/components/ui/menu-styles';
+import { IconButton } from '@/components/ui/beautifului/atoms/IconButton';
 import { cn } from '../../lib/utils';
 import { useChatDrafts } from './drafts';
 import { t } from '../../app/i18n';
@@ -146,15 +147,14 @@ function CommentInput({
         rows={1}
         value={text}
       />
-      <button
+      <IconButton
         aria-label={t('auto.36f33ada', '确认')}
-        className="flex size-7 shrink-0 items-center justify-center rounded-control bg-ink text-surface transition-transform duration-150 active:scale-[0.94]"
+        className="bg-ink text-surface hover:bg-ink hover:text-surface"
         onClick={submit}
         title={t('auto.36f33ada', '确认')}
-        type="button"
       >
         <Check className="size-4" strokeWidth={2.4} />
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -373,14 +373,13 @@ function CommentChip({
                 {item.comment && <span className="max-w-24 truncate text-ink-3">{item.quote}</span>}
                 <span className="truncate">{item.comment || item.quote}</span>
               </button>
-              <button
+              <IconButton
                 aria-label={t('auto.2d6dc72e', '移除评论')}
-                className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink"
+                className="size-6 rounded-chip [&_svg]:size-3"
                 onClick={onRemove}
-                type="button"
               >
                 <X className="size-3" strokeWidth={2.2} />
-              </button>
+              </IconButton>
             </span>
           </HoverCard.Trigger>
         </Popover.Anchor>

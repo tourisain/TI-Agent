@@ -33,7 +33,7 @@ export function resolveWatchOptions(
   const quality = params.quality === undefined ? 'medium' : params.quality;
   if (!isScreenQuality(quality)) return { error: 'quality 只能是 low / medium / high。' };
   const pace = params.pace === undefined ? 'normal' : params.pace;
-  if (!isScreenPace(pace)) return { error: 'pace 只能是 calm / normal / dense。' };
+  if (!isScreenPace(pace)) return { error: 'pace 只能是 calm / normal / dense / fine。' };
   const options: ScreenWatchOptions = { source, quality, pace };
   const index = source === 'camera' ? params.camera : params.display;
   if (index !== undefined) {

@@ -935,19 +935,17 @@ export function ChatComposer({
             </Popover.Root>
           )}
           {busy ? (
-            <button
+            <IconButton
               aria-label={t('auto.3bd371fc', '停止执行')}
-              className="flex size-7 shrink-0 items-center justify-center rounded-control bg-ink text-surface transition-opacity duration-150 hover:opacity-90 active:scale-[0.94]"
+              className="bg-ink text-surface hover:bg-ink hover:text-surface hover:opacity-90"
               onClick={onStop}
               title={t('auto.3bd371fc', '停止执行')}
-              type="button"
             >
               <Square className="size-3 fill-current" />
-            </button>
+            </IconButton>
           ) : (
-            <button
+            <IconButton
               aria-label={t('auto.edecf0ae', '发送')}
-              className="flex size-7 shrink-0 items-center justify-center rounded-control transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.94]"
               disabled={!sendable}
               onClick={onSend}
               style={{
@@ -959,10 +957,9 @@ export function ChatComposer({
                   ? t('auto.4e942597', '这个会话的模型已停用，请先另选模型')
                   : t('auto.edecf0ae', '发送')
               }
-              type="button"
             >
               <ArrowUp className="size-4" strokeWidth={2.4} />
-            </button>
+            </IconButton>
           )}
         </div>
         {/* min-w-56 下限在窄容器会越出 composer 边界（分屏时压到相邻组），≤260px 时收为贴容器宽。 */}
@@ -1062,14 +1059,13 @@ function ComposerChip({
       {icon}
       <span className="truncate">{label}</span>
       {detail && <span className="shrink-0 text-ink-3">{detail}</span>}
-      <button
+      <IconButton
         aria-label={removeLabel}
-        className="flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors duration-100 hover:bg-hover hover:text-ink"
+        className="size-6 rounded-chip [&_svg]:size-3"
         onClick={onRemove}
-        type="button"
       >
         <X className="size-3" strokeWidth={2.2} />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -1134,14 +1130,13 @@ function ComposerNotice({ message, onDismiss }: { message: string; onDismiss?: (
       <CircleAlert aria-hidden className="mt-1 size-3.5 shrink-0 text-red" />
       <p className="min-w-0 flex-1 break-words">{message}</p>
       {onDismiss && (
-        <button
+        <IconButton
           aria-label={t('auto.d301bc12', '关闭提示')}
-          className="-mr-1 flex size-6 shrink-0 items-center justify-center rounded-chip text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+          className="-mr-1 size-6 rounded-chip hover:bg-surface hover:text-ink [&_svg]:size-3"
           onClick={onDismiss}
-          type="button"
         >
           <X className="size-3" strokeWidth={2.2} />
-        </button>
+        </IconButton>
       )}
     </div>
   );
@@ -1161,14 +1156,12 @@ function ContextIndicator({
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <button
+        <IconButton
           aria-label={t('auto.ba08613d', '上下文占用')}
-          className="flex size-7 shrink-0 items-center justify-center rounded-control transition-colors duration-150 hover:bg-hover"
           title={t('auto.ba08613d', '上下文占用')}
-          type="button"
         >
           <ProgressRing progress={(usage.percent ?? 0) / 100} size={18} tone={tone} />
-        </button>
+        </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

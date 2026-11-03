@@ -67,9 +67,10 @@ interface Capture {
   timer: number | null;
   /** 首帧是否全黑（macOS 没给屏幕录制权限时会是黑帧）。 */
   black: boolean;
-  /** 一共看了多少帧、最高变化分：诊断用。 */
+  /** 一共看了多少帧、最高变化分、最高变化格数：诊断用。 */
   scanned: number;
   maxScore: number;
+  maxChanged: number;
   /** 上一张拼图：缓冲空时再发一次，peek 不用干等。 */
   lastSheet: ScreenSheet | null;
 }
@@ -213,6 +214,7 @@ function onFrame(current: Capture): void {
   const time = (now - current.startedAt) / 1000;
   current.scanned += 1;
   if (sample.score !== null && sample.score > current.maxScore) current.maxScore = sample.score;
+  if (sample.changed > current.maxChanged) current.maxChanged = sample.changed;
 
   // 两张画布轮着用：判定滞后一帧，被判定的上一帧不能被这一帧盖掉。
   const buffer = current.buffers[current.bufferIndex]!;
@@ -231,6 +233,7 @@ function onFrame(current: Capture): void {
   const decision = current.selector.push({
     time,
     score: sample.score,
+    changed: sample.changed,
     hsv: sample.hsv,
     payload: buffer,
   });
@@ -245,7 +248,8 @@ function onFrame(current: Capture): void {
         };
     current.kept.push(frame);
     // 硬切与攒够量都要立刻给模型看；兜底帧（画面一直没变）只进缓冲，不唤醒模型。
-    if (decision.reason === 'cut' || decision.reason === 'mark') flushSheet(current);
+    if (decision.reason === 'cut' || decision.reason === 'cells' || decision.reason === 'mark')
+      flushSheet(current);
     else if (current.kept.length >= preset.maxFrames) flushSheet(current);
   }
   current.previous = { time, score: sample.score };
@@ -294,9 +298,12 @@ function flushSheet(current: Capture, force = false): void {
       score: frame.score === null ? null : Math.round(frame.score * 10) / 10,
       reason: frame.reason,
     })),
-    changed: frames.some((frame) => frame.reason === 'cut' || frame.reason === 'mark'),
+    changed: frames.some(
+      (frame) => frame.reason === 'cut' || frame.reason === 'cells' || frame.reason === 'mark',
+    ),
     scanned: current.scanned,
     maxScore: Math.round(current.maxScore * 10) / 10,
+    maxChanged: current.maxChanged,
   };
   current.lastSheet = payload;
   bridge.send({ type: 'sheet', sheet: payload });
@@ -315,6 +322,7 @@ async function startCapture(options: ScreenWatchOptions, videoBytes?: ArrayBuffe
       selector: createFrameSelector<HTMLCanvasElement>({
         fps: preset.fps,
         cutAbs: SCREEN_PACE[options.pace].cutAbs,
+        cellCount: SCREEN_PACE[options.pace].cellCount,
       }),
       buffers: [
         makeBuffer(preset.cellWidth, Math.round(preset.cellWidth * 0.62)),
@@ -328,6 +336,7 @@ async function startCapture(options: ScreenWatchOptions, videoBytes?: ArrayBuffe
       black: false,
       scanned: 0,
       maxScore: 0,
+      maxChanged: 0,
       lastSheet: null,
     };
     capture = current;

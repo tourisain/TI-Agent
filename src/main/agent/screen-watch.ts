@@ -17,11 +17,14 @@ import {
   ipcMain,
   screen as electronScreen,
   session as electronSession,
+  shell,
   systemPreferences,
 } from 'electron';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
+import { speak } from './speech';
 import { wakeup } from './wakeup';
+import { savedLocale, savedWatchPeek, savedWatchVoice } from '../settings/prefs';
 import {
   describeWatchTarget,
   resolveWatchOptions,
@@ -33,15 +36,75 @@ import {
   type ScreenRect,
   type ScreenSheet,
   type ScreenWatchOptions,
+  type ScreenWatchResult,
   type SheetFrameInfo,
 } from '../../shared/screen-watch';
 
 /** 视频文件的大小上限：整个文件要穿过 IPC 送进采集页。 */
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+/** 结果窗自动收起的时间（秒）：看一眼就走，不在屏幕上堆着。 */
+const PEEK_AUTO_HIDE_SEC = 20;
 /** 采集页启动与首帧的等待上限。 */
 const START_TIMEOUT_MS = 20_000;
 /** peek 时等一张拼图的上限（采集页拼一张只要几十毫秒，这个是兜底）。 */
 const SHEET_TIMEOUT_MS = 5_000;
+
+/**
+ * 看屏结果窗：把模型看到的那张图与它说的话摆在一个置顶小窗里。
+ *
+ * 看屏是后台场景 —— 用户在干别的事，主窗口可能收在托盘里。这个窗永远置顶，
+ * 看一眼就自己收起，不抢焦点也不在屏幕上堆着。
+ */
+let peekWindow: BrowserWindow | null = null;
+let peekTimer: NodeJS.Timeout | null = null;
+
+function showWatchResult(result: ScreenWatchResult): void {
+  if (!savedWatchPeek()) return;
+  if (!peekWindow || peekWindow.isDestroyed()) {
+    // IPC 跟着窗口走：模块加载时不碰 ipcMain（别的模块 import 这个文件时不该有副作用）。
+    ipcMain.handle('screen-peek:locale', () => savedLocale());
+    ipcMain.on('screen-peek:close', (event) => {
+      if (peekWindow && event.sender === peekWindow.webContents) peekWindow.close();
+    });
+    peekWindow = new BrowserWindow({
+      width: 420,
+      height: 480,
+      frame: false,
+      resizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      show: false,
+      backgroundColor: '#f7f7f8',
+      webPreferences: {
+        preload: join(__dirname, '../preload/peek.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    peekWindow.on('closed', () => {
+      ipcMain.removeHandler('screen-peek:locale');
+      ipcMain.removeAllListeners('screen-peek:close');
+      peekWindow = null;
+    });
+    void peekWindow.loadFile(join(__dirname, '../renderer/peek.html'));
+  }
+  const area = electronScreen.getPrimaryDisplay().workArea;
+  peekWindow.setPosition(area.x + area.width - 420 - 16, area.y + area.height - 480 - 16);
+  peekWindow.webContents.send('screen-peek:result', result);
+  // 置顶但不抢焦点：用户正在做的事不该被这个窗打断。
+  peekWindow.showInactive();
+  if (peekTimer) clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => peekWindow?.hide(), PEEK_AUTO_HIDE_SEC * 1000);
+}
+
+/** 看屏这一轮的结论：弹结果窗，并按设置朗读。 */
+export function reportWatchResult(result: ScreenWatchResult): void {
+  showWatchResult(result);
+  if (savedWatchVoice()) speak(result.text);
+}
 
 interface Watcher {
   sessionId: string;
@@ -81,6 +144,7 @@ function describeSheet(sheet: ScreenSheet): string {
   const reasons: Record<SheetFrameInfo['reason'], string> = {
     start: '开始',
     cut: '画面突变',
+    cells: '局部变化',
     mark: '持续变化',
     floor: '长时间没变化',
   };
@@ -342,12 +406,21 @@ async function doWatch(sessionId: string, params: ScreenWatchParams): Promise<st
     : await startCapture(options, videoBytes);
   if (!outcome.ok) return outcome.message;
   watchers.set(sessionId, { sessionId, lastWakeAt: 0, dropped: 0 });
-  if (outcome.black)
+  if (outcome.black) {
+    if (process.platform === 'darwin') {
+      // macOS 没给屏幕录制权限时拿到的就是黑帧：直接把系统设置的那一页打开，
+      // 用户在那儿给 TI Agent 打勾就行（改完要重启应用）。
+      void shell.openExternal(
+        'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+      );
+    }
     return (
       `看屏已经跑起来了，但第一帧是全黑的。` +
-      'macOS 需要在「系统设置 › 隐私与安全性 › 屏幕录制」里给 TI Agent 打勾（改完要重启应用）；' +
-      'Windows 上一般是被遮挡或显示器在休眠。'
+      (process.platform === 'darwin'
+        ? '已经打开系统设置的「屏幕录制」那一页：给 TI Agent 打勾后重启应用即可。'
+        : 'Windows 上一般是被遮挡或显示器在休眠。')
     );
+  }
   return `开始看屏：${describeWatchTarget(options)}，质量档位 ${options.quality}，节奏 ${options.pace}。画面有变化时会自动发给你。`;
 }
 
@@ -360,6 +433,7 @@ export function createScreenWatchTool(sessionId?: string | null): ToolDefinition
       'action=watch 开始看屏（画面变了会主动发给你）；action=peek 立刻给一张当前画面；' +
       'action=stop 停止；action=status 看当前状态与可用显示器。' +
       'source=screen 整块屏幕、camera 摄像头、video 本地视频文件；region 只看一小块；quality 调质量档位；pace 调节奏。' +
+      '桌面上的小变化（终端多打一行字）整屏变化分看不出来，用 pace="fine" 或只看一小块 region。' +
       '只有支持视觉的模型看得懂画面；不支持就改用 screen_capture 或控件树。',
     parameters: {
       type: 'object',
@@ -408,7 +482,7 @@ export function createScreenWatchTool(sessionId?: string | null): ToolDefinition
         },
         pace: {
           type: 'string',
-          enum: ['calm', 'normal', 'dense'],
+          enum: ['calm', 'normal', 'dense', 'fine'],
           description:
             '节奏档位：多久算换了一次画面、多久叫醒一次。' +
             '用户说「太密了/省点钱/慢一点」用 calm；说「漏了/太迟钝」用 dense。',

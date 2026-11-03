@@ -186,22 +186,34 @@ export function SandboxSection() {
           </SettingRow>
           <SettingRow
             description={
-              kernel === null
-                ? t('auto.86b6d0d6', '正在读取…')
-                : kernel.available
-                  ? t('auto.b6306b2a', '{{0}}：命令以{{1}}运行。', {
-                      0: kernel.platform,
-                      1:
-                        kernel.backend === 'seatbelt'
-                          ? t('auto.96d2f912', 'Seatbelt 沙箱')
-                          : kernel.backend === 'appcontainer'
-                            ? t('auto.65589bfe', 'AppContainer 容器')
-                            : t('auto.e2b85f2a', 'Job Object 进程限额'),
-                    })
-                  : t('auto.9af53e96', '{{0}}：未启用 —— {{1}}', {
-                      0: kernel.platform,
-                      1: kernel.reason ?? t('auto.460b3574', '不可用'),
-                    })
+              kernel === null ? (
+                t('auto.86b6d0d6', '正在读取…')
+              ) : (
+                <>
+                  {kernel.available
+                    ? t('auto.b6306b2a', '{{0}}：命令以{{1}}运行。', {
+                        0: kernel.platform,
+                        1:
+                          kernel.backend === 'seatbelt'
+                            ? t('auto.96d2f912', 'Seatbelt 沙箱')
+                            : kernel.backend === 'appcontainer'
+                              ? t('auto.65589bfe', 'AppContainer 容器')
+                              : t('auto.e2b85f2a', 'Job Object 进程限额'),
+                      })
+                    : t('auto.9af53e96', '{{0}}：未启用 —— {{1}}', {
+                        0: kernel.platform,
+                        1: kernel.reason ?? t('auto.460b3574', '不可用'),
+                      })}
+                  {kernel.platform === 'Windows' && kernelTier === 'job-limits' && (
+                    <span className="mt-1 block text-ink-3">
+                      {t(
+                        'settings.kernelWindowsWrite',
+                        'Windows 默认档：进程限额只限进程数、内存与存活时间，不限制写 —— 命令仍能写到工作区之外。要在系统层挡住写，需要 AppContainer 严格档（部分机器不支持）。',
+                      )}
+                    </span>
+                  )}
+                </>
+              )
             }
             settingId="kernel-sandbox"
             title={t('auto.0de91e62', '内核沙箱')}

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
+import type { ImageContent, TextContent, AssistantMessage } from '@earendil-works/pi-ai';
 import type {
   AgentToolResult,
   ChatAskInput,
@@ -75,7 +75,8 @@ import {
   shutdownSession,
 } from './extensions';
 import { packagesEnabled } from './packages';
-import { setWakeupHandler } from './wakeup';
+import { setWakeupHandler, rememberWakeup, takeWakeup } from './wakeup';
+import { reportWatchResult } from './screen-watch';
 import type { ChatSlashCommand } from '../../shared/chat';
 import type { ApprovalMode } from '../../shared/permissions';
 
@@ -468,6 +469,9 @@ async function ensureLive(id: string): Promise<Live> {
  */
 setWakeupHandler(async (sessionId, message) => {
   const entry = await ensureLive(sessionId);
+  // 记下这一轮是看屏唤醒的：回合结束时才知道模型说了什么，那时才弹结果窗、才朗读。
+  const image = message.content.find((part) => part.type === 'image');
+  if (image) rememberWakeup(sessionId, image.data);
   await entry.session.sendCustomMessage(
     {
       customType: message.customType,
@@ -893,12 +897,44 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
       touch(id, entry);
       publish(id);
       break;
+    case 'agent_end': {
+      // 看屏唤醒的这一轮：回合结束才知道模型说了什么 —— 那时弹结果窗、朗读。
+      if (!event.willRetry) {
+        const image = takeWakeup(id);
+        const reply = image ? lastAssistantText(event.messages) : '';
+        if (image && reply)
+          reportWatchResult({
+            image: `data:image/png;base64,${image}`,
+            text: reply,
+            time: new Date().toLocaleTimeString(),
+          });
+      }
+      break;
+    }
     case 'message_end':
     case 'compaction_start':
       touch(id, entry);
       publish(id);
       break;
   }
+}
+
+/** 一轮里助手说的最后一段话（没有就空串）。 */
+function lastAssistantText(messages: AgentMessage[]): string {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message || message.role !== 'assistant') continue;
+    // 消息联合里有自定义消息（看屏唤醒发的那种），它们没有 content。
+    const content = (message as AssistantMessage).content;
+    if (!Array.isArray(content)) continue;
+    const text = content
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join('\n\n')
+      .trim();
+    if (text) return text;
+  }
+  return '';
 }
 
 /** 流式增量不带工具图片：图片已随工具结束的全量快照到过渲染端，

@@ -1,5 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { t } from '../../app/i18n';
+import { IconButton } from './beautifului/atoms/IconButton';
 
 type PanelToggleButtonProps = {
   collapsed: boolean;
@@ -18,7 +19,7 @@ export function PanelToggleButton({
 }: PanelToggleButtonProps) {
   const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
-    <button
+    <IconButton
       aria-controls={controlsId}
       aria-expanded={!collapsed}
       aria-label={
@@ -26,16 +27,14 @@ export function PanelToggleButton({
           ? t('auto.5db755b0', '展开{{0}}', { 0: label })
           : t('auto.0a46fe21', '收起{{0}}', { 0: label })
       }
-      className="grid size-7 shrink-0 place-items-center rounded-control text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
       onClick={onToggle}
       title={
         collapsed
           ? t('auto.5db755b0', '展开{{0}}', { 0: label })
           : t('auto.0a46fe21', '收起{{0}}', { 0: label })
       }
-      type="button"
     >
       <Icon className="size-4" strokeWidth={1.8} />
-    </button>
+    </IconButton>
   );
 }

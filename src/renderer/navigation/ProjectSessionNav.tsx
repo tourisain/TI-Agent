@@ -45,7 +45,8 @@ import { dialogOverlay, dialogPanel } from '../components/ui/motion';
 import { Input } from '../components/ui/input';
 import { purgeRemovedEntries } from '../workbench/removed-cleanup';
 import { menuItem, menuPanel } from '../components/ui/menu-styles';
-import { navIcon, navRow, navSectionTitle, rowActions, rowIconButton } from './nav-styles';
+import { iconButtonSm, navIcon, navRow, navSectionTitle, rowActions } from './nav-styles';
+import { IconButton } from '../components/ui/beautifului/atoms/IconButton';
 import { useRemoteActivity } from './remote-activity';
 import { RemoteConnectionTip } from './remote-connection-tip';
 import { useRemoteConnections } from './remote-connections';
@@ -246,14 +247,13 @@ export function ProjectSessionNav({
             <div className={cn(rowActions, rowActive ? 'bg-hover-2' : 'bg-hover')}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
+                  <IconButton
                     aria-label={t('auto.3a9b93d6', '{{0}} 的项目菜单', { 0: label })}
                     title={t('auto.ef430e30', '项目菜单')}
-                    className={rowIconButton}
-                    type="button"
+                    className={iconButtonSm}
                   >
                     <MoreHorizontal />
-                  </button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="right" className="w-56">
                   <DropdownMenuLabel className="break-words text-13 text-ink">
@@ -341,15 +341,14 @@ export function ProjectSessionNav({
                 </DropdownMenuContent>
               </DropdownMenu>
               {onNewChat && (
-                <button
+                <IconButton
                   aria-label={t('auto.fdd2f549', '在 {{0}} 中新建对话', { 0: label })}
                   title={t('auto.ea4b29f5', '新对话')}
-                  className={rowIconButton}
+                  className={iconButtonSm}
                   onClick={() => onNewChat(key)}
-                  type="button"
                 >
                   <SquarePen />
-                </button>
+                </IconButton>
               )}
             </div>
           )}
@@ -501,15 +500,14 @@ export function ProjectSessionNav({
         >
           {t('auto.79f326be', '项目')}
         </span>
-        <button
+        <IconButton
           aria-label={t('auto.0e1a7040', '新建项目')}
-          className={rowIconButton}
+          className={iconButtonSm}
           onClick={onNewProject}
           title={t('auto.0e1a7040', '新建项目')}
-          type="button"
         >
           <Plus strokeWidth={1.8} />
-        </button>
+        </IconButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <section aria-labelledby="project-session-nav-title" className="grid content-start gap-px">
