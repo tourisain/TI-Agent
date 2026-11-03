@@ -49,7 +49,7 @@ updaterCacheDirName: ti-agent-updater
 | `TI-Agent-<版本>-win-x64.exe.blockmap` | 分块校验数据，**差分更新靠它**（只下变化的块）  | ✅   |
 | `latest.yml`                           | 更新元数据：版本号、文件 URL、SHA-512、文件大小 | ✅   |
 
-macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出）。
+只出 Windows 包：更新元数据是 `latest.yml`，产物是 NSIS `.exe`。
 
 ### 保留最近三个版本
 
@@ -58,12 +58,12 @@ macOS 另需 `latest-mac.yml` + `.zip` + `.dmg`（本机是 Windows，未产出�
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.48.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.49.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.49.0-win-x64.exe.blockmap
+├── TI-Agent-2.48.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.48.0-win-x64.exe.blockmap
-├── TI-Agent-2.47.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.47.0-win-x64.exe.blockmap
-└── TI-Agent-2.46.1-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.46.1-win-x64.exe.blockmap
+└── TI-Agent-2.47.0-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.47.0-win-x64.exe.blockmap
 ```
 
 理由：
@@ -74,17 +74,17 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.48.0 的实际校验值：
+当前版本 2.49.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.48.0
-  url/path: TI-Agent-2.48.0-win-x64.exe
-  size: 174754539
-  sha512: lnzdJn4pDRkjgk2maHPdnGoSAfeaGrq+i/Q+1bzYBv5S/f0auRoicpIJ4V5aOYfo/GRfONRD1Ib3EcTzy1TsDg==
+  version: 2.49.0
+  url/path: TI-Agent-2.49.0-win-x64.exe
+  size: 174758515
+  sha512: l2HtJxJS+fj9Mz7SQBA9I1N1X59o3wyc9isKHVp11x1jV7EQQOmiGqKNJ2gnPEM1ASmg4zShyLb9/92X5XmYXA==
 
-安装包 SHA256: 34cfc74cdf0f426de3919f4975dd60bcaf63d6484361af9123b6155c19b57f8c
-blockmap SHA256: 6b1a19372f7117df148b9299eb85c8f7652c00d8de5a6d380a691d60abe0c1fb
+安装包 SHA256: c211d62bacb2d920fe04c89b41effec3c1bf26a8115cba17ae96e9328634c88d
+blockmap SHA256: 555a3f17b2228e7e512e5d04b25ac05602a555ac53321f6ffd39498ebd8f437f
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
