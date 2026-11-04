@@ -199,6 +199,9 @@ describe('本地会话环境', () => {
     const prompt = options.appendSystemPrompt.join('\n');
     expect(prompt).toContain('逆向工程');
     expect(prompt).toContain('已经明确授权');
+    // 授权范围以本机声明为准：scope 文件里的第三方资产也在范围内。
+    expect(prompt).toContain('scope.txt');
+    expect(prompt).toContain('第三方资产');
   });
 
   it('其它档位不加这段会话前提', async () => {
