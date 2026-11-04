@@ -1,0 +1,338 @@
+/**
+ * 内置浏览器：模型能看页面、点按钮、填字、按键、截图。
+ *
+ * 用 Electron 自带的 WebContentsView，不引 Playwright / Puppeteer / Lightpanda ——
+ * 那些都要额外带一份浏览器二进制，而 Electron 本来就是浏览器。
+ *
+ * 动作模型与 browser-use（120k★）、chrome-devtools-mcp（55k★）一个路子：
+ * 先把页面里的可交互元素列成一张**带编号**的清单，模型说「点 3」就点第 3 个。
+ * 编号靠往元素上写一个标记属性实现（`data-ti-agent`），页面挪了也不会点错人。
+ */
+import { BrowserWindow, WebContentsView, app, ipcMain, nativeImage, shell } from 'electron';
+import { join } from 'node:path';
+import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
+import { confirmAction } from './approval';
+import { savedIcon } from '../settings/prefs';
+import {
+  EXTRACT_SCRIPT,
+  clickScript,
+  fillScript,
+  type BrowserPage,
+} from '../../shared/browser-page';
+
+const WINDOW_WIDTH = 1080;
+const WINDOW_HEIGHT = 760;
+/** 地址栏的高度：浏览器视图摆在它下面。 */
+const BAR_HEIGHT = 44;
+
+let window: BrowserWindow | null = null;
+let view: WebContentsView | null = null;
+
+function viewBounds(): { x: number; y: number; width: number; height: number } {
+  const content = window?.getContentBounds();
+  return {
+    x: 0,
+    y: BAR_HEIGHT,
+    width: content?.width ?? WINDOW_WIDTH,
+    height: Math.max(120, (content?.height ?? WINDOW_HEIGHT) - BAR_HEIGHT),
+  };
+}
+
+/** 开着就把页面状态推给地址栏（url、标题、能不能后退）。 */
+function publishState(): void {
+  if (!window || window.isDestroyed() || !view) return;
+  window.webContents.send('browser:state', {
+    url: view.webContents.getURL(),
+    title: view.webContents.getTitle(),
+    canGoBack: view.webContents.navigationHistory.canGoBack(),
+  });
+}
+
+/** 打开（或复用）浏览器窗口。 */
+function ensureWindow(): BrowserWindow {
+  if (window && !window.isDestroyed()) return window;
+  window = new BrowserWindow({
+    width: WINDOW_WIDTH,
+    height: WINDOW_HEIGHT,
+    minWidth: 640,
+    minHeight: 420,
+    title: 'TI Agent 浏览器',
+    // 任务栏条目要用应用自己的图标：开发态跑的是 electron.exe，默认图标是 Electron 的。
+    icon: nativeImage.createFromPath(
+      join(app.getAppPath(), 'assets', `TI_Agent_${savedIcon()}_bg.png`),
+    ),
+    webPreferences: {
+      preload: join(__dirname, '../preload/browser.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  view = new WebContentsView({
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // 目标网页不该拿到我们应用的能力：不给 preload。
+    },
+  });
+  window.contentView.addChildView(view);
+  view.setBounds(viewBounds());
+  window.on('resize', () => view?.setBounds(viewBounds()));
+  window.on('closed', () => {
+    window = null;
+    view = null;
+  });
+  void window.loadFile(join(__dirname, '../renderer/browser.html'));
+  view.webContents.on('did-navigate', publishState);
+  view.webContents.on('page-title-updated', publishState);
+  return window;
+}
+
+/** 让用户在系统浏览器里打开当前页。 */
+export function openInSystemBrowser(url: string): void {
+  void shell.openExternal(url);
+}
+
+/** 地址栏那几个按钮的 IPC。 */
+export function registerBrowserIpc(): void {
+  ipcMain.on('browser:navigate', (_event, url: unknown) => {
+    const value = String(url ?? '').trim();
+    if (!value) return;
+    ensureWindow();
+    void view!.webContents.loadURL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+  });
+  ipcMain.on('browser:back', () => {
+    if (view?.webContents.navigationHistory.canGoBack())
+      view.webContents.navigationHistory.goBack();
+  });
+  ipcMain.on('browser:forward', () => {
+    if (view?.webContents.navigationHistory.canGoForward())
+      view.webContents.navigationHistory.goForward();
+  });
+  ipcMain.on('browser:reload', () => view?.webContents.reload());
+  ipcMain.on('browser:open-external', () => {
+    const url = view?.webContents.getURL();
+    if (url) openInSystemBrowser(url);
+  });
+}
+
+async function readPage(): Promise<BrowserPage> {
+  ensureWindow();
+  const page = (await view!.webContents.executeJavaScript(EXTRACT_SCRIPT)) as BrowserPage;
+  publishState();
+  return page;
+}
+
+/** 截当前页：模型要「看一眼」时用。 */
+async function screenshotContent(): Promise<{ type: 'image'; data: string; mimeType: string }[]> {
+  if (!view) return [];
+  const image = await view.webContents.capturePage();
+  return [
+    { type: 'image' as const, data: image.toPNG().toString('base64'), mimeType: 'image/png' },
+  ];
+}
+
+/** 把页面读成模型看得懂的一段文字。 */
+export function describePage(page: BrowserPage): string {
+  const elements = page.elements
+    .map((element) => {
+      const hint = element.hint ? ` (${element.hint})` : '';
+      return `${element.index}: ${element.kind} 「${element.name}」${hint}`;
+    })
+    .join('\n');
+  return [
+    `标题：${page.title}`,
+    `网址：${page.url}`,
+    `正文：\n${page.text || '（空）'}`,
+    `可交互元素（编号：类型 「名字」）：\n${elements || '（没有）'}`,
+  ].join('\n\n');
+}
+
+/** 按键名 → Electron 的输入事件。 */
+function sendKey(contents: Electron.WebContents, key: string): void {
+  const special = new Set([
+    'Enter',
+    'Tab',
+    'Escape',
+    'Backspace',
+    'Delete',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'Space',
+  ]);
+  if (special.has(key)) {
+    contents.sendInputEvent({ type: 'keyDown', keyCode: key });
+    contents.sendInputEvent({ type: 'keyUp', keyCode: key });
+    return;
+  }
+  // 普通字符：逐字敲进去。
+  for (const character of key) {
+    contents.sendInputEvent({ type: 'char', keyCode: character });
+  }
+}
+
+/** 浏览器工具：让模型看页面并操作它。 */
+export function createBrowserTool(sessionId?: string | null): ToolDefinition {
+  return {
+    name: 'browser_use',
+    label: 'browser_use',
+    description:
+      '内置浏览器：打开网页、读页面、点按钮、填输入框、按键、截图。' +
+      '动作：open 打开网址；read 读页面（正文 + 可交互元素清单，元素带编号）；' +
+      'click 点某个编号；type 往某个编号里写字；press 按一个键；screenshot 截当前页；close 关掉。' +
+      '先 read 拿到元素编号，再 click/type —— 别猜编号。' +
+      '页面内容会随请求发给模型服务商。',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['open', 'read', 'click', 'type', 'press', 'screenshot', 'close'],
+          description: '要做什么',
+        },
+        url: { type: 'string', description: 'open 用的网址（含 https://）' },
+        index: {
+          type: 'integer',
+          minimum: 0,
+          description: 'click / type 用的元素编号（read 给的）',
+        },
+        text: { type: 'string', description: 'type 要写进去的字' },
+        key: {
+          type: 'string',
+          description: 'press 要按的键（Enter / Tab / Escape / ArrowDown …）',
+        },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    } as unknown as ToolDefinition['parameters'],
+    execute: async (
+      _id,
+      params: { action: string; url?: string; index?: number; text?: string; key?: string },
+    ) => {
+      try {
+        const action = params.action;
+        if (action === 'close') {
+          window?.close();
+          return {
+            content: [{ type: 'text' as const, text: '浏览器已关闭。' }],
+            details: undefined,
+          };
+        }
+        if (action === 'open') {
+          const url = params.url?.trim();
+          if (!url)
+            return {
+              content: [{ type: 'text' as const, text: 'open 要给一个网址。' }],
+              details: undefined,
+            };
+          const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+          // 授权闸门：页面内容会随请求发给模型服务商，网址是模型挑的要问用户。
+          await confirmAction(sessionId, { kind: 'screen', target: `打开网页：${target}` });
+          ensureWindow();
+          await view!.webContents.loadURL(target);
+          const page = await readPage();
+          return {
+            content: [
+              { type: 'text' as const, text: describePage(page) },
+              ...(await screenshotContent()),
+            ],
+            details: undefined,
+          };
+        }
+        ensureWindow();
+        if (action === 'read') {
+          const page = await readPage();
+          return {
+            content: [{ type: 'text' as const, text: describePage(page) }],
+            details: undefined,
+          };
+        }
+        if (action === 'screenshot') {
+          return { content: await screenshotContent(), details: undefined };
+        }
+        if (action === 'click') {
+          if (params.index === undefined)
+            return {
+              content: [{ type: 'text' as const, text: 'click 要给元素编号（先 read）。' }],
+              details: undefined,
+            };
+          const result = await view!.webContents.executeJavaScript(clickScript(params.index));
+          if (result !== 'clicked')
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`,
+                },
+              ],
+              details: undefined,
+            };
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          const page = await readPage();
+          return {
+            content: [{ type: 'text' as const, text: describePage(page) }],
+            details: undefined,
+          };
+        }
+        if (action === 'type') {
+          if (params.index === undefined || params.text === undefined)
+            return {
+              content: [{ type: 'text' as const, text: 'type 要给元素编号与要写的字。' }],
+              details: undefined,
+            };
+          const result = await view!.webContents.executeJavaScript(
+            fillScript(params.index, params.text),
+          );
+          if (result !== 'filled')
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`,
+                },
+              ],
+              details: undefined,
+            };
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: `已把「${params.text}」填进编号 ${params.index} 的元素。`,
+              },
+            ],
+            details: undefined,
+          };
+        }
+        if (action === 'press') {
+          const key = params.key?.trim();
+          if (!key)
+            return {
+              content: [{ type: 'text' as const, text: 'press 要给一个键名。' }],
+              details: undefined,
+            };
+          sendKey(view!.webContents, key);
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const page = await readPage();
+          return {
+            content: [{ type: 'text' as const, text: describePage(page) }],
+            details: undefined,
+          };
+        }
+        return {
+          content: [{ type: 'text' as const, text: `不认识的动作：${action}` }],
+          details: undefined,
+        };
+      } catch (error) {
+        return {
+          content: [
+            { type: 'text' as const, text: error instanceof Error ? error.message : String(error) },
+          ],
+          details: undefined,
+        };
+      }
+    },
+  };
+}

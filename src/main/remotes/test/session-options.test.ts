@@ -151,6 +151,7 @@ describe('本地会话环境', () => {
     expect(names(options.customTools)).toEqual([
       'apply_patch',
       'bash',
+      'browser_use',
       'edit',
       'env_probe',
       'find',

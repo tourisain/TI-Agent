@@ -69,6 +69,7 @@
 | 通知服务     | tiagent.net：应用启动后与每十分钟向 /api/notifications 拉取一次通知。请求只带一个本机随机安装标识与服务内置的访问令牌，**不发送会话、资料、模型密钥或任何本机内容**；收到的通知内容原样存在本机。                                                                                     |
 | 联网搜索     | 把搜索词发往你在 设置 › 内置能力 › 网络 中注册的搜索服务：Brave（api.search.brave.com）、Google（www.googleapis.com/customsearch）或你填写的自定义 JSON 端点（可带自定义请求头）。TI Agent 不内置搜索服务，未注册时不发起任何搜索请求。                                               |
 | 读取网页     | 抓取模型指定的任意公网地址，只允许 http/https 与 80/443 端口；内网、环回与链路本地地址被拒绝，每一跳重定向都会重新做 DNS 校验。                                                                                                                                                       |
+| 内置浏览器   | 模型用内置浏览器打开网页时，**该页面的正文、截图与元素清单会随请求发往你在 设置 › 模型供应商 中配置的模型服务**（与对话同一路径）。浏览器本身只访问你或模型指定的网址，不上传浏览历史；打开网址前软件会先问你。                                                                       |
 | 终端运行时   | 在终端页点击一键安装且本机没有 Git Bash 时，从 registry.npmmirror.com（备选 github.com）下载 MinGit。                                                                                                                                                                                 |
 | 文档解析组件 | 在「能力拓展」或 设置 › Skills 安装文档读取组件时，连接 www.python.org、github.com 及其发行文件域名、pypi.org 和 files.pythonhosted.org 下载 Python、uv 与解析依赖；下载请求不包含你的文档或应用凭据。解析在本机执行，模型读取正文与图片时仍会按「模型服务」条目发送内容。            |
 | Pi packages  | 开启时本机没有 npm，从 registry.npmmirror.com（备选 nodejs.org）下载固定版本的 Node 运行时并校验 SHA256；安装或更新包时 npm 访问你选择的源（registry.npmjs.org 或 registry.npmmirror.com），git 来源访问对应仓库。请求里只有包名与版本。                                              |

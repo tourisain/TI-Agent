@@ -94,6 +94,11 @@ if (!hasSingleInstanceLock) app.quit();
 /** Windows 上应用的身份标识：系统通知、任务栏归并与固定都靠它，与 electron-builder.yml 的 appId 一致。 */
 const APP_USER_MODEL_ID = 'net.tiagent.desktop';
 
+// 数据目录钉死在 %APPDATA%\ti-agent：Electron 默认用「应用名」算 userData，
+// 而应用名是 TI Agent（package.json 的 productName）—— 不钉住的话改个名就搬家，
+// 用户的会话、设置与凭据全都「不见了」（实测：加 productName 后目录会变成 TI Agent）。
+app.setPath('userData', join(app.getPath('appData'), 'ti-agent'));
+
 // Chromium 默认按滚轮格数瞬时跳变；开启后对滚轮输入做逐帧插值，滚动平滑。
 app.commandLine.appendSwitch('enable-smooth-scrolling');
 // Electron 界面语言默认 en-US，原生日期/时间控件会渲染成 MM/DD/YYYY AM/PM；
@@ -346,6 +351,8 @@ async function createWindow(): Promise<void> {
     minHeight: 600,
     show: !smokeTest && !startHidden,
     backgroundColor: '#f7f7f8',
+    // 任务栏的条目名与提示：页面加载前就是这个名字，别等 <title> 生效。
+    title: 'TI Agent',
     icon: nativeImage.createFromPath(
       join(app.getAppPath(), 'assets', `TI_Agent_${savedIcon()}_bg.png`),
     ),

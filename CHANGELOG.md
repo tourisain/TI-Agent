@@ -15,6 +15,13 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 ## Unreleased
 
+## 2.50.0 - 2026-11-03
+
+- **内置浏览器**：模型可以用 `browser_use` 自己开网页、读页面、点按钮、填输入框、按键、截图。浏览器跑在应用自己的窗口里（地址栏 + 前进/后退/刷新/在系统浏览器打开），你可以看着它操作、随时接管。页面内容会随请求发给模型服务商，打开网址前软件会先问过你 —— 与看屏同一道授权闸门。
+- **不引浏览器二进制**：用 Electron 自带的 `WebContentsView` 做页面容器，抽取与操作靠页面内的脚本完成，**没有新增任何依赖**（Playwright / Puppeteer / Lightpanda 都要额外带一份浏览器）。动作模型与 browser-use、chrome-devtools-mcp 一个路子：先把可交互元素列成带编号的清单，模型说「点 3」就点第 3 个。
+- **任务栏的名字与图标对上了**：应用名补上 `productName: "TI Agent"`（之前只有包名 `ti-agent`，开发态跑起来任务栏显示的是 "Electron" 与 Electron 的默认图标）。数据目录同时钉死在 `%APPDATA%\ti-agent` —— 应用名一变，Electron 会把 userData 算到 `%APPDATA%\TI Agent` 去，老用户的会话、设置与凭据会「不见了」。
+- **顺带**：任务栏里那个指向 `node_modules/electron/dist/electron.exe` 的误固定项已清掉（那是开发态留下的，显示的是 Electron 的名字与图标）。
+
 ## 2.49.0 - 2026-11-03
 
 - **只做 Windows 了**：macOS 的构建目标、随包发布物、打包校验脚本与文档一并删掉，产品不再对外提供 macOS 包。运行时里还留着少量 macOS 分支（终端、文档组件、内核沙箱的 Seatbelt、键位表），它们在 Windows 上永远走不到 —— 删它们是一次没有收益的回归风险，留着不再改。Linux 只留评测容器用的那一份构建，不再维护。

@@ -76,6 +76,13 @@ macOS 未给屏幕录制权限时会拿到纯黑帧，采集页会探出来并�
 内核沙箱的 Seatbelt、键位表）—— 它们在 Windows 上永远走不到，删它们是一次没有收益的回归风险，
 留着不再改。Linux 只留评测容器用的那一份构建（`build/linux.Dockerfile`），不再维护。
 
+**已做完（2.50.0）**：**内置浏览器**（用户追加的需求）—— 模型可以用 `browser_use` 自己开网页、读页面、点按钮、
+填输入框、按键、截图；页面容器用 Electron 自带的 `WebContentsView`，**不引 Playwright / Puppeteer**
+（那些要额外带浏览器二进制），动作模型与 browser-use、chrome-devtools-mcp 一致（元素编号 + 动作）。
+**任务栏的名字与图标**：应用名补上 `productName: "TI Agent"`（之前只有包名 `ti-agent`，开发态显示的是
+"Electron" 与 Electron 默认图标），同时把数据目录钉死在 `%APPDATA%\ti-agent` —— 应用名一变，
+Electron 会把 userData 算到 `%APPDATA%\TI Agent`，老用户的数据会「不见了」。
+
 **没做完（按批次留着）**：
 
 - **22 / 23 i18n 全量英文：界面文案已经全部进语言包**（门禁显示未翻译 0 条）。渲染层还剩

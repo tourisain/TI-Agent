@@ -332,6 +332,17 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **两条转写路径**（src/main/agent/voice.ts）：先走服务商（OpenAI 兼容的 `POST {base}/audio/transcriptions`，multipart 上传，用会话当前的服务商），失败或不支持时退回 Windows 自带识别（`src/main/agent/windows-asr.ts`，PowerShell + `System.Speech` 的听写语法，本地离线）。退回时把原因一并告诉用户 —— 音频发给了谁、用的哪条路，要说清楚。
 - **转写模型名可配**（设置 › 通用 › 语音输入，默认 `whisper-1`）：服务商的转写接口各家叫法不同，写死了必然有一家不对。
 
+## 5.3 内置浏览器
+
+模型能自己开网页、读页面、点按钮、填输入框、按键、截图（`browser_use` 工具）。
+
+- **不引浏览器二进制**：页面容器用 Electron 自带的 `WebContentsView`，抽取与操作靠注入页面的脚本完成 —— Playwright / Puppeteer / Lightpanda 都要额外带一份浏览器二进制，Electron 本来就是浏览器。**没有新增任何依赖。**
+- **动作模型**：先把页面里的可交互元素列成一张带编号的清单（`0: button 「提交」`），模型说「点 3」就点第 3 个。编号靠往元素上写 `data-ti-agent` 标记实现（页面挪了也不会点错人）。与 browser-use、chrome-devtools-mcp 一个路子。
+- **页面脚本单独成文件**（`src/shared/browser-page.ts`）：那些脚本要原样跑在目标页面里，还要能被 jsdom 单测直接执行 —— 逻辑写错了要能当场发现，而不是等真去点网页。
+- **窗口结构**：一个普通窗口装「地址栏外壳」（`src/renderer/browser.html`）+ 一个子视图装目标页面（地址栏 44px，子视图摆在其下）。目标网页**不给 preload**，拿不到应用的能力。
+- **截图要窗口可见**：子视图要有合成表面才截得到（`capturePage` 报「没有可用的显示表面」），所以隐藏状态下截图会失败。
+- **授权闸门**：打开网址前过一次 `screen` 授权 —— 页面内容会随请求发给模型服务商。
+
 ## 6. 应用内更新
 
 Windows 一套：`electron-updater` + `electron-builder` 的 NSIS，不自行实现版本比较、差分下载或安装器。其余平台直接返回 `unsupported`，不注册检查、不调用更新器。

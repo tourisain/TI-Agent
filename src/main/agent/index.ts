@@ -49,6 +49,7 @@ import {
 } from './session';
 import { registerPackagesIpc } from './packages-ipc';
 import { registerVoiceIpc } from './voice';
+import { registerBrowserIpc } from './browser';
 import {
   pickChatMedia,
   readChatMediaPreview,
@@ -146,6 +147,7 @@ export function registerAgentIpc() {
   void preloadPi().catch((error) => console.error('Pi 载入失败', error));
   registerPackagesIpc();
   registerVoiceIpc();
+  registerBrowserIpc();
   const handle = (channel: string, fn: (...args: unknown[]) => unknown) =>
     ipcMain.handle(channel, (event, ...args) => {
       checkWorkspaceSender(event);
