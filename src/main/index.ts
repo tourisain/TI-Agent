@@ -71,6 +71,12 @@ import { registerUpdateIpc, startBackgroundUpdateCheck } from './update';
 import Database from 'better-sqlite3';
 import { spawn as spawnPty } from 'node-pty';
 
+// 数据目录钉死在 %APPDATA%\ti-agent：Electron 默认用「应用名」算 userData，
+// 而应用名是 TI Agent（package.json 的 productName）—— 不钉住的话改个名就搬家，
+// 用户的会话、设置与凭据全都「不见了」（实测：加 productName 后目录会变成 TI Agent）。
+// 必须排在单实例锁之前：锁文件也写在 userData 里。
+app.setPath('userData', join(app.getPath('appData'), 'ti-agent'));
+
 // 安装器调用的独立模式：按安装选项写好快捷方式就退出，不起窗口、不进主流程。
 // 形如 --install-shortcuts=desktop,taskbar。
 const installShortcuts = process.argv
@@ -93,11 +99,6 @@ if (!hasSingleInstanceLock) app.quit();
 
 /** Windows 上应用的身份标识：系统通知、任务栏归并与固定都靠它，与 electron-builder.yml 的 appId 一致。 */
 const APP_USER_MODEL_ID = 'net.tiagent.desktop';
-
-// 数据目录钉死在 %APPDATA%\ti-agent：Electron 默认用「应用名」算 userData，
-// 而应用名是 TI Agent（package.json 的 productName）—— 不钉住的话改个名就搬家，
-// 用户的会话、设置与凭据全都「不见了」（实测：加 productName 后目录会变成 TI Agent）。
-app.setPath('userData', join(app.getPath('appData'), 'ti-agent'));
 
 // Chromium 默认按滚轮格数瞬时跳变；开启后对滚轮输入做逐帧插值，滚动平滑。
 app.commandLine.appendSwitch('enable-smooth-scrolling');
