@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
+import { SegmentedControl } from '../../../components/ui/beautifului/atoms/SegmentedControl';
+import {
+  VOICE_POLISH_MODES,
+  type VoicePolishMode,
+  type VoicePolishSettings,
+} from '../../../../shared/api';
 import {
   navEntries,
   navEntryLabel,
@@ -19,12 +25,21 @@ import { ExperimentSection } from './ExperimentSection';
 import { UpdateControl } from '../UpdateControl';
 import { t } from '../../../app/i18n';
 
+const polishModeIds = VOICE_POLISH_MODES.map((mode) => mode.id);
+const polishLabels = Object.fromEntries(
+  VOICE_POLISH_MODES.map((mode) => [mode.id, mode.label]),
+) as Record<VoicePolishMode, string>;
+
 export function GeneralSection() {
   // null 表示尚未读到当前状态，开关保持禁用避免闪烁出错误的默认值。
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
   const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
   const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
   const [voiceModel, setVoiceModel] = useState('whisper-1');
+  const [voicePolish, setVoicePolish] = useState<VoicePolishSettings | null>(null);
+  const [polishDraft, setPolishDraft] = useState<{ style: string; dictionary: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const hiddenEntries = useNavEntryPrefs((state) => state.hidden);
   const setEntryVisible = useNavEntryPrefs((state) => state.setVisible);
@@ -52,6 +67,13 @@ export function GeneralSection() {
       .getVoiceModel()
       .then((model) => setVoiceModel(model))
       .catch(() => undefined);
+    void window.tiAgent?.settings
+      .getVoicePolish()
+      .then((saved) => {
+        setVoicePolish(saved);
+        setPolishDraft({ style: saved.style, dictionary: saved.dictionary });
+      })
+      .catch(() => undefined);
   }, []);
 
   const toggleWatchPeek = async (next: boolean) => {
@@ -65,6 +87,16 @@ export function GeneralSection() {
   const toggleWatchVoice = async (next: boolean) => {
     try {
       setWatchVoice(window.tiAgent ? await window.tiAgent.settings.setWatchVoice(next) : next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    }
+  };
+
+  /** 语音润色设置：模式立即存，文本框在失焦时存。 */
+  const saveVoicePolish = async (next: VoicePolishSettings) => {
+    try {
+      const saved = await window.tiAgent!.settings.setVoicePolish(next);
+      setVoicePolish(saved);
     } catch (cause) {
       showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     }
@@ -189,6 +221,86 @@ export function GeneralSection() {
               }}
               placeholder="whisper-1"
               value={voiceModel}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t(
+              'settings.voicePolishHint',
+              '转写之后让模型把口语整理成能用的文字：去口头语、补标点，或者整理成一段能直接贴给模型的提示词。润色失败就用原文，一个字也不丢。',
+            )}
+            settingId="voice-polish-mode"
+            title={t('settings.voicePolish', '语音润色')}
+          >
+            <SegmentedControl
+              disabled={voicePolish === null}
+              labels={polishLabels}
+              onChange={(next) =>
+                void saveVoicePolish({
+                  mode: next,
+                  style: polishDraft?.style ?? '',
+                  dictionary: polishDraft?.dictionary ?? '',
+                })
+              }
+              options={polishModeIds}
+              value={voicePolish?.mode ?? 'off'}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t(
+              'settings.voicePolishStyleHint',
+              '追加在整理要求之后的话：想要的语气、格式与忌讳。留空则不加。',
+            )}
+            settingId="voice-polish-style"
+            title={t('settings.voicePolishStyle', '自定义风格')}
+          >
+            <textarea
+              aria-label={t('settings.voicePolishStyle', '自定义风格')}
+              className="min-h-20 w-72 rounded-control bg-field px-2.5 py-1.5 text-13 leading-relaxed text-ink shadow-hairline outline-none placeholder:text-ink-3 focus-visible:bg-surface focus-visible:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]"
+              disabled={polishDraft === null}
+              maxLength={4000}
+              onBlur={() => {
+                if (!voicePolish || !polishDraft) return;
+                void saveVoicePolish({ ...voicePolish, ...polishDraft });
+              }}
+              onChange={(event) =>
+                setPolishDraft((draft) => (draft ? { ...draft, style: event.target.value } : draft))
+              }
+              placeholder={t(
+                'settings.voicePolishStylePlaceholder',
+                '例如：中文标点；不要用 emoji；保留我说的数字与专有名词。',
+              )}
+              rows={3}
+              value={polishDraft?.style ?? ''}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t(
+              'settings.voicePolishDictionaryHint',
+              '一行一个专有名词。转写时当作提示给识别引擎，润色时也照这个拼写。',
+            )}
+            settingId="voice-polish-dictionary"
+            title={t('settings.voicePolishDictionary', '词典热词')}
+          >
+            <textarea
+              aria-label={t('settings.voicePolishDictionary', '词典热词')}
+              className="min-h-20 w-72 rounded-control bg-field px-2.5 py-1.5 text-13 leading-relaxed text-ink shadow-hairline outline-none placeholder:text-ink-3 focus-visible:bg-surface focus-visible:shadow-[0_0_0_1px_var(--bui-accent),0_0_0_3px_var(--bui-accent-tint)]"
+              disabled={polishDraft === null}
+              maxLength={8000}
+              onBlur={() => {
+                if (!voicePolish || !polishDraft) return;
+                void saveVoicePolish({ ...voicePolish, ...polishDraft });
+              }}
+              onChange={(event) =>
+                setPolishDraft((draft) =>
+                  draft ? { ...draft, dictionary: event.target.value } : draft,
+                )
+              }
+              placeholder={t(
+                'settings.voicePolishDictionaryPlaceholder',
+                'TI Agent\nPi Coding Agent\nbetter-sqlite3',
+              )}
+              rows={3}
+              value={polishDraft?.dictionary ?? ''}
             />
           </SettingRow>
         </SettingsGroup>

@@ -249,3 +249,5 @@ export type {
 export type { TodoStatus, TodoItem, TodoState, TodoSaveInput, TodoApi } from './todo';
 
 export type { UpdateApi, UpdateSnapshot, UpdatePhase, UpdateReason } from './update';
+export type { VoiceApi, VoicePolishMode, VoicePolishSettings, VoiceTranscription } from './voice';
+export { VOICE_POLISH_MODES } from './voice';

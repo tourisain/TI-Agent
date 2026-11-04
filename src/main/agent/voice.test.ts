@@ -1,4 +1,4 @@
-// 语音转写：服务商那条路 + 退回 Windows 自带识别。
+// 语音转写与润色：服务商那条路 + 退回 Windows 自带识别 + 转写后的 AI 润色。
 import { createServer, type Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,24 +9,34 @@ const state = vi.hoisted(() => ({
       name: 'P',
       baseUrl: 'http://127.0.0.1:9/v1',
       apiKey: 'k',
-      models: [],
+      models: ['gpt-4o-mini'],
       enabled: true,
     },
   ],
   windows: { text: '', error: undefined as string | undefined },
   reply: { status: 200, payload: { text: '转写成功' } as unknown },
+  chat: {
+    status: 200,
+    payload: { choices: [{ message: { content: '润色后的文字' } }] } as unknown,
+  },
+  polish: { mode: 'off' as string, style: '', dictionary: '' },
 }));
 
 vi.mock('../database', () => ({
   getDatabase: () => ({ prepare: () => ({ get: () => undefined }) }),
 }));
 vi.mock('./providers', () => ({ usableLlmProviders: () => state.providers }));
-vi.mock('../settings/prefs', () => ({ savedVoiceModel: () => 'whisper-1' }));
+vi.mock('../settings/prefs', () => ({
+  savedVoiceModel: () => 'whisper-1',
+  savedVoicePolishMode: () => state.polish.mode,
+  savedVoiceStyle: () => state.polish.style,
+  savedVoiceDictionary: () => state.polish.dictionary,
+}));
 vi.mock('./windows-asr', () => ({
   windowsRecognize: async () => ({ text: state.windows.text, error: state.windows.error }),
 }));
 
-import { transcribeVoice } from './voice';
+import { polishPrompt, transcribeVoice } from './voice';
 
 describe('语音转写', () => {
   let server: Server;
@@ -35,13 +45,22 @@ describe('语音转写', () => {
   beforeEach(async () => {
     state.windows = { text: '', error: undefined };
     state.reply = { status: 200, payload: { text: '转写成功' } };
+    state.chat = {
+      status: 200,
+      payload: { choices: [{ message: { content: '润色后的文字' } }] },
+    };
+    state.polish = { mode: 'off', style: '', dictionary: '' };
     requests = [];
     server = createServer((request, response) => {
       const chunks: Buffer[] = [];
       request.on('data', (chunk) => chunks.push(chunk as Buffer));
       request.on('end', () => {
-        requests.push({ url: request.url ?? '', body: Buffer.concat(chunks).toString('utf8') });
-        const reply = state.reply as { status: number; payload: unknown };
+        const url = request.url ?? '';
+        requests.push({ url, body: Buffer.concat(chunks).toString('utf8') });
+        const reply = (url.includes('/chat/completions') ? state.chat : state.reply) as {
+          status: number;
+          payload: unknown;
+        };
         response.writeHead(reply.status, { 'content-type': 'application/json' });
         response.end(JSON.stringify(reply.payload));
       });
@@ -85,5 +104,84 @@ describe('语音转写', () => {
 
     await expect(transcribeVoice('s1', audio)).rejects.toThrow(/HTTP 500/);
     await expect(transcribeVoice('s1', audio)).rejects.toThrow(/Windows 自带识别也没认出内容/);
+  });
+
+  it('词典热词：转写请求带上热词', async () => {
+    state.polish = { mode: 'off', style: '', dictionary: 'TI Agent\nPi Coding Agent' };
+    await transcribeVoice('s1', audio);
+    expect(requests[0]!.body).toContain('name="prompt"');
+    expect(requests[0]!.body).toContain('TI Agent');
+  });
+});
+
+describe('语音润色', () => {
+  let server: Server;
+  let requests: { url: string; body: string }[] = [];
+
+  beforeEach(async () => {
+    state.windows = { text: '', error: undefined };
+    state.reply = { status: 200, payload: { text: '那个这个我们先测一下接口然后再看' } };
+    state.chat = {
+      status: 200,
+      payload: { choices: [{ message: { content: '先测接口，然后再看。' } }] },
+    };
+    state.polish = { mode: 'light', style: '', dictionary: '' };
+    requests = [];
+    server = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on('data', (chunk) => chunks.push(chunk as Buffer));
+      request.on('end', () => {
+        const url = request.url ?? '';
+        requests.push({ url, body: Buffer.concat(chunks).toString('utf8') });
+        const reply = (url.includes('/chat/completions') ? state.chat : state.reply) as {
+          status: number;
+          payload: unknown;
+        };
+        response.writeHead(reply.status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(reply.payload));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    state.providers[0]!.baseUrl = `http://127.0.0.1:${port}/v1`;
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const audio = new Uint8Array([1, 2, 3, 4]).buffer;
+
+  it('润色关闭时不多发一次请求', async () => {
+    state.polish = { mode: 'off', style: '', dictionary: '' };
+    const result = await transcribeVoice('s1', audio);
+    expect(requests).toHaveLength(1);
+    expect(result.text).toBe('那个这个我们先测一下接口然后再看');
+    expect(result.polished).toBeUndefined();
+  });
+
+  it('润色开启：转写结果交给模型整理，返回整理后的文字', async () => {
+    const result = await transcribeVoice('s1', audio);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.url).toBe('/v1/chat/completions');
+    expect(requests[1]!.body).toContain('那个这个我们先测一下接口然后再看');
+    expect(result.text).toBe('先测接口，然后再看。');
+    expect(result.polished).toBe(true);
+  });
+
+  it('润色失败就用原文，并说明原因', async () => {
+    state.chat = { status: 500, payload: { error: 'boom' } };
+    const result = await transcribeVoice('s1', audio);
+    expect(result.text).toBe('那个这个我们先测一下接口然后再看');
+    expect(result.note).toContain('润色失败');
+  });
+
+  it('提示词里带上模式要求、自定义风格与词典热词', () => {
+    const prompt = polishPrompt('prompt', '中文标点，不要 emoji', 'TI Agent\nPi Coding Agent');
+    expect(prompt).toContain('提示词');
+    expect(prompt).toContain('中文标点，不要 emoji');
+    expect(prompt).toContain('TI Agent');
+    expect(prompt).toContain('不要回答');
   });
 });

@@ -37,9 +37,11 @@ import {
   writeSetting,
   zoomSchema,
   savedVoiceModel,
+  savedVoicePolish,
   savedWatchPeek,
   savedWatchVoice,
   setVoiceModel,
+  setVoicePolish,
   setWatchPeek,
   setWatchVoice,
 } from './prefs';
@@ -220,6 +222,26 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-voice-model', (event, value) => {
     checkWorkspaceSender(event);
     return setVoiceModel(z.string().max(120).parse(value));
+  });
+  // 语音润色设置：模式、自定义风格、词典热词（一次读写，界面总是要一起显示）。
+  ipcMain.handle('settings:get-voice-polish', (event) => {
+    checkWorkspaceSender(event);
+    return savedVoicePolish();
+  });
+  ipcMain.handle('settings:set-voice-polish', (event, value) => {
+    checkWorkspaceSender(event);
+    const input = (value ?? {}) as Record<string, unknown>;
+    return setVoicePolish({
+      mode: input.mode,
+      style: z
+        .string()
+        .max(4000)
+        .parse(input.style ?? ''),
+      dictionary: z
+        .string()
+        .max(8000)
+        .parse(input.dictionary ?? ''),
+    });
   });
   // Agent 任务通知偏好：Run 终态（completed/failed）是否发系统提醒。
   ipcMain.handle('settings:get-task-notifications', (event) => {

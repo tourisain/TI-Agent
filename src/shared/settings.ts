@@ -1,6 +1,7 @@
 import type { KeybindingOverrides } from './keybindings';
 import type { FontFamilyFiles } from './fonts';
 import type { AuditEvent, KernelSandboxView, KernelTier, SandboxTier } from './permissions';
+import type { VoicePolishSettings } from './voice';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -119,6 +120,9 @@ export interface SettingsApi {
   /** 语音转写用的模型名（走服务商的转写接口）。 */
   getVoiceModel(): Promise<string>;
   setVoiceModel(model: string): Promise<string>;
+  /** 语音润色设置：模式、自定义风格、词典热词。 */
+  getVoicePolish(): Promise<VoicePolishSettings>;
+  setVoicePolish(prefs: VoicePolishSettings): Promise<VoicePolishSettings>;
   getTaskNotifications(): Promise<TaskNotificationPrefs>;
   setTaskNotifications(prefs: TaskNotificationPrefs): Promise<TaskNotificationPrefs>;
   /** 快捷键覆盖项（只存与默认不同的动作）；null 表示显式解绑。 */

@@ -1513,6 +1513,18 @@ export const en: Record<string, string> = {
     'Unrestricted tier: the AI no longer asks before acting, out-of-workspace paths and outbound network access are allowed, destructive commands are not blocked, and the kernel sandbox is off. Audit records are still kept, and file changes can still be rolled back.',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',
+  'settings.voicePolish': 'Voice polishing',
+  'settings.voicePolishHint':
+    'After transcription, let the model tidy the spoken words into usable text: drop filler words, fix punctuation, or turn it into a prompt you can paste straight into a model. If polishing fails, the raw transcript is kept — not a word is lost.',
+  'settings.voicePolishStyle': 'Custom style',
+  'settings.voicePolishStyleHint':
+    'Appended after the tidying instruction: the tone, format and taboos you want. Leave it empty to add nothing.',
+  'settings.voicePolishStylePlaceholder':
+    'For example: use Chinese punctuation; no emoji; keep the numbers and proper nouns I said.',
+  'settings.voicePolishDictionary': 'Dictionary hotwords',
+  'settings.voicePolishDictionaryHint':
+    'One proper noun per line. The transcription engine is hinted with them, and polishing follows the same spelling.',
+  'settings.voicePolishDictionaryPlaceholder': 'TI Agent\nPi Coding Agent\nbetter-sqlite3',
   // 语音输入。
   'voice.start': 'Voice input',
   'voice.stop': 'Stop recording',

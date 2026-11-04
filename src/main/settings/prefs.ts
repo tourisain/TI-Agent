@@ -20,6 +20,7 @@ import {
 import { CODE_FONTS, DEFAULT_CODE_FONT, DEFAULT_UI_FONT, UI_FONTS } from '../../shared/fonts';
 import { getDatabase } from '../database';
 import type { SandboxTier } from '../../shared/permissions';
+import type { VoicePolishMode, VoicePolishSettings } from '../../shared/voice';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
 export const localeSchema = z.enum(['zh-CN', 'en']);
@@ -200,6 +201,49 @@ export function setVoiceModel(model: string): string {
   const value = model.trim() || 'whisper-1';
   writeSetting('voice-model', value);
   return value;
+}
+
+/**
+ * 语音润色设置：模式（转写后要不要让模型把口语整理成文字）、自定义风格、词典热词。
+ *
+ * 三个字段一起读一起写 —— 界面总是要一起显示，分成三套接口只是多写三倍样板。
+ */
+export const voicePolishModeSchema = z.enum([
+  'off',
+  'light',
+  'prompt',
+  'formal',
+] satisfies readonly VoicePolishMode[]);
+
+export function savedVoicePolish(): VoicePolishSettings {
+  return {
+    mode: voicePolishModeSchema.catch('off').parse(readSetting('voice-polish-mode')),
+    style: readSetting('voice-polish-style') ?? '',
+    dictionary: readSetting('voice-polish-dictionary') ?? '',
+  };
+}
+
+export function setVoicePolish(value: unknown): VoicePolishSettings {
+  const input = (value ?? {}) as Partial<VoicePolishSettings>;
+  writeSetting('voice-polish-mode', voicePolishModeSchema.parse(input.mode ?? 'off'));
+  writeSetting('voice-polish-style', String(input.style ?? ''));
+  writeSetting('voice-polish-dictionary', String(input.dictionary ?? ''));
+  return savedVoicePolish();
+}
+
+/** 润色模式：转写后要不要让模型整理一遍，以及整理成什么样。 */
+export function savedVoicePolishMode(): VoicePolishMode {
+  return voicePolishModeSchema.catch('off').parse(readSetting('voice-polish-mode'));
+}
+
+/** 自定义风格提示词：追加在模式指令之后。 */
+export function savedVoiceStyle(): string {
+  return readSetting('voice-polish-style') ?? '';
+}
+
+/** 词典热词：一行一个专有名词。 */
+export function savedVoiceDictionary(): string {
+  return readSetting('voice-polish-dictionary') ?? '';
 }
 /** 看屏结果窗：模型看到的那张图与它说的话，弹一个置顶小窗给人看。默认开。 */
 export function savedWatchPeek(): boolean {

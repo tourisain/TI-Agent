@@ -191,4 +191,19 @@ describe('本地会话环境', () => {
     await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
     expect(state.approval).toEqual([]);
   });
+
+  it('不受限档：提示词里带上「已授权」的会话前提（逆向与网安属于工作范围）', async () => {
+    state.remote = false;
+    state.tier = 'unrestricted';
+    const options = await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
+    const prompt = options.appendSystemPrompt.join('\n');
+    expect(prompt).toContain('逆向工程');
+    expect(prompt).toContain('已经明确授权');
+  });
+
+  it('其它档位不加这段会话前提', async () => {
+    state.remote = false;
+    const options = await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
+    expect(options.appendSystemPrompt.join('\n')).not.toContain('逆向工程');
+  });
 });

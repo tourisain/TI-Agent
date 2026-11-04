@@ -48,6 +48,8 @@ it('登录项等待系统批准时保持关闭、说明原因，批准后可重�
       setWatchPeek: async (enabled: boolean) => enabled,
       getWatchVoice: async () => false,
       getVoiceModel: async () => 'whisper-1',
+      getVoicePolish: async () => ({ mode: 'off', style: '', dictionary: '' }),
+      setVoicePolish: async (prefs: unknown) => prefs,
       setVoiceModel: async (model: string) => model,
       setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
@@ -348,4 +350,43 @@ it('rejects restoring a default shortcut that another action now uses', async ()
   );
   expect(container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
   expect(useShortcuts.getState().bindings['global-search']).toBe('Mod+P');
+});
+
+it('语音润色：切模式立即写回设置', async () => {
+  const setVoicePolish = vi.fn(async (prefs: unknown) => prefs);
+  window.tiAgent = {
+    settings: {
+      getOpenAtLogin: async () => false,
+      getExperiments: async () => ({ master: false }),
+      getDesktopNotifications: async () => true,
+      getWatchPeek: async () => false,
+      setWatchPeek: async (enabled: boolean) => enabled,
+      getWatchVoice: async () => false,
+      setWatchVoice: async (enabled: boolean) => enabled,
+      getVoiceModel: async () => 'whisper-1',
+      setVoiceModel: async (model: string) => model,
+      getVoicePolish: async () => ({ mode: 'off', style: '', dictionary: '' }),
+      setVoicePolish,
+      getTaskNotifications: async () => ({ failed: true, completed: false }),
+      getSandboxTier: async () => 'workspace',
+      setSandboxTier: async (tier: string) => tier,
+      getAuditKeepAll: async () => false,
+      listAudit: async () => [],
+      getKernelSandbox: async () => ({ platform: 'Windows', available: true }),
+      getKernelTier: async () => 'low-integrity',
+    },
+    notifications: {
+      getState: async () => ({ snoozedUntil: null }),
+      onUpdate: () => () => {},
+    },
+  } as unknown as TiAgentApi;
+  await act(async () => root.render(<GeneralSection />));
+  const light = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === '轻度',
+  );
+  expect(light).toBeTruthy();
+  await act(async () => light!.click());
+  expect(setVoicePolish).toHaveBeenCalledWith(
+    expect.objectContaining({ mode: 'light', style: '', dictionary: '' }),
+  );
 });
