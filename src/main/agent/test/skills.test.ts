@@ -110,6 +110,13 @@ describe('分组', () => {
     expect(origin('from-agents')).toBe('user');
   });
 
+  it('安全研究技能是内置的，且带得上描述（Pi 靠它决定要不要注入）', async () => {
+    const skills = await listSkills();
+    const security = skills.find((skill) => skill.name === 'security-research');
+    expect(security?.origin).toBe('builtin');
+    expect(security?.description).toContain('逆向');
+  });
+
   it('按项目列出 .agents/skills 与 .agent/skills，同名 Skill 各自开关、不碰全局名单', async () => {
     const alpha = addProject('p-alpha', 'alpha');
     const beta = addProject('p-beta', 'beta');

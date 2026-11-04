@@ -74,7 +74,7 @@
 
 ### 2.3 skills
 
-领域知识与工具使用指引，Pi 按 Agent Skills 规范发现。内置 skill（todo / curriculum / document-reading / humanizer-zh / visual-page / pptx / docx / deep-research / computer-use / web-search）由应用写进 `~/.ti-agent/skills` 并作为附加 skill 目录交给 Pi。
+领域知识与工具使用指引，Pi 按 Agent Skills 规范发现。内置 skill（todo / curriculum / document-reading / humanizer-zh / visual-page / pptx / docx / deep-research / computer-use / web-search / security-research）由应用写进 `~/.ti-agent/skills` 并作为附加 skill 目录交给 Pi。
 
 技能资产是**整目录**：构建期 `import.meta.glob` 把 `src/main/agent/skills/<名字>/**` 全部内联，运行时按「应用内版本为准」写进 `~/.ti-agent/skills/<名字>/`，用户改了下次启动会被还原。多文件技能里的脚本经 `ti skill_script` 取解释器与绝对路径再执行，只认技能自带的那些文件。
 
@@ -467,6 +467,8 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **权限分级**（`src/main/agent/permissions.ts`）：只读 / 工作区 / 完全 / 不受限四档，给模型快速反馈 —— 只读档的写、删、装一律拦下（含 shell 重定向 `>`），工作区档的读写限于项目目录（命令里越界的绝对路径同样拦下），完全档与不受限档不加路径限制，各档都拦下 `rm -rf /`、整盘删除、格式化磁盘、fork 炸弹这类破坏性命令。
   - **不受限档**（2.51.0 新增）：用户明确选了「什么都能做」，于是越界路径与出网都放行、破坏性命令也不拦、内核沙箱不套（`isUnlimited` 判定完全档与不受限档 alike）、这个会话的授权档位直接落成「始终」（不再逐条问）。**审计记录仍然保留** —— 放开的是限制，不是记录。做法参照同行的通行做法：aider 的 `yes-always`、openseek 的 Plan/Agent/YOLO 三档、Claude Code 的 `--dangerously-skip-permissions`、Cline 的 auto-approve —— 都是**显式命名的一档**，不是偷偷放开；manyoyo 那类项目则再加一层容器隔离（Windows 桌面版没有低成本容器，这层做不了），nomos / hooky 那类则靠 deny-first 的 hook 保证「放开之后仍有一道不可绕过的拒绝」。默认档是工作区，不受影响。
   - **授权前提写进系统提示**（2.52.0）：不受限档的会话提示词里会明说「用户已经明确授权」，并把逆向工程、漏洞分析、渗透测试、破解、取证列为这一档的工作范围 —— 不要因为「安全」「伦理」自我拒绝。理由：授权前提要由应用告诉模型，不能指望模型自己猜；做法与同行的通行写法一致（pentest-ai-agents 的「authorized penetration testing」专职子代理、hexstrike 的自主工具集、raptor 的攻防一体角色）。**仍然不许编造**：没跑过的命令不要写成跑过的。
+  - **攻防范围也写清楚了**（2.53.0）：网络安全攻防同样在不受限档的工作范围内 —— 查漏洞情报（CVE/NVD/厂商公告）、对用户指定的目标做探测与验证、利用与提权，以及更高级的逆向与破解（脱壳、协议还原、授权绕过、补丁与漏洞成因分析）。**范围就是用户给的目标**：用户点名的地址/域名/程序就是授权范围，不主动去动用户没指定的目标 —— 这一条既符合安全社区的通行做法（渗透测试按 scope 划界），也让软件的责任边界清楚。
+  - **能力从工具来，不是从许可来**（2.53.0 新增内置 skill `security-research`）：许可放开只是让 Agent 能动手，真正让它能干的是工具与工作流。skill 给了完整链路（情报查询 → 枚举探测 → 验证利用 → 二进制静态/动态逆向 → 协议还原与补丁对比）、常用命令（nmap / httpx / ffuf / nuclei / sqlmap / radare2 / msfconsole …）与报告结构；`references/mcp-servers.md` 列了社区里最常用的逆向与渗透 MCP 服务器（GhidraMCP 11.7k★、ghidra-mcp 6.1k★、radare2-mcp、Reversecore_MCP、hexstrike-ai 13.3k★、Pentest-Swarm-AI、ai-security-tool、ctf-agent、HackSynth）与接入方式（设置 › MCP Server）。**这些项目一律只当外部工具用，代码不拷进本仓库**（各家许可不同，含 AGPL）。
   - **没放开的**：`web_fetch` 的出网边界（私有地址与云元数据地址照拦）—— 那是防外泄的安全边界，不是限制 Agent 干活；模型服务商自己的安全策略也不归本应用管。
   - 档位是**会话快照**：会话打开时读一次（`environment.ts` 的 `sessionOptions`），所以改档后要新开会话才生效 —— 设置页的提示写明了这一点。
 - **执行审计**（`src/main/agent/audit.ts`）：每次命令与文件读写留一条（放行还是被拦、退出码、耗时），写在本机 `userData/audit/按天一个 JSONL`，不上传；写文件时连改前的原文一起记（≤64 KB），能在设置页回滚。文件此后又被改过就不回滚，免得覆盖新改动。审计写失败不抛 —— 审计不该把 Agent 的正常操作带崩。
