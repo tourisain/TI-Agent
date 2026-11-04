@@ -6,6 +6,8 @@ import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 const state = vi.hoisted(() => ({
   remote: true,
   disabled: new Set<string>(['web_fetch', 'read']),
+  tier: 'workspace',
+  approval: [] as [string, string][],
 }));
 
 vi.mock('electron', () => ({ app: { getPath: () => 'C:\\data' } }));
@@ -17,11 +19,17 @@ vi.mock('../../database', () => ({
 vi.mock('../../storage', () => ({ storageDirectory: () => 'C:\\data' }));
 vi.mock('../../settings/prefs', () => ({
   getAgentInstruction: () => '',
-  savedSandboxTier: () => 'workspace',
+  savedSandboxTier: () => state.tier,
   savedKernelTier: () => 'low-integrity',
   // 上下文策略关着：召回工具不挂（它就是为了找回被压缩掉的历史）。
   experimentEnabled: () => false,
   getContextBudget: () => '256k',
+}));
+// 不受限档要把会话的授权档位落成「始终」，这里只看它被怎么写。
+vi.mock('../../agent/approval', () => ({
+  writeApprovalMode: (sessionId: string, mode: string) => {
+    state.approval.push([sessionId, mode]);
+  },
 }));
 vi.mock('../../workspace/api', () => ({
   remoteProjectOf: (id: string) => (state.remote && id === 'p-remote' ? { remoteId: 'r1' } : null),
@@ -87,6 +95,8 @@ const names = (tools: ToolDefinition[]) => tools.map((tool) => tool.name).sort()
 beforeEach(() => {
   state.remote = true;
   state.disabled = new Set(['web_fetch', 'read']);
+  state.tier = 'workspace';
+  state.approval = [];
 });
 
 describe('远程会话环境', () => {
@@ -167,5 +177,18 @@ describe('本地会话环境', () => {
       'write',
     ]);
     expect(options.commandPrefix).toContain('TI_AGENT_COMMAND_URL');
+  });
+
+  it('不受限档：这个会话的授权档位直接落成「始终」（不再逐条问）', async () => {
+    state.remote = false;
+    state.tier = 'unrestricted';
+    await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
+    expect(state.approval).toEqual([['s-1', 'always']]);
+  });
+
+  it('其它档位不动会话的授权档位', async () => {
+    state.remote = false;
+    await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
+    expect(state.approval).toEqual([]);
   });
 });

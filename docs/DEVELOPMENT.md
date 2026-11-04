@@ -179,6 +179,8 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 
 **通知边界**：瞬时动作的成功与失败走应用内浮窗；打开着的表单校验、持久态（连接红点、同步失败横幅、加载失败占位）与高频连续操作（终端）仍内联；后台自动动作失败只留日志，不打扰用户。
 
+**任务栏身份**：Windows 的任务栏按 AppUserModelID 认人 —— 谁注册了这个 ID，条目就用谁的名字与图标。窗口侧显式设 `net.tiagent.desktop`（与 electron-builder 的 appId 一致），快捷方式侧由应用自己写（`shell.writeShortcutLink` 是唯一能写这个字段的接口，NSIS 的 `CreateShortCut` 写不了）。**同一个 ID 只能有一份注册**：开发期留下过一份 `Electron.lnk` 挂着同一个 ID，任务栏显示的就成了「Electron」和 Electron 的默认图标（应用本身一切正常）。现在启动时与写完快捷方式后都会扫一遍开始菜单与任务栏固定区，把挂着这个 ID 但不叫 `TI Agent.lnk` 的清掉（`src/main/shortcuts.ts`）。删掉残留后要让外壳重新解析：重启一次应用即可。
+
 ### 2.5 设置页
 
 设置页只暴露具体、已实现的操作；renderer 不读取已存凭据或数据库。分区与分组的契约在 `shared/settings.ts`，通道由各域自己注册，偏好落在 SQLite `workspace_settings`。
@@ -457,14 +459,16 @@ preamble → tools → rules → docs → addendum → project_context → skill
     - **写隔离为什么不做**（实测结论，别自欺）：Windows 上更严的两条路（低完整性、AppContainer）都要求「要执行的程序本身也是低完整性」，而低完整性进程**执行不了普通完整性级别的程序**（内核的 no-execute-up 规则）。实测普通用户降不了**目录**的完整性标签（`icacls` 返回成功但标签没变，只有单文件可以），于是 Git Bash 那一整棵运行时降不下来，命令根本起不来；目录联接也不行（内核返回 ERROR_DIRECTORY，联接不能当可执行文件路径）。真要做，得让用户自己把项目与运行时降级、或用管理员权限安装 —— 代价与风险超出「点一下就生效」的范围，所以不假装有这层能力。
   - **AppContainer 档**是可选的严格档（命令读不到未授权的目录：你的 SSH 私钥、别的项目）。它需要系统支持，不支持时**探测并如实说明**（本机实测被内核拒绝，错误 50），自动退回进程限额。
   - **内核沙箱只管子进程**：`read/write/edit` 工具跑在主进程里，路径判定仍靠应用层。
-- **AI 行为授权**（`src/main/agent/approval.ts`）：跟权限分级正交 —— 分级管「允不允许」，授权档位管「允许之前要不要问用户」。主动询问 / 智能授权 / 始终授权三档，按会话记（`workspace_settings` 的 `approval-mode:<会话 id>`），输入框里大模型选择左边切换。确认走主进程 → 渲染层的一次 IPC 往返（`agent:approval-request` / `agent:approval-respond`），120 秒不答按拒绝处理，会话被中断时挂着的请求一并拒绝。各档都拦的破坏性命令照旧硬拦，授权档位不影响它。语义参考 Claude Code 的 permission modes。
-- **权限分级**（`src/main/agent/permissions.ts`）：只读 / 工作区 / 完全三档，给模型快速反馈 —— 只读档的写、删、装一律拦下（含 shell 重定向 `>`），工作区档的读写限于项目目录（命令里越界的绝对路径同样拦下），各档都拦下 `rm -rf /`、整盘删除、格式化磁盘、fork 炸弹这类破坏性命令。
+- **AI 行为授权**（`src/main/agent/approval.ts`）：跟权限分级正交 —— 分级管「允不允许」，授权档位管「允许之前要不要问用户」。主动询问 / 智能授权 / 始终授权三档，按会话记（`workspace_settings` 的 `approval-mode:<会话 id>`），输入框里大模型选择左边切换。确认走主进程 → 渲染层的一次 IPC 往返（`agent:approval-request` / `agent:approval-respond`），120 秒不答按拒绝处理，会话被中断时挂着的请求一并拒绝。各档都拦的破坏性命令照旧硬拦，授权档位不影响它（不受限档是例外，见下面的权限分级）。语义参考 Claude Code 的 permission modes。
+- **权限分级**（`src/main/agent/permissions.ts`）：只读 / 工作区 / 完全 / 不受限四档，给模型快速反馈 —— 只读档的写、删、装一律拦下（含 shell 重定向 `>`），工作区档的读写限于项目目录（命令里越界的绝对路径同样拦下），完全档与不受限档不加路径限制，各档都拦下 `rm -rf /`、整盘删除、格式化磁盘、fork 炸弹这类破坏性命令。
+  - **不受限档**（2.51.0 新增）：用户明确选了「什么都能做」，于是越界路径与出网都放行、破坏性命令也不拦、内核沙箱不套（`isUnlimited` 判定完全档与不受限档 alike）、这个会话的授权档位直接落成「始终」（不再逐条问）。**审计记录仍然保留** —— 放开的是限制，不是记录。做法参照同行的通行做法：aider 的 `yes-always`、openseek 的 Plan/Agent/YOLO 三档、Claude Code 的 `--dangerously-skip-permissions`、Cline 的 auto-approve —— 都是**显式命名的一档**，不是偷偷放开；manyoyo 那类项目则再加一层容器隔离（Windows 桌面版没有低成本容器，这层做不了），nomos / hooky 那类则靠 deny-first 的 hook 保证「放开之后仍有一道不可绕过的拒绝」。默认档是工作区，不受影响。
+  - 档位是**会话快照**：会话打开时读一次（`environment.ts` 的 `sessionOptions`），所以改档后要新开会话才生效 —— 设置页的提示写明了这一点。
 - **执行审计**（`src/main/agent/audit.ts`）：每次命令与文件读写留一条（放行还是被拦、退出码、耗时），写在本机 `userData/audit/按天一个 JSONL`，不上传；写文件时连改前的原文一起记（≤64 KB），能在设置页回滚。文件此后又被改过就不回滚，免得覆盖新改动。审计写失败不抛 —— 审计不该把 Agent 的正常操作带崩。
 - **第三方 MCP 工具与管控的关系**：MCP 服务器是主进程直接拉起的子进程，**不在 bash 的权限分级、授权闸门与执行审计之内**（那三层只管 bash/read/write/edit）。所以内置的第三方工具技能必须自己划边界：以 context-mode 为例，技能里写死「有副作用的动作一律走 bash」，ctx_* 只用于只读与查询 —— 省上下文是收益，绕开管控是风险。
   - **2.41.0 起 MCP 工具也进管控**（`src/main/agent/mcp.ts`）：路径类参数过 `checkPath`，写盘与执行类过 `confirmAction`，每次调用记一条审计。工具「会做什么」按服务器自报的 `readOnlyHint` / `destructiveHint` 判定，没有注解就看工具名里的执行词（`run` / `exec` / `shell`…），**都没有就按会写对待**（fail-closed：宁可多问一句）。远端会话没有本地工作区，路径不判边界（路径都在远端机器上），授权闸门与审计照旧。shortcut: 语义判定只认注解与工具名，服务器把读写语义藏在别的词里时只能一律按会写对待。
 - **路径判定解符号链接**（`permissions.ts` 的 `checkPath`）：词法在根内不代表真实位置在根内 —— 工作区里的符号链接与 Windows 的 junction（`node_modules` 里很常见）能把 read/write/edit 带出去。现在判定前把目标与根各解一次真实路径再比；目标还不存在（新文件）时取父目录的真实路径 + 文件名；解析不出来（不存在、无权限）按词法放行，不把合法路径误判成越界。
 - **命令守卫是护栏，不是沙箱**：应用层的模式判定能被绕过（编码、变量、别名、子进程都能绕），只防手滑与模型误操作。真正的兜底是内核层。远端会话的 bash 走远端 helper，本地管控管不着。
-- **命令的出网边界**（`permissions.ts` 的 `checkCommandUrls`）：bash 里的 http(s) 地址复用 `web_fetch` 那套判定（解析后必须全是公网地址）—— `curl http://169.254.169.254/…` 这类内网与云元数据地址直接拦下。完全档不加限制。
+- **命令的出网边界**（`permissions.ts` 的 `checkCommandUrls`）：bash 里的 http(s) 地址复用 `web_fetch` 那套判定（解析后必须全是公网地址）—— `curl http://169.254.169.254/…` 这类内网与云元数据地址直接拦下。完全档与不受限档都不加限制。
 - **grep / find / ls 也走路径判定**（`sandbox.ts` 的 `guardPathTool`）：内核这三个工具只把路径解析到会话目录、不查允许根，工作区档下 read 越界被拦而 grep 越界不拦。现在这三个工具的 path 参数过一遍与 read/write 同一套判定。
 - **Agent 写文件是原子的**（`src/main/agent/atomic-write.ts`）：先写同目录的临时文件再改名，断电不会留下半截文件（半截文件会让下一轮模型读到残缺内容、edit 的 oldText 对不上，一轮轮空转）。符号链接按真实路径写（写穿链接，链接关系不丢），权限跟着原文件走（脚本改完仍能执行）；代价是硬链接会断。
 - **截屏要过授权闸门**（`screen-capture.ts`）：画面会随请求发给模型服务商，屏幕上的密钥与私密文档都跟着走，所以智能授权下也要问一句；临时目录用完即删（截图留在 `%TEMP%` 里就是一份谁都能翻的屏幕快照）。

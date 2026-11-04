@@ -161,6 +161,7 @@ export function SandboxSection() {
   };
 
   const current = SANDBOX_TIERS.find((item) => item.id === tier);
+  const unrestricted = tier === 'unrestricted';
 
   return (
     <>
@@ -173,7 +174,19 @@ export function SandboxSection() {
           title={t('auto.a504543d', '执行权限')}
         >
           <SettingRow
-            description={current?.description ?? t('auto.86b6d0d6', '正在读取…')}
+            description={
+              <>
+                {current?.description ?? t('auto.86b6d0d6', '正在读取…')}
+                {tier === 'unrestricted' && (
+                  <span className="mt-1 block text-ink-3">
+                    {t(
+                      'settings.unrestrictedWarning',
+                      '不受限档：AI 不再逐条询问，越界路径与出网都放行，破坏性命令也不拦，内核沙箱关闭。审计记录仍然保留，改错了还能回滚。',
+                    )}
+                  </span>
+                )}
+              </>
+            }
             settingId="sandbox-tier"
             title={t('auto.99464153', '权限档位')}
           >
@@ -188,6 +201,8 @@ export function SandboxSection() {
             description={
               kernel === null ? (
                 t('auto.86b6d0d6', '正在读取…')
+              ) : unrestricted ? (
+                t('settings.unrestrictedKernelOff', '未启用 —— 不受限档按你的要求不加限制')
               ) : (
                 <>
                   {kernel.available
@@ -218,10 +233,10 @@ export function SandboxSection() {
             settingId="kernel-sandbox"
             title={t('auto.0de91e62', '内核沙箱')}
           >
-            <StatusPill tone={kernel?.available ? 'green' : 'neutral'}>
+            <StatusPill tone={kernel?.available && !unrestricted ? 'green' : 'neutral'}>
               {kernel === null
                 ? t('auto.465c03b2', '读取中')
-                : kernel.available
+                : kernel.available && !unrestricted
                   ? t('auto.dfb80223', '已启用')
                   : t('auto.f95ea7f4', '未启用')}
             </StatusPill>

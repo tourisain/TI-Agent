@@ -16,6 +16,7 @@
 import { realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { SandboxTier } from '../../shared/permissions';
+import { isUnlimited } from '../../shared/permissions';
 import { pathCandidates, shellWords } from './shell-lex';
 import { publicUrl } from './url-guard';
 
@@ -102,7 +103,7 @@ export function checkPath(
   path: string,
   access: 'read' | 'write' = 'read',
 ): PathDecision {
-  if (tier === 'full') return { allowed: true };
+  if (isUnlimited(tier)) return { allowed: true };
   if (access === 'write' && tier === 'read-only')
     return { allowed: false, reason: '只读档不允许写入或删除文件' };
   const target = resolve(path);
@@ -139,7 +140,7 @@ const URL_PATTERN = /https?:\/\/[^\s'"`<>|]+/gi;
  * 完全档不加限制（用户自己选的），其它档一律走公网判定。
  */
 export async function checkCommandUrls(tier: SandboxTier, command: string): Promise<PathDecision> {
-  if (tier === 'full') return { allowed: true };
+  if (isUnlimited(tier)) return { allowed: true };
   for (const match of command.matchAll(URL_PATTERN)) {
     const raw = match[0];
     try {
@@ -161,8 +162,10 @@ export async function checkCommandUrls(tier: SandboxTier, command: string): Prom
  * 各档都禁的破坏性命令：与路径判定分开。
  *
  * 没有本地工作区可判时（远端会话的 MCP 工具）仍要拦住它们 —— 破坏性命令与目录边界无关。
+ * 不受限档例外：用户明确选了「什么都能做」，连这类命令也放行（审计里照旧留痕）。
  */
-export function checkDestructiveCommand(command: string): PathDecision {
+export function checkDestructiveCommand(command: string, tier: SandboxTier): PathDecision {
+  if (tier === 'unrestricted') return { allowed: true };
   for (const { pattern, reason } of DESTRUCTIVE_COMMANDS)
     if (pattern.test(command)) return { allowed: false, reason };
   return { allowed: true };
@@ -170,9 +173,9 @@ export function checkDestructiveCommand(command: string): PathDecision {
 
 /** 命令是否放行。 */
 export function checkCommand(tier: SandboxTier, roots: string[], command: string): PathDecision {
-  const destructive = checkDestructiveCommand(command);
+  const destructive = checkDestructiveCommand(command, tier);
   if (!destructive.allowed) return destructive;
-  if (tier === 'full') return { allowed: true };
+  if (isUnlimited(tier)) return { allowed: true };
   if (tier === 'read-only')
     for (const pattern of WRITE_COMMANDS)
       if (pattern.test(command))

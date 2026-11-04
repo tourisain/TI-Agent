@@ -468,7 +468,7 @@ async function guardMcpCall(
     for (const text of texts) {
       const decision = roots.length
         ? checkCommand(context.tier, roots, text)
-        : checkDestructiveCommand(text);
+        : checkDestructiveCommand(text, context.tier);
       if (!decision.allowed) {
         auditWrite({
           sessionId: context.sessionId,

@@ -38,6 +38,7 @@ import { createEnvProbeTool } from './env-probe';
 import { createScreenCaptureTool } from './screen-capture';
 import { createScreenWatchTool } from './screen-watch';
 import { createBrowserTool } from './browser';
+import { writeApprovalMode } from './approval';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
 let bridge: ReturnType<typeof startDomainBridge> | undefined;
@@ -173,6 +174,9 @@ export function agentEnvironment() {
       // 执行权限档位与内核沙箱：档位决定应用层规则，内核沙箱把命令交给操作系统强制。
       const tier = savedSandboxTier();
       const kernelTier = savedKernelTier();
+      // 不受限档：什么都能做 —— 这个会话不再逐条问用户，授权档位直接落成「始终」。
+      // 写在这里而不是闸门里：闸门只知道会话的授权档位，不知道会话跑在哪一档。
+      if (tier === 'unrestricted' && sessionId) writeApprovalMode(sessionId, 'always');
       const kernel = await prepareKernelSandbox(cwd, tier, kernelTier, shellPath);
       // 召回工具只在「上下文策略」开着时挂上：它是为了找回被压缩掉的历史。
       const recallTool = experimentEnabled('context-strategy')

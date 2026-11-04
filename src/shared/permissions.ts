@@ -3,7 +3,7 @@
  */
 
 /** 权限档位：命令与文件读写的管控强度。 */
-export type SandboxTier = 'read-only' | 'workspace' | 'full';
+export type SandboxTier = 'read-only' | 'workspace' | 'full' | 'unrestricted';
 
 export const SANDBOX_TIERS: readonly { id: SandboxTier; label: string; description: string }[] = [
   {
@@ -19,9 +19,20 @@ export const SANDBOX_TIERS: readonly { id: SandboxTier; label: string; descripti
   {
     id: 'full',
     label: '完全',
-    description: '不加限制，命令与文件读写都按你的要求执行。',
+    description: '路径与出网都不限，内核沙箱也不套；破坏性命令仍拦下。',
+  },
+  {
+    id: 'unrestricted',
+    label: '不受限',
+    description:
+      '什么都能做：不再逐条询问，越界路径与出网都放行，破坏性命令也不拦，内核沙箱关闭。审计记录仍然保留。',
   },
 ];
+
+/** 不加限制的两档：路径与出网判定一律放行，内核沙箱也不套。 */
+export function isUnlimited(tier: SandboxTier): boolean {
+  return tier === 'full' || tier === 'unrestricted';
+}
 
 /** 默认档位：工作区（比完全档安全，日常够用）。 */
 export const DEFAULT_SANDBOX_TIER: SandboxTier = 'workspace';
@@ -56,7 +67,7 @@ export const APPROVAL_MODE_SHORT: Record<ApprovalMode, string> = {
 export const APPROVAL_MODE_DESCRIPTION: Record<ApprovalMode, string> = {
   ask: 'AI 写文件、跑命令之前都先问你。',
   auto: '写文件直接做；命令里有写、删、装、提交这类动作时问你。',
-  always: '不再询问，AI 直接动手（破坏性命令仍然拦下）。',
+  always: '不再询问，AI 直接动手（破坏性命令照旧拦下；不受限档除外）。',
 };
 
 /** 推给界面的授权确认请求。 */

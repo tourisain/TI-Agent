@@ -26,6 +26,10 @@ describe('路径归属', () => {
   it('只读档不许写', () => {
     expect(checkPath('read-only', roots, 'D:\\work\\项目\\a.md', 'write').allowed).toBe(false);
   });
+
+  it('不受限档：工作区外的路径也放行', () => {
+    expect(checkPath('unrestricted', roots, 'C:\\secret\\a.md', 'write').allowed).toBe(true);
+  });
 });
 
 describe('符号链接越界', () => {
@@ -104,6 +108,10 @@ describe('命令里的路径', () => {
     expect(checkCommand('full', roots, 'rm -rf /').allowed).toBe(false);
   });
 
+  it('不受限档：破坏性命令也放行', () => {
+    expect(checkCommand('unrestricted', roots, 'rm -rf /').allowed).toBe(true);
+  });
+
   it('完全档不查路径', () => {
     expect(checkCommand('full', roots, 'type "C:\\anywhere\\a.txt"').allowed).toBe(true);
   });
@@ -126,5 +134,11 @@ describe('命令里的地址', () => {
 
   it('完全档不查地址', async () => {
     expect((await checkCommandUrls('full', 'curl http://127.0.0.1:8080/')).allowed).toBe(true);
+  });
+
+  it('不受限档不查地址', async () => {
+    expect((await checkCommandUrls('unrestricted', 'curl http://127.0.0.1:8080/')).allowed).toBe(
+      true,
+    );
   });
 });

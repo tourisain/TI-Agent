@@ -65,6 +65,7 @@ import {
   savedZoom,
 } from './settings';
 import { headlessArgsFrom, headlessMain } from './headless';
+import { APP_SHORTCUT_NAME, purgeForeignShortcuts } from './shortcuts';
 import { menuLabels } from '../shared/i18n';
 import { registerUpdateIpc, startBackgroundUpdateCheck } from './update';
 
@@ -204,7 +205,11 @@ app
     }
     // Windows 系统通知按 AppUserModelID 识别应用；与 electron-builder.yml 的 appId 一致，
     // 开发运行（未走安装器）也需要显式设置才能弹通知。
-    if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID);
+    if (process.platform === 'win32') {
+      app.setAppUserModelId(APP_USER_MODEL_ID);
+      // 任务栏按这个身份认人：别人挂着同一个 ID 的快捷方式会把名字与图标抢走。
+      purgeForeignShortcuts(shortcutDirs(), APP_USER_MODEL_ID, APP_SHORTCUT_NAME);
+    }
     if (process.platform === 'darwin') {
       const action = (value: TrayAction) => () => {
         if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -539,8 +544,17 @@ function taskbarPinPath(): string {
     'Quick Launch',
     'User Pinned',
     'TaskBar',
-    'TI Agent.lnk',
+    APP_SHORTCUT_NAME,
   );
+}
+
+/** 快捷方式可能落在的两层：开始菜单与任务栏固定区。 */
+function shortcutDirs(): string[] {
+  const appData = app.getPath('appData');
+  return [
+    join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'),
+  ];
 }
 
 /**
@@ -570,17 +584,19 @@ function writeInstallShortcuts(kinds: string[]): void {
         'Windows',
         'Start Menu',
         'Programs',
-        'TI Agent.lnk',
+        APP_SHORTCUT_NAME,
       ),
       details,
     );
   }
   if (kinds.includes('desktop')) {
-    shell.writeShortcutLink(join(app.getPath('desktop'), 'TI Agent.lnk'), details);
+    shell.writeShortcutLink(join(app.getPath('desktop'), APP_SHORTCUT_NAME), details);
   }
   if (kinds.includes('taskbar')) {
     shell.writeShortcutLink(taskbarPinPath(), details);
   }
+  // 写完自己这份，把别人挂着同一个身份的清理掉：任务栏只能认一个名字与图标。
+  purgeForeignShortcuts(shortcutDirs(), APP_USER_MODEL_ID, APP_SHORTCUT_NAME);
 }
 
 function createTray(window: BrowserWindow): void {

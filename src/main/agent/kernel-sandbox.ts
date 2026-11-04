@@ -19,6 +19,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SandboxTier } from '../../shared/permissions';
+import { isUnlimited } from '../../shared/permissions';
 
 const run = promisify(execFile);
 
@@ -243,14 +244,15 @@ export async function prepareKernelSandbox(
   bash = '',
 ): Promise<KernelSandboxStatus> {
   if (process.platform === 'darwin') {
-    if (!usesKernel(tier)) return { available: false, reason: '完全档按你的要求不加限制' };
+    if (!usesKernel(tier))
+      return { available: false, reason: '完全档与不受限档按你的要求不加限制' };
     if (!existsSync('/usr/bin/sandbox-exec'))
       return { available: false, reason: '系统里没有 sandbox-exec，无法启用 Seatbelt' };
     return { available: true, backend: 'seatbelt', tier: 'job-limits' };
   }
   if (process.platform !== 'win32')
     return { available: false, reason: '当前平台没有可用的内核沙箱' };
-  if (!usesKernel(tier)) return { available: false, reason: '完全档按你的要求不加限制' };
+  if (!usesKernel(tier)) return { available: false, reason: '完全档与不受限档按你的要求不加限制' };
   try {
     await prepareLauncher();
     const scratch = kernelScratchDirs();
@@ -274,9 +276,9 @@ export async function prepareKernelSandbox(
   }
 }
 
-/** 完全档：用户明确要求不加限制，不套内核沙箱。 */
+/** 完全档与不受限档：用户明确要求不加限制，不套内核沙箱。 */
 function usesKernel(tier: SandboxTier): boolean {
-  return tier !== 'full';
+  return !isUnlimited(tier);
 }
 
 /** Windows 上命令怎么跑：启动器既套 Job Object 限额，也能按需放进 AppContainer。 */

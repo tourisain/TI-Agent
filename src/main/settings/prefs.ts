@@ -420,6 +420,7 @@ export const sandboxTierSchema = z.enum([
   'read-only',
   'workspace',
   'full',
+  'unrestricted',
 ] satisfies readonly SandboxTier[]);
 
 /** 键缺失或数据损坏都回退默认档（工作区）。 */

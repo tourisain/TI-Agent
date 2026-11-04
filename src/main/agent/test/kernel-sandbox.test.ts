@@ -25,6 +25,12 @@ describe('内核沙箱准备', () => {
     expect(status.reason).toContain('完全档');
   });
 
+  it('不受限档同样不启用内核沙箱', async () => {
+    const status = await prepareKernelSandbox('/tmp/probe', 'unrestricted');
+    expect(status.available).toBe(false);
+    expect(status.reason).toContain('不受限档');
+  });
+
   it('不支持的平台给出原因，不静默失败', async () => {
     if (process.platform === 'win32') return;
     const status = await prepareKernelSandbox('/tmp/probe', 'workspace');
