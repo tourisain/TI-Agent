@@ -45,10 +45,18 @@ const renderLlm = async () => {
     settings: {
       getRoutingPolicy: async () => 'manual' as const,
       setRoutingPolicy: async (policy: 'manual') => policy,
+      getSemanticEndpoint: async () => '',
+      setSemanticEndpoint: async (url: string) => url,
     },
   } as unknown as TiAgentApi;
   await act(async () => root.render(<LlmSection />));
 };
+
+/** 供应商名称输入框：按「名称」那个 label 找，别拿页面上第一个 input（页面上还有别的输入框）。 */
+const providerNameInput = () =>
+  [...container.querySelectorAll('label')]
+    .find((label) => (label.textContent ?? '').trim() === '名称')
+    ?.querySelector('input') as HTMLInputElement;
 
 it('登录项等待系统批准时保持关闭、说明原因，批准后可重试开启', async () => {
   const message = '请在 macOS「系统设置 › 通用 › 登录项」中允许 TI Agent，然后返回重试。';
@@ -251,7 +259,7 @@ it('keeps the current provider and its draft when an earlier save finishes', asy
   } as unknown as TiAgentApi;
   await renderLlm();
   // 编辑态即时保存：名称失焦触发保存并挂起，此时切换提供商并输入草稿。
-  const nameA = container.querySelector<HTMLInputElement>('input')!;
+  const nameA = providerNameInput();
   await act(async () => nameA.focus());
   await fill(nameA, 'A renamed');
   await act(async () => nameA.blur());
@@ -261,14 +269,14 @@ it('keeps the current provider and its draft when an earlier save finishes', asy
       .find((item) => item.textContent?.includes('Provider B'))!
       .click(),
   );
-  const nameInput = container.querySelector<HTMLInputElement>('input')!;
+  const nameInput = providerNameInput();
   await fill(nameInput, 'B draft');
   expect(nameInput.value).toBe('B draft');
   await act(async () => finishSave(a));
   expect(container.querySelector('button[aria-current="true"]')?.textContent).toContain(
     'Provider B',
   );
-  expect(container.querySelector<HTMLInputElement>('input')?.value).toBe('B draft');
+  expect(providerNameInput().value).toBe('B draft');
 });
 
 it('adopts the versioned API base discovered while creating a provider', async () => {

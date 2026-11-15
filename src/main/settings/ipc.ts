@@ -38,11 +38,13 @@ import {
   themeSchema,
   writeSetting,
   zoomSchema,
+  savedSemanticEndpoint,
   savedVoiceEndpoint,
   savedVoiceModel,
   savedVoicePolish,
   savedWatchPeek,
   savedWatchVoice,
+  setSemanticEndpoint,
   setVoiceEndpoint,
   setVoiceModel,
   setVoicePolish,
@@ -235,6 +237,15 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-voice-endpoint', (event, value) => {
     checkWorkspaceSender(event);
     return setVoiceEndpoint(z.string().max(2000).parse(value));
+  });
+  // 语义召回服务地址：留空＝不做语义检索（符号倒排索引照旧）。
+  ipcMain.handle('settings:get-semantic-endpoint', (event) => {
+    checkWorkspaceSender(event);
+    return savedSemanticEndpoint();
+  });
+  ipcMain.handle('settings:set-semantic-endpoint', (event, value) => {
+    checkWorkspaceSender(event);
+    return setSemanticEndpoint(z.string().max(2000).parse(value));
   });
   // 语音润色设置：模式、自定义风格、词典热词（一次读写，界面总是要一起显示）。
   ipcMain.handle('settings:get-voice-polish', (event) => {

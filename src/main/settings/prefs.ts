@@ -205,6 +205,26 @@ export function setVoiceModel(model: string): string {
 }
 
 /**
+ * 归一化一个服务地址：必须是 http(s)，去掉结尾的斜杠；空串＝不设。
+ *
+ * 地址只有两种形状（根地址、带 /vN 的 API 根），写错就是连不上 —— 与其各写一套校验，
+ * 不如在这里统一判掉，顺带把「填的是什么」说清楚。
+ */
+function normalizeServiceUrl(url: unknown, label: string): string {
+  const value = String(url ?? '').trim();
+  if (!value) return '';
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${label}不是有效的 URL`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    throw new Error(`${label}只支持 http 或 https`);
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+/**
  * 转写服务地址：留空＝用当前模型服务转写；填了就只用它。
  *
  * 单独设一个地址是为了接本机的 ASR（whisper.cpp 之类）：音频不出本机，
@@ -215,21 +235,32 @@ export function savedVoiceEndpoint(): string {
 }
 
 export function setVoiceEndpoint(url: unknown): string {
-  const value = String(url ?? '').trim();
-  if (!value) {
+  const normalized = normalizeServiceUrl(url, '转写服务地址');
+  if (!normalized) {
     removeSetting('voice-endpoint');
     return '';
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    throw new Error('转写服务地址不是有效的 URL');
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
-    throw new Error('转写服务地址只支持 http 或 https');
-  const normalized = parsed.toString().replace(/\/+$/, '');
   writeSetting('voice-endpoint', normalized);
+  return normalized;
+}
+
+/**
+ * 语义召回服务地址：留空＝不做语义检索（符号倒排索引照旧）。
+ *
+ * 填了就用用户自带的推理服务（llama-server 之类）的 embedding 端点，
+ * 让「意思相近」的查询也能定位到文件 —— 符号名对不上时的那一半检索由它补。
+ */
+export function savedSemanticEndpoint(): string {
+  return readSetting('semantic-endpoint') ?? '';
+}
+
+export function setSemanticEndpoint(url: unknown): string {
+  const normalized = normalizeServiceUrl(url, '语义召回服务地址');
+  if (!normalized) {
+    removeSetting('semantic-endpoint');
+    return '';
+  }
+  writeSetting('semantic-endpoint', normalized);
   return normalized;
 }
 

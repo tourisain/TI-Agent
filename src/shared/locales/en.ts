@@ -1537,6 +1537,14 @@ export const en: Record<string, string> = {
     'Chats that have not pinned a model follow the new policy; chats where you picked a model yourself are not affected.',
   'settings.routingAuto': 'Automatic (by policy)',
   'settings.routingAutoHint': 'Automatic (by policy) · currently {{0}}',
+  // 语义召回：按意思也能找到文件。
+  'settings.semanticEndpointGroup': 'Semantic recall',
+  'settings.semanticEndpoint': 'Semantic service endpoint',
+  'settings.semanticEndpointHint':
+    'Give an address of a local inference service (llama-server and the like). Code search then also matches by meaning — files whose names do not match but are about the same thing are found too. Leave empty to use the symbol index only.',
+  'settings.semanticEndpointRow':
+    'Service address: the inference service must run an embedding model; with a rerank model the most relevant results are also put first.',
+  'settings.semanticEndpointPlaceholder': 'http://127.0.0.1:9931',
   'settings.routingFailoverTitle': 'Model service switched',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',

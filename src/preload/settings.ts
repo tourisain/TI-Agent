@@ -65,6 +65,9 @@ export const settings = {
   setVoiceModel: (model: string) => invoke('settings:set-voice-model', model) as Promise<string>,
   getVoiceEndpoint: () => invoke('settings:get-voice-endpoint') as Promise<string>,
   setVoiceEndpoint: (url: string) => invoke('settings:set-voice-endpoint', url) as Promise<string>,
+  getSemanticEndpoint: () => invoke('settings:get-semantic-endpoint') as Promise<string>,
+  setSemanticEndpoint: (url: string) =>
+    invoke('settings:set-semantic-endpoint', url) as Promise<string>,
   getVoicePolish: () => invoke('settings:get-voice-polish') as Promise<VoicePolishSettings>,
   setVoicePolish: (prefs: VoicePolishSettings) =>
     invoke('settings:set-voice-polish', prefs) as Promise<VoicePolishSettings>,

@@ -239,6 +239,7 @@ export function GeneralSection() {
             <input
               aria-label={t('settings.voiceEndpoint', '转写服务地址')}
               className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+              onChange={(event) => setVoiceEndpoint(event.target.value)}
               // 失焦才存：边打字边写盘会把半截地址也存进去。
               onBlur={() => {
                 void window.tiAgent?.settings

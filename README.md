@@ -55,6 +55,8 @@ TI Agent 提供自定义的 `web_search` 工具接入（如 DeepSeek、Brave、G
 
 语音输入也能留在本机：设置 › 通用 › 语音 里填一个**转写服务地址**（whisper.cpp 的 whisper-server，或任何 OpenAI 兼容的转写服务），录音就由你自己的机器转写，不发给聊天用的那家服务商。
 
+代码检索也能多一路：设置 › 模型供应商 里填一个带 embedding 模型的本机推理服务地址，检索就会按意思一起找 —— 文件名对不上但说的是同一件事也找得着。
+
 此外 TI Agent 还兼容大部分 Pi Packages 生态。可以安装 Pi 社区的 package（扩展、skills、提示模板），来源支持 npm、git 与本地目录；扩展与 TI Agent 同权限运行，安装前请确认来源可信。
 
 TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：通过 SSH 建立连接后，TI Agent 上传 helper runtime 维持本机与服务器之间的稳定通道，Agent 的读写与命令直接在服务器上执行，远端目录变化实时同步到文件树。远端文件可在应用内预览与下载。

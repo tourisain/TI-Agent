@@ -10,6 +10,7 @@
  */
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { repoIndex, searchIndex, type RepoIndex } from './repo-index';
+import { semanticSearch } from './semantic';
 import { countSearch } from './session-stats';
 
 const text = (value: unknown) => ({
@@ -50,13 +51,14 @@ export function createCodeSearchTool(cwd: string, sessionId: string | null = nul
     label: 'search_code',
     description:
       '在项目里按符号或关键字找代码：返回符号的定义处与被引用的文件，跨文件、跨模块一次给全。' +
-      '先搜再读，不要逐个文件猜。搜不到时会给最接近的候选。',
+      '先搜再读，不要逐个文件猜。搜不到时会给最接近的候选。' +
+      '配了本机语义服务时，还会按意思找文件（名字对不上但说的是同一件事也能找着）。',
     // 直接给 JSON Schema（不是 zod）：内核把工具参数原样发给上游，
     // zod 对象序列化出来的形状上游不认（会 400 拒掉整个请求）。
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', maxLength: 200, description: '符号名或关键字' },
+        query: { type: 'string', maxLength: 400, description: '符号名、关键字或一句话描述' },
       },
       required: ['query'],
       additionalProperties: false,
@@ -66,7 +68,10 @@ export function createCodeSearchTool(cwd: string, sessionId: string | null = nul
       const hits = searchIndex(index, params.query, 20);
       // 检索没命中就是一次缺页：模型要的证据不在索引里。
       countSearch(sessionId, hits.length);
-      if (hits.length === 0)
+      // 语义召回：配了本机语义服务才走。失败不拖垮检索 —— 符号索引的结果照给。
+      const semantic = await semanticSearch(cwd, index, params.query, 8).catch(() => null);
+      const related = semantic?.hits ?? [];
+      if (hits.length === 0 && related.length === 0)
         return text(
           `没有找到与「${params.query}」相关的符号。` +
             '换用代码里真实出现过的名字再搜一次，或用 grep 在项目里直接搜关键字。',
@@ -75,9 +80,13 @@ export function createCodeSearchTool(cwd: string, sessionId: string | null = nul
       const references = hits.filter((hit) => hit.kind === '引用');
       return text(
         [
-          `「${params.query}」在项目里有 ${hits.length} 处相关：`,
+          ...(hits.length
+            ? [`「${params.query}」在项目里有 ${hits.length} 处相关：`]
+            : [`「${params.query}」没有同名符号，但意思相近的文件有这些：`]),
           ...definitions.map((hit) => `定义 ${hit.file}：${hit.symbol}`),
           ...references.map((hit) => `引用 ${hit.file}：${hit.symbol}`),
+          ...related.map((hit) => `相关 ${hit.file}：${hit.symbols.join('、')}`),
+          ...(semantic?.note ? [semantic.note] : []),
           ...(index.warning ? [index.warning] : []),
           '需要看实现时用 read 工具读对应文件。',
         ].join('\n'),

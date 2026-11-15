@@ -302,14 +302,20 @@ export function LlmSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<RoutingPolicy | null>(null);
+  const [semanticEndpoint, setSemanticEndpoint] = useState('');
 
   /** 读取最新列表；selectId 指定刷新后选中的提供商（保存时用，新建的此时才出现在列表里）。 */
   const refresh = (selectId?: string) => {
-    void Promise.all([window.tiAgent?.llm.list(), window.tiAgent?.settings.getRoutingPolicy()])
-      .then(([views, routing]) => {
+    void Promise.all([
+      window.tiAgent?.llm.list(),
+      window.tiAgent?.settings.getRoutingPolicy(),
+      window.tiAgent?.settings.getSemanticEndpoint(),
+    ])
+      .then(([views, routing, semantic]) => {
         const list = views ?? [];
         setProviders(list);
         setPolicy(routing ?? null);
+        setSemanticEndpoint(semantic ?? '');
         setDetail((current) => {
           if (selectId && list.some(({ id }) => id === selectId)) {
             return { mode: 'edit', id: selectId };
@@ -445,6 +451,43 @@ export function LlmSection() {
             onChange={(next) => void changePolicy(next)}
             options={[...ROUTING_POLICIES]}
             value={policy ?? 'manual'}
+          />
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup
+        description={t(
+          'settings.semanticEndpointHint',
+          '填一个本机推理服务的地址（llama-server 之类），检索时会按意思也能找到文件 —— 名字对不上但说的是同一件事也找得着。留空＝只用符号索引。',
+        )}
+        title={t('settings.semanticEndpointGroup', '语义召回')}
+      >
+        <SettingRow
+          description={t(
+            'settings.semanticEndpointRow',
+            '服务地址：推理服务要带 embedding 模型；带重排模型时会顺带把最贴题的结果排前面。',
+          )}
+          settingId="semantic-endpoint"
+          title={t('settings.semanticEndpoint', '语义服务地址')}
+        >
+          <input
+            aria-label={t('settings.semanticEndpoint', '语义服务地址')}
+            className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            onChange={(event) => setSemanticEndpoint(event.target.value)}
+            // 失焦才存：边打字边写盘会把半截地址也存进去。
+            onBlur={() => {
+              void window.tiAgent?.settings
+                .setSemanticEndpoint(semanticEndpoint)
+                .then((url) => setSemanticEndpoint(url))
+                .catch((cause) =>
+                  showToast({
+                    variant: 'error',
+                    title: errorTitle.save,
+                    description: errorText(cause),
+                  }),
+                );
+            }}
+            placeholder={t('settings.semanticEndpointPlaceholder', 'http://127.0.0.1:9931')}
+            value={semanticEndpoint}
           />
         </SettingRow>
       </SettingsGroup>
