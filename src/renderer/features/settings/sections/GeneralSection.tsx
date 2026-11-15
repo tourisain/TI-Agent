@@ -33,6 +33,7 @@ const polishLabels = Object.fromEntries(
 export function GeneralSection() {
   // null 表示尚未读到当前状态，开关保持禁用避免闪烁出错误的默认值。
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
+  const [offlineMode, setOfflineMode] = useState<boolean | null>(null);
   const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
   const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
   const [voiceModel, setVoiceModel] = useState('whisper-1');
@@ -53,6 +54,10 @@ export function GeneralSection() {
       .getOpenAtLogin()
       .then(setOpenAtLogin)
       .catch(() => setOpenAtLogin(false));
+    void window.tiAgent?.settings
+      .getOfflineMode()
+      .then(setOfflineMode)
+      .catch(() => setOfflineMode(false));
   }, []);
 
   useEffect(() => {
@@ -80,6 +85,14 @@ export function GeneralSection() {
       })
       .catch(() => undefined);
   }, []);
+
+  const toggleOfflineMode = async (next: boolean) => {
+    try {
+      setOfflineMode(window.tiAgent ? await window.tiAgent.settings.setOfflineMode(next) : next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    }
+  };
 
   const toggleWatchPeek = async (next: boolean) => {
     try {
@@ -131,6 +144,32 @@ export function GeneralSection() {
               disabled={openAtLogin === null || busy}
               label={t('auto.f366b876', '开机自启动')}
               onChange={(next) => void toggleOpenAtLogin(next)}
+            />
+          </SettingRow>
+        </SettingsGroup>
+      </div>
+      <div className="grid gap-2">
+        <SettingsGroup
+          description={t(
+            'settings.offlineModeHint',
+            '打开后 Agent 不再与公网上的服务通信：只用本机推理服务，联网搜索、抓网页、内置浏览器自动操作与更新检查都不做。你自己手动开网页不受影响。',
+          )}
+          settingId="offline-mode"
+          title={t('settings.offlineModeGroup', '离线模式')}
+        >
+          <SettingRow
+            description={t(
+              'settings.offlineModeRow',
+              '钉死了云端模型的会话会显示「模型不可用」—— 内容不会被偷偷发出去。',
+            )}
+            settingId="offline-mode-enabled"
+            title={t('settings.offlineModeEnabled', '启用离线模式')}
+          >
+            <Switch
+              checked={offlineMode ?? false}
+              disabled={offlineMode === null}
+              label={t('settings.offlineModeEnabled', '启用离线模式')}
+              onChange={(next) => void toggleOfflineMode(next)}
             />
           </SettingRow>
         </SettingsGroup>

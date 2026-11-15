@@ -39,6 +39,7 @@ beforeEach(() => {
     version: '1.0.0',
     settings: {
       getOpenAtLogin: async () => true,
+      getOfflineMode: async () => false,
       getExperiments: async () => ({ master: false }),
       getDesktopNotifications: async () => true,
       getWatchPeek: async () => false,

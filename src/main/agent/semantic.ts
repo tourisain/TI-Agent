@@ -13,6 +13,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { app } from 'electron';
 import { savedSemanticEndpoint } from '../settings/prefs';
+import { isLoopbackUrl } from '../../shared/llm';
+import { offlineMode } from './offline';
 import type { RepoIndex } from './repo-index';
 
 const EMBED_TIMEOUT_MS = 20_000;
@@ -195,6 +197,9 @@ export async function semanticSearch(
 ): Promise<SemanticResult | null> {
   const endpoint = savedSemanticEndpoint();
   if (!endpoint) return null;
+  // 离线模式：只用本机语义服务。查询文本要发出去，云端地址一律不连。
+  if (offlineMode() && !isLoopbackUrl(endpoint))
+    return { hits: [], note: '离线模式下语义召回只用本机地址，云端地址已跳过' };
   const cache = readCache(root, endpoint);
   const files = Object.entries(index.files).filter(([, entry]) => entry.symbols.length > 0);
   const stale = files

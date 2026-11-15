@@ -32,8 +32,10 @@ import {
   markProviderUnhealthy,
   isTransientProviderFailure,
 } from './providers';
+import { offlineMode } from './offline';
 import { openPiSession, resolveModel, type SessionModel } from './pi';
 import { COMPACTION_INSTRUCTIONS } from './rules';
+import { isLoopbackUrl } from '../../shared/llm';
 import { llmModelSettings } from '../../shared/llm-presets';
 import type { StoredLlmProvider } from '../credentials';
 import { agentEnvironment } from './environment';
@@ -1588,7 +1590,15 @@ export async function setSessionModel(
 ): Promise<WorkspaceChat> {
   row(id);
   const provider = usableLlmProviders().find((item) => item.id === providerId);
-  if (!provider) throw new Error('提供商不存在、已停用或缺少 API Key');
+  if (!provider) {
+    // 离线模式下云端提供商整个不参与 —— 说清是哪一条挡的，别让人以为是配置坏了。
+    const blocked =
+      offlineMode() &&
+      llmProviders().some((item) => item.id === providerId && !isLoopbackUrl(item.baseUrl));
+    throw new Error(
+      blocked ? '离线模式下不能用云端模型服务' : '提供商不存在、已停用或缺少 API Key',
+    );
+  }
   if (!provider.models.includes(model)) throw new Error('模型不在该提供商的模型列表中');
   storeModel(id, providerId, model, null);
   await applySelection(id);

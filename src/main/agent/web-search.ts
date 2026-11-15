@@ -11,6 +11,7 @@ import type {
 } from '../../shared/capabilities';
 import { readDisabledTools, setBuiltinCapabilities } from './tools';
 import { searchDeepSeek } from './deepseek';
+import { offlineMode } from './offline';
 
 // 搜索服务配置（设置 › 内置能力 › 网络）：可存多条（同类型可重复，供多账号复用额度），
 // 聊天输入框左下角选择当前使用哪一条；应用不内置搜索服务。
@@ -449,6 +450,8 @@ async function searchCustomEndpoint(
 
 /** 联网搜索工具：用聊天侧当前选中的配置执行；未选中或无配置时报错引导。 */
 export async function webSearch(query: string, count = 5, freshness?: string) {
+  // 离线模式：Agent 不联网。搜索结果会随请求发给模型服务商，搜网页就是把内容往外送。
+  if (offlineMode()) throw new Error('当前处于离线模式，Agent 不再联网搜索');
   const config = readWebSearchConfig();
   if (!config)
     throw new Error(

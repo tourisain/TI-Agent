@@ -1560,6 +1560,13 @@ export const en: Record<string, string> = {
     'Paste this into the MCP configuration of your client: the client starts the bridge script, which forwards the requests to this address.',
   'settings.mcpProviderCopy': 'Copy configuration',
   'settings.mcpProviderCopied': 'Copied',
+  // 离线模式：Agent 不再与公网上的服务通信。
+  'settings.offlineModeGroup': 'Offline mode',
+  'settings.offlineModeEnabled': 'Enable offline mode',
+  'settings.offlineModeHint':
+    'While this is on, TI Agent no longer talks to services on the public internet: it uses your local inference service only, and web search, fetching pages, the built-in browser automation and update checks all stay off. Opening a web page yourself is not affected.',
+  'settings.offlineModeRow':
+    'A chat pinned to a cloud model shows "model unavailable" — the content is never quietly sent out.',
   'settings.routingFailoverTitle': 'Model service switched',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',

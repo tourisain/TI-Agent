@@ -12,6 +12,7 @@ import { BrowserWindow, WebContentsView, app, ipcMain, nativeImage, shell } from
 import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
+import { offlineMode } from './offline';
 import { savedIcon } from '../settings/prefs';
 import {
   EXTRACT_SCRIPT,
@@ -226,6 +227,14 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           if (!url)
             return {
               content: [{ type: 'text' as const, text: 'open 要给一个网址。' }],
+              details: undefined,
+            };
+          // 离线模式：Agent 不联网。用户自己手动开网页不受影响（那是用户的行为）。
+          if (offlineMode())
+            return {
+              content: [
+                { type: 'text' as const, text: '当前处于离线模式，Agent 不再联网打开网页。' },
+              ],
               details: undefined,
             };
           const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;

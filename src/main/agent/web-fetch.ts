@@ -4,6 +4,7 @@ import { extractionPlugin, filterPlugin } from '@mdream/js/plugins';
 import { open } from 'node:fs/promises';
 import { prepareDocumentFile } from '../resources';
 import { fetchDeepSeek } from './deepseek';
+import { offlineMode } from './offline';
 import { publicUrl } from './url-guard';
 
 // 抓取的站点没有官方契约；使用桌面 Chrome UA，降低被判定为机器人的概率。
@@ -34,6 +35,8 @@ export async function fetchWebPage(
   offset = 0,
   deepseek?: { apiKey: string },
 ): Promise<WebPageContent> {
+  // 离线模式：Agent 不联网。网页内容是要发给模型服务商的，抓网页就是把内容往外送。
+  if (offlineMode()) throw new Error('当前处于离线模式，Agent 不再联网抓取网页');
   const fetchedAt = new Date().toISOString();
   const finish = (
     url: URL,

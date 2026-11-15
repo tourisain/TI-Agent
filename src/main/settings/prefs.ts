@@ -275,6 +275,26 @@ export function setMcpServerEnabled(enabled: boolean): boolean {
 }
 
 /**
+ * 离线模式：默认关。打开后 Agent 不再与公网上的服务通信。
+ *
+ * 关掉的是「Agent 替用户往外送东西」这条路（云端模型、搜索、抓页、内置浏览器的自动操作），
+ * 用户自己手动开网页不受影响 —— 那是用户的行为，不是 Agent 在传数据。
+ */
+export function savedOfflineMode(): boolean {
+  // 库还没开时按「不离线」走：读设置失败不该把整轮对话带崩（与上下文预算档位同一个路子）。
+  try {
+    return readSetting('offline-mode') === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setOfflineMode(enabled: boolean): boolean {
+  writeSetting('offline-mode', enabled ? '1' : '0');
+  return enabled;
+}
+
+/**
  * 语音润色设置：模式（转写后要不要让模型把口语整理成文字）、自定义风格、词典热词。
  *
  * 三个字段一起读一起写 —— 界面总是要一起显示，分成三套接口只是多写三倍样板。

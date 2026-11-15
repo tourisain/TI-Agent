@@ -18,6 +18,8 @@ vi.mock('../../documents/runtime', () => ({
 vi.mock('../../workspace/api', () => ({}));
 vi.mock('../../mail/api', () => ({}));
 vi.mock('../../storage', () => ({}));
+// 离线模式读设置要经数据库；这里不碰数据库，只给一个确定的答案。
+vi.mock('../../settings/prefs', () => ({ savedOfflineMode: () => false }));
 
 // 抓取前的出站边界要解析域名；测试里固定解析到公网地址，私网解析单独覆盖。
 const dns = vi.hoisted(() => ({ lookup: vi.fn() }));

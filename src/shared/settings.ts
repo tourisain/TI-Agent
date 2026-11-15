@@ -141,6 +141,9 @@ export interface SettingsApi {
   /** 对外提供本机 MCP 服务：开了别的 Agent 就能把本机能力当工具调。 */
   getMcpServer(): Promise<McpServerStatus>;
   setMcpServer(enabled: boolean): Promise<McpServerStatus>;
+  /** 离线模式：Agent 不再与公网上的服务通信（云端模型、搜索、抓页、内置浏览器）。 */
+  getOfflineMode(): Promise<boolean>;
+  setOfflineMode(enabled: boolean): Promise<boolean>;
   /** 语音润色设置：模式、自定义风格、词典热词。 */
   getVoicePolish(): Promise<VoicePolishSettings>;
   setVoicePolish(prefs: VoicePolishSettings): Promise<VoicePolishSettings>;

@@ -72,6 +72,9 @@ export const settings = {
   getMcpServer: () => invoke('settings:get-mcp-server') as Promise<McpServerStatus>,
   setMcpServer: (enabled: boolean) =>
     invoke('settings:set-mcp-server', enabled) as Promise<McpServerStatus>,
+  getOfflineMode: () => invoke('settings:get-offline-mode') as Promise<boolean>,
+  setOfflineMode: (enabled: boolean) =>
+    invoke('settings:set-offline-mode', enabled) as Promise<boolean>,
   getVoicePolish: () => invoke('settings:get-voice-polish') as Promise<VoicePolishSettings>,
   setVoicePolish: (prefs: VoicePolishSettings) =>
     invoke('settings:set-voice-polish', prefs) as Promise<VoicePolishSettings>,

@@ -4,6 +4,7 @@ import type { NotificationFilter, NotificationItem, NotificationState } from '..
 import { markTodoRead, todoNotifications } from '../todo';
 import { getDatabase } from '../database';
 import { checkWorkspaceSender } from '../ipc';
+import { offlineMode } from '../agent/offline';
 import {
   armSystemNotifications,
   isWorkspaceWindow,
@@ -76,6 +77,8 @@ export function getNotificationState(filter?: unknown): NotificationState {
  * 失败一律静默（只记状态给设置页看）：通知拉不到不该打扰用户。
  */
 async function refreshRemoteNotifications(force = false): Promise<void> {
+  // 离线模式：不与公网上的服务通信，远端通知不拉。
+  if (offlineMode()) return;
   const now = Date.now();
   if (!force && now - lastRemoteFetchAt < REMOTE_REFRESH_MS) return;
   lastRemoteFetchAt = now;

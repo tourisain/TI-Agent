@@ -3,6 +3,7 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { checkWorkspaceSender } from '../ipc';
 import { savedPendingInstall, setPendingInstall } from '../settings/prefs';
+import { offlineMode } from '../agent/offline';
 import { failureEvent, initialUpdateState, reduceUpdate, type UpdateEvent } from './state';
 import { backupBeforeUpdate } from './backup';
 import type { UpdateReason, UpdateSnapshot, UpdateStep } from '../../shared/update';
@@ -208,6 +209,8 @@ function backgroundCheck(): void {
 export function startBackgroundUpdateCheck(): () => void {
   // Windows 与 macOS 的更新产物发布在同一 CDN 目录，后台检查共用同一条流程。
   if (!updatesAvailable()) return () => {};
+  // 离线模式：不查更新（那是一次出网请求）。
+  if (offlineMode()) return () => {};
   const timer = setInterval(backgroundCheck, BACKGROUND_CHECK_INTERVAL);
   const initial = setTimeout(backgroundCheck, BACKGROUND_CHECK_DELAY);
   const pending = setTimeout(() => {

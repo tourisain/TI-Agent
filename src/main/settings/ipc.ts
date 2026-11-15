@@ -45,6 +45,8 @@ import {
   savedWatchPeek,
   savedWatchVoice,
   setMcpServerEnabled,
+  setOfflineMode,
+  savedOfflineMode,
   setSemanticEndpoint,
   setVoiceEndpoint,
   setVoiceModel,
@@ -261,6 +263,15 @@ export function registerSettingsIpc(): void {
       setMcpServerEnabled(enabled);
       return status;
     });
+  });
+  // 离线模式：Agent 不再与公网上的服务通信。
+  ipcMain.handle('settings:get-offline-mode', (event) => {
+    checkWorkspaceSender(event);
+    return savedOfflineMode();
+  });
+  ipcMain.handle('settings:set-offline-mode', (event, value) => {
+    checkWorkspaceSender(event);
+    return setOfflineMode(z.boolean().parse(value));
   });
   // 语音润色设置：模式、自定义风格、词典热词（一次读写，界面总是要一起显示）。
   ipcMain.handle('settings:get-voice-polish', (event) => {

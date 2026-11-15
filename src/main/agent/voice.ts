@@ -23,6 +23,7 @@ import { authTokenFor } from '../../shared/llm';
 import type { VoicePolishMode, VoiceTranscription } from '../../shared/voice';
 import { VOICE_POLISH_MODES } from '../../shared/voice';
 import { usableLlmProviders } from './providers';
+import { assertLocalEndpoint } from './offline';
 import { windowsRecognize } from './windows-asr';
 
 const TRANSCRIBE_TIMEOUT_MS = 60_000;
@@ -103,6 +104,8 @@ async function providerTranscribe(
       ? { base: provider.baseUrl, headers: { Authorization: `Bearer ${authTokenFor(provider)}` } }
       : null;
   if (!target) throw new Error('没有可用的转写服务地址');
+  // 离线模式：音频不出本机 —— 云端地址一律不连，退回 Windows 自带识别。
+  assertLocalEndpoint(target.base, '语音转写');
   let lastError = '未知错误';
   for (const endpoint of transcribeEndpoints(target.base)) {
     for (const useTerms of terms.length > 0 ? [true, false] : [false]) {

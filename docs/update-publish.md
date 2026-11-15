@@ -58,12 +58,12 @@ updaterCacheDirName: ti-agent-updater
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.59.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.60.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.60.0-win-x64.exe.blockmap
+├── TI-Agent-2.59.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.59.0-win-x64.exe.blockmap
-├── TI-Agent-2.58.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.58.0-win-x64.exe.blockmap
-└── TI-Agent-2.57.0-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.57.0-win-x64.exe.blockmap
+└── TI-Agent-2.58.0-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.58.0-win-x64.exe.blockmap
 ```
 
 理由：
@@ -74,12 +74,12 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.59.0 的实际校验值：
+当前版本 2.60.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.59.0
-  url/path: TI-Agent-2.59.0-win-x64.exe
+  version: 2.60.0
+  url/path: TI-Agent-2.60.0-win-x64.exe
   size: 174859281
   sha512: dkl6bMFAFoo2FGftR1YttBYzoc52xQqGYHLcpU7rE88TYygjB6ninefaeeeiE9Pqd9cjsdmwhkQ5A2chzATfmA==
 

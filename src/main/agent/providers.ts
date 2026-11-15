@@ -9,6 +9,7 @@ import {
   reasoningEffortLevels,
 } from '../../shared/llm-presets';
 import { effortFor, effortLevelsFor } from './model-capabilities';
+import { offlineMode } from './offline';
 import { verifyModel } from './pi';
 import {
   CredentialDecryptionError,
@@ -106,8 +107,14 @@ export function llmProviders(): StoredLlmProvider[] {
 
 /** 可供会话选用的提供商：启用且持有密钥；本地端点默认不开鉴权，没有密钥也能用。 */
 export function usableLlmProviders(providers = llmProviders()): StoredLlmProvider[] {
+  const offline = offlineMode();
   return providers.filter(
-    ({ enabled, apiKey, baseUrl }) => enabled && (apiKey || isLoopbackUrl(baseUrl)),
+    ({ enabled, apiKey, baseUrl }) =>
+      enabled &&
+      (apiKey || isLoopbackUrl(baseUrl)) &&
+      // 离线模式：云端提供商整个不参与 —— 钉死了云端模型的会话显示「模型不可用」，
+      // 不偷偷把内容发出去。
+      (!offline || isLoopbackUrl(baseUrl)),
   );
 }
 

@@ -59,6 +59,8 @@ TI Agent 提供自定义的 `web_search` 工具接入（如 DeepSeek、Brave、G
 
 TI Agent 也能反过来当别人的工具：设置 › MCP Server 里打开「对外提供本机 MCP 服务」，本机的 MCP 客户端（别的 Agent）就能把 TI Agent 当工具调 —— 跑一轮对话、按符号检索代码。服务只监听本机、请求要带令牌，默认关闭。
 
+不联网也能用：设置 › 通用 里打开「离线模式」，Agent 就只用你本机的推理服务，联网搜索、抓网页、内置浏览器的自动操作与更新检查一概不做。
+
 此外 TI Agent 还兼容大部分 Pi Packages 生态。可以安装 Pi 社区的 package（扩展、skills、提示模板），来源支持 npm、git 与本地目录；扩展与 TI Agent 同权限运行，安装前请确认来源可信。
 
 TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：通过 SSH 建立连接后，TI Agent 上传 helper runtime 维持本机与服务器之间的稳定通道，Agent 的读写与命令直接在服务器上执行，远端目录变化实时同步到文件树。远端文件可在应用内预览与下载。
