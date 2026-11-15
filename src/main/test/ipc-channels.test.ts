@@ -25,9 +25,15 @@ vi.mock('electron', () => ({
 import { registerBackupIpc } from '../backup';
 import { registerCacheIpc } from '../cache';
 import { registerConsentIpc } from '../consent';
+import { registerUsageIpc } from '../usage';
 import { backup } from '../../preload/backup';
 import { cache } from '../../preload/cache';
 import { consent } from '../../preload/consent';
+import { usage } from '../../preload/usage';
+
+// 本机占用要问内核会话目录与工作目录，这两个都碰真机环境，测试里换掉。
+vi.mock('../agent/pi', () => ({ piSessionsDir: () => '' }));
+vi.mock('../storage', () => ({ storageDirectory: () => '' }));
 
 beforeEach(() => {
   state.handles.clear();
@@ -80,4 +86,12 @@ it('缓存占用与清理：主进程注册的通道名与界面发出的完全�
 
   await cache.clearItem('repo-index');
   expect(state.invoke).toHaveBeenLastCalledWith('cache:clear-item', 'repo-index');
+});
+
+it('本机占用：主进程注册的通道名与界面发出的完全一致', async () => {
+  registerUsageIpc();
+  expect([...state.handles.keys()]).toEqual(['usage:local']);
+
+  await usage.local();
+  expect(state.invoke).toHaveBeenLastCalledWith('usage:local');
 });

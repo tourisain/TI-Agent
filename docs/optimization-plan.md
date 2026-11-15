@@ -280,7 +280,7 @@ toast 出口是统一的（`src/renderer/app/toasts.tsx`，4 条上限、`errorT
 **38. 无界增长：会话私有目录、索引缓存、渲染层 Map**
 
 - `src/main/agent/session.ts:1059-1079` 的 `deleteSession()` 只删 DB 行与 JSONL，**不删** `storage/chat-sessions/<id>` → 随会话数线性增长。
-- `src/main/agent/repo-index.ts:45-49` 的 `userData/cache/repo-index/<hash>.json` 只增不减，只有手动清缓存（`src/main/cache.ts:130-143`）。
+- `src/main/agent/repo-index.ts:45-49` 的 `userData/agent-cache/repo-index/<hash>.json` 现在有份数与字节两道闸（2.61.0），不再只增不减。
 - `src/renderer/content/preview/PreviewTab.tsx:49` 的 `scrollMemory` Map 只 get/set，从不删。
 - `src/renderer/sessions/store.ts:20` 的 `chats` 存每个打开过的会话的全部消息，只在用户手动删会话时才清。
   **做法**：删会话时一并删私有目录；索引缓存加自动淘汰；scrollMemory 在标签关闭时 delete；chats 只留当前打开的。

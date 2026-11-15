@@ -10,7 +10,8 @@ vi.mock('electron', () => ({
   app: { getPath: () => root, getVersion: () => '0.0.0' },
 }));
 
-import { repoIndex, searchIndex } from '../repo-index';
+import { cacheFilesToRemove, repoIndex, searchIndex } from '../repo-index';
+import { repoIndexCacheDirectory } from '../../cache-dir';
 import { renderOverview } from '../project-overview';
 
 let cwd: string;
@@ -90,9 +91,7 @@ describe('仓库索引', () => {
       const cached = JSON.parse(
         readFileSync(
           join(
-            root,
-            'cache',
-            'repo-index',
+            repoIndexCacheDirectory(),
             `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
           ),
           'utf8',
@@ -110,9 +109,7 @@ describe('仓库索引', () => {
     write('src/a.ts', 'export class Widget {}\n');
     await repoIndex(cwd, ['src/a.ts']);
     const cacheFile = join(
-      root,
-      'cache',
-      'repo-index',
+      repoIndexCacheDirectory(),
       `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
     );
     expect(existsSync(cacheFile)).toBe(true);
@@ -129,9 +126,7 @@ describe('仓库索引', () => {
     write('src/a.ts', 'export class Widget {}\n');
     await repoIndex(cwd, ['src/a.ts']);
     const cacheFile = join(
-      root,
-      'cache',
-      'repo-index',
+      repoIndexCacheDirectory(),
       `${createHash('sha256').update(cwd).digest('hex').slice(0, 16)}.json`,
     );
     write('src/a.ts', 'export class Gadget {}\n');
@@ -164,5 +159,27 @@ describe('跨文件检索', () => {
   it('空查询不返回任何东西', async () => {
     const index = await repoIndex(cwd, []);
     expect(searchIndex(index, '   ')).toHaveLength(0);
+  });
+});
+
+describe('缓存裁剪', () => {
+  const file = (name: string, size: number, mtime: number) => ({ path: name, size, mtime });
+
+  it('份数超了删最旧的，最新的那份留着', () => {
+    const files = [file('a', 10, 1), file('b', 10, 2), file('c', 10, 3)];
+    expect(cacheFilesToRemove(files, 2, 10_000)).toEqual(new Set(['a']));
+  });
+
+  it('字节超了先删最旧的，最新的那份永远留着', () => {
+    const files = [file('a', 100, 1), file('b', 100, 2), file('c', 100, 3)];
+    // 三份共 300 字节，上限 250：砍掉最旧的 a 就够了。
+    expect(cacheFilesToRemove(files, 50, 250)).toEqual(new Set(['a']));
+    // 上限 100：b 也得砍，最新的 c 单独留着（它可能是刚写的）。
+    expect(cacheFilesToRemove(files, 50, 100)).toEqual(new Set(['a', 'b']));
+  });
+
+  it('没超上限就一个都不删', () => {
+    const files = [file('a', 10, 1), file('b', 10, 2)];
+    expect(cacheFilesToRemove(files, 50, 10_000)).toEqual(new Set());
   });
 });

@@ -119,3 +119,11 @@ it('有文件删不掉时如实回报 blocked', async () => {
   expect(result.freed).toBe(0);
   expect(existsSync(join(state.root, 'Cache'))).toBe(true);
 });
+
+it('仓库索引缓存也算进占用，清掉后如实报告释放了多少', async () => {
+  write(join(state.root, 'agent-cache', 'repo-index', 'abc.json'), 1500);
+  await expect(cacheSize()).resolves.toBe(5000);
+  const result = await clearCaches();
+  expect(result.freed).toBe(5000);
+  await expect(cacheSize()).resolves.toBe(0);
+});

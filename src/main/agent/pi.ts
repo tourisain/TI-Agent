@@ -65,7 +65,8 @@ export function piAgentDir(): string {
   return join(app.getPath('userData'), 'pi');
 }
 
-function piSessionsDir(): string {
+/** 会话文件目录：内核把每个会话的完整正文写成 JSONL 放在这里。 */
+export function piSessionsDir(): string {
   return join(piAgentDir(), 'sessions');
 }
 

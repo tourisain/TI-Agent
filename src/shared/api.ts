@@ -13,6 +13,7 @@ import type { RemoteApi } from './remotes';
 import type { SearchApi } from './search';
 import type { SessionApi } from './session';
 import type { SettingsApi } from './settings';
+import type { UsageApi } from './usage';
 export type {
   AgentCapabilityView,
   CapabilityApi,
@@ -57,6 +58,8 @@ export interface TiAgentApi {
   readonly backup: BackupApi;
   /** 设置 › 通用 底部的缓存占用与清理。 */
   readonly cache: CacheApi;
+  /** 设置 › 通用 里的本机占用（内存与磁盘）。 */
+  readonly usage: UsageApi;
   readonly llm: LlmApi;
   readonly chat: ChatApi;
   readonly media: MediaApi;
@@ -76,6 +79,7 @@ export interface TiAgentApi {
 export type { WindowState, TrayAction, WindowApi } from './window';
 export type { BackupApi, BackupResult } from './backup';
 export type { CacheApi, CacheClearResult } from './cache';
+export type { UsageApi, LocalUsage, UsageDisk } from './usage';
 export type { ConsentApi, ConsentDocument } from './consent';
 
 export type {

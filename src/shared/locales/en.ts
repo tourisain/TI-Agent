@@ -1567,6 +1567,18 @@ export const en: Record<string, string> = {
     'While this is on, TI Agent no longer talks to services on the public internet: it uses your local inference service only, and web search, fetching pages, the built-in browser automation and update checks all stay off. Opening a web page yourself is not affected.',
   'settings.offlineModeRow':
     'A chat pinned to a cloud model shows "model unavailable" — the content is never quietly sent out.',
+  // 本机资源：内存与磁盘占用。
+  'settings.usageGroup': 'Local resources',
+  'settings.usageHint':
+    'Only what TI Agent itself uses: memory is all processes added up, disk is the app data and working directories on this machine.',
+  'settings.usageMemory': 'Memory usage',
+  'settings.usageMemoryHint': 'Across {{0}} processes; quitting the app frees it all.',
+  'settings.usageMemoryHintIdle': 'Quitting the app frees it all.',
+  'settings.usageRefresh': 'Recalculate',
+  'settings.usageAppData': 'App data folder',
+  'settings.usageWorkspace': 'Working directory',
+  'settings.usageSessions': 'Of which: chat history',
+  'settings.usageCalculating': 'Calculating…',
   'settings.routingFailoverTitle': 'Model service switched',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',

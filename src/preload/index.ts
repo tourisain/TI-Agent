@@ -17,6 +17,7 @@ import { settings } from './settings';
 import { tasks } from './tasks';
 import { timetable } from './timetable';
 import { todo } from './todo';
+import { usage } from './usage';
 import { media } from './media';
 import { voice } from './voice';
 import { terminal } from './terminal';
@@ -40,6 +41,7 @@ contextBridge.exposeInMainWorld('tiAgent', {
   consent,
   backup,
   cache,
+  usage,
   llm,
   chat,
   tasks,

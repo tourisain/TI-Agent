@@ -3,6 +3,7 @@ import { lstat, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CacheClearResult, CacheEntry } from '../shared/cache';
 import { checkWorkspaceSender } from './ipc';
+import { repoIndexCacheDirectory } from './cache-dir';
 
 /**
  * Chromium 的可再生缓存目录名单：本机实测占应用数据目录的 97%。按名字在每一层认，分区里真正
@@ -27,7 +28,7 @@ const logCacheNames = new Set(['Crashpad', 'logs']);
 export const cacheDirectoryNames = new Set([...chromiumCacheNames, ...logCacheNames]);
 
 /** 整棵目录的字节数；链接不跟（junction 也算链接，避免量到目录树外面去）。 */
-async function treeBytes(directory: string): Promise<number> {
+export async function treeBytes(directory: string): Promise<number> {
   let total = 0;
   for (const name of await readdir(directory)) {
     const path = join(directory, name);
@@ -131,10 +132,10 @@ function items(): CacheItem[] {
       id: 'repo-index',
       label: '仓库索引缓存',
       description: '代码检索用的符号索引，下次检索自动重建（重建要扫一遍项目）。',
-      size: async () => treeBytes(join(userData, 'cache', 'repo-index')).catch(() => 0),
+      size: async () => treeBytes(repoIndexCacheDirectory()).catch(() => 0),
       clear: async () => {
         try {
-          await rm(join(userData, 'cache', 'repo-index'), { recursive: true, force: true });
+          await rm(repoIndexCacheDirectory(), { recursive: true, force: true });
           return false;
         } catch {
           return true; // 删不掉（被占住）：如实回报，重启后可再清。
@@ -144,9 +145,10 @@ function items(): CacheItem[] {
   ];
 }
 
-/** 当前缓存占用（字节）：全部类目加起来。 */
-export function cacheSize(): Promise<number> {
-  return cacheBytes(app.getPath('userData'), cacheDirectoryNames);
+/** 当前缓存占用（字节）：全部类目加起来（含仓库索引，否则清掉了也不算数）。 */
+export async function cacheSize(): Promise<number> {
+  const entries = await listCacheItems();
+  return entries.reduce((sum, entry) => sum + entry.bytes, 0);
 }
 
 /** 各缓存类目的占用清单。 */

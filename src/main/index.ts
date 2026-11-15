@@ -13,6 +13,7 @@ import {
 import { registerTodoIpc } from './todo';
 import { registerBackupIpc } from './backup';
 import { registerCacheIpc } from './cache';
+import { registerUsageIpc } from './usage';
 import { registerConsentIpc } from './consent';
 import { join, dirname } from 'node:path';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -295,6 +296,7 @@ app
     registerConsentIpc();
     registerBackupIpc();
     registerCacheIpc();
+    registerUsageIpc();
     registerTimetableIpc();
     registerTasksIpc();
     registerMediaIpc();

@@ -3,7 +3,7 @@
 // 与 backup.ts 的手动导出同源（数据库快照 + 工作目录 + 技能），区别只有两点：
 //   1. 不弹框，落点固定在 <工作目录>/更新备份/<版本>-<时间>/；
 //   2. 失败不阻断更新 —— 备份是为了「万一」，不是为了卡住用户。
-import { cp, lstat, mkdir, readdir } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { app } from 'electron';
@@ -45,6 +45,29 @@ function backupFolderName(version: string, now: Date) {
   const date = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
   const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
   return `更新前备份 ${version} ${date} ${time}`;
+}
+
+/** 更新备份最多留几份：每份都含工作目录的完整拷贝，不裁剪迟早把磁盘吃满。 */
+const BACKUP_KEEP = 3;
+
+/** 删掉过老的备份：按修改时间从新到旧排，只留最近几份。 */
+async function pruneBackups(directory: string): Promise<void> {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const folders = await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map(async (entry) => ({
+          path: join(directory, entry.name),
+          mtime: (await stat(join(directory, entry.name))).mtimeMs,
+        })),
+    );
+    folders.sort((a, b) => b.mtime - a.mtime);
+    for (const old of folders.slice(BACKUP_KEEP))
+      await rm(old.path, { recursive: true, force: true });
+  } catch {
+    // 裁剪失败不影响这次更新：多留几份只是占地方。
+  }
 }
 
 /**
@@ -109,6 +132,8 @@ export async function backupBeforeUpdate(version: string): Promise<UpdateBackupR
         skipped.push('技能');
       }
     }
+    // 备份好了才裁旧的：先留后删，裁剪出错也还有新的一份在。
+    await pruneBackups(backups);
     return { status: 'saved', path: destination, skipped };
   } catch (error) {
     return {

@@ -19,9 +19,9 @@ import {
 } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { app } from 'electron';
 import { join } from 'node:path';
 import { excluded, projectFilePaths } from './changes';
+import { repoIndexCacheDirectory } from '../cache-dir';
 import { LANGUAGE_BY_EXTENSION, IDENTIFIER_LIKE, STOP_WORDS } from './analysis-rules';
 import { analyzeFiles } from './analysis';
 
@@ -53,7 +53,7 @@ const WORKER_BATCH = 128;
 /** 索引缓存目录：按项目路径散列分文件，换项目不互相覆盖。 */
 function cachePath(root: string): string {
   const key = createHash('sha256').update(root).digest('hex').slice(0, 16);
-  return join(app.getPath('userData'), 'cache', 'repo-index', `${key}.json`);
+  return join(repoIndexCacheDirectory(), `${key}.json`);
 }
 
 function stampOf(path: string, mtimeMs: number, size: number): string {
@@ -215,20 +215,65 @@ async function scanFiles(
 /** 索引缓存最多留这么多份：每份都是全量符号表，项目多了会一直涨。 */
 const CACHE_FILES_LIMIT = 50;
 
-/** 缓存写多之后删最旧的：只增不减的缓存迟早把磁盘吃满。 */
-function pruneCacheFiles(directory: string): void {
-  const files = readdirSync(directory)
-    .filter((name) => name.endsWith('.json'))
-    .map((name) => ({ name, mtime: statSync(join(directory, name)).mtimeMs }))
-    .sort((a, b) => a.mtime - b.mtime);
-  for (const file of files.slice(0, Math.max(0, files.length - CACHE_FILES_LIMIT)))
-    rmSync(join(directory, file.name), { force: true });
+/**
+ * 缓存目录的总字节上限：份数上限管不住大文件（一份符号表、向量表都可能几 MB）。
+ * shortcut: 64 MB，超了先删最旧的；真嫌不够用就调这里。
+ */
+const CACHE_BYTES_LIMIT = 64 * 1024 * 1024;
+
+/** 一份缓存文件的大小与时间。 */
+export interface CacheFileInfo {
+  path: string;
+  size: number;
+  mtime: number;
+}
+
+/**
+ * 挑出该删的缓存文件：份数与字节两道闸，最新的那份永远留着（可能刚写进去）。
+ * 纯函数 —— 上限当参数传，好测。
+ */
+export function cacheFilesToRemove(
+  files: CacheFileInfo[],
+  filesLimit: number,
+  bytesLimit: number,
+): Set<string> {
+  const sorted = [...files].sort((a, b) => a.mtime - b.mtime);
+  const newest = sorted[sorted.length - 1];
+  const kept = new Set(sorted.slice(-filesLimit).map((file) => file.path));
+  let keptBytes = sorted.reduce((sum, file) => (kept.has(file.path) ? sum + file.size : sum), 0);
+  for (const file of sorted) {
+    if (keptBytes <= bytesLimit) break;
+    if (!kept.has(file.path) || file.path === newest?.path) continue;
+    kept.delete(file.path);
+    keptBytes -= file.size;
+  }
+  return new Set(sorted.filter((file) => !kept.has(file.path)).map((file) => file.path));
+}
+
+/**
+ * 缓存写多之后删最旧的：只增不减的缓存迟早把磁盘吃满。
+ * 份数与字节两道闸，最新的那份永远留着（可能刚写进去）。
+ */
+export function pruneCacheFiles(directory: string): void {
+  try {
+    const files = readdirSync(directory)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => {
+        const path = join(directory, name);
+        const stat = statSync(path);
+        return { path, mtime: stat.mtimeMs, size: stat.size };
+      });
+    for (const path of cacheFilesToRemove(files, CACHE_FILES_LIMIT, CACHE_BYTES_LIMIT))
+      rmSync(path, { force: true });
+  } catch {
+    // 裁剪失败就让它留着：多几份缓存只是占地方，删错了才是事。
+  }
 }
 
 /** 写索引缓存。 */
 function writeCache(path: string, index: RepoIndex): void {
   try {
-    const directory = join(app.getPath('userData'), 'cache', 'repo-index');
+    const directory = repoIndexCacheDirectory();
     mkdirSync(directory, { recursive: true });
     writeFileSync(path, JSON.stringify(index));
     pruneCacheFiles(directory);

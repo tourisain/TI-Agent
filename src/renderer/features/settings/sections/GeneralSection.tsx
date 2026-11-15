@@ -20,6 +20,7 @@ import { errorTitle, showToast } from '../../../app/toasts';
 import { useChatPreferences } from '../../../app/chat-preferences';
 import { SystemNotifications } from './SystemNotifications';
 import { CacheUsage } from './CacheUsage';
+import { ResourceUsage } from './ResourceUsage';
 import { SandboxSection } from './SandboxSection';
 import { ExperimentSection } from './ExperimentSection';
 import { UpdateControl } from '../UpdateControl';
@@ -383,6 +384,7 @@ export function GeneralSection() {
       <UpdateControl />
       <ExperimentSection />
       <CacheUsage />
+      <ResourceUsage />
     </div>
   );
 }

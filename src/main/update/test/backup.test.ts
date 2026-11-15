@@ -1,7 +1,16 @@
 // 更新前自动备份：备份目录不能复制进自己（无限递归），失败不能阻断更新。
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ root: '', workspace: '', userData: '' }));
@@ -55,4 +64,20 @@ it('备份失败时如实上报，不抛错（不能因为备份失败就装不�
   const result = await backupBeforeUpdate('2.3.0');
   expect(result.status).toBe('failed');
   expect(result.reason).toBeTruthy();
+});
+
+it('备份目录只留最近三份，旧的自动清掉', async () => {
+  const backups = join(state.workspace, '更新备份');
+  for (let index = 1; index <= 5; index += 1) {
+    const folder = join(backups, `更新前备份 2.2.0 2020-01-0${index}`);
+    mkdirSync(folder, { recursive: true });
+    const when = new Date(Date.UTC(2020, 0, index));
+    utimesSync(folder, when, when);
+  }
+  const result = await backupBeforeUpdate('2.3.0');
+  expect(result.status).toBe('saved');
+  const left = readdirSync(backups).filter((name) => statSync(join(backups, name)).isDirectory());
+  // 新的这份 + 两份较新的旧备份。
+  expect(left).toHaveLength(3);
+  expect(left).toContain(basename(result.path!));
 });

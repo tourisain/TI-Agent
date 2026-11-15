@@ -11,11 +11,12 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { app } from 'electron';
 import { savedSemanticEndpoint } from '../settings/prefs';
 import { isLoopbackUrl } from '../../shared/llm';
+import { repoIndexCacheDirectory } from '../cache-dir';
 import { offlineMode } from './offline';
 import type { RepoIndex } from './repo-index';
+import { pruneCacheFiles } from './repo-index';
 
 const EMBED_TIMEOUT_MS = 20_000;
 const RERANK_TIMEOUT_MS = 20_000;
@@ -52,7 +53,7 @@ export interface SemanticResult {
 /** 向量缓存与仓库索引放同一个目录，按项目路径散列分文件。 */
 function cachePath(root: string): string {
   const key = createHash('sha256').update(root).digest('hex').slice(0, 16);
-  return join(app.getPath('userData'), 'cache', 'repo-index', `${key}.vectors.json`);
+  return join(repoIndexCacheDirectory(), `${key}.vectors.json`);
 }
 
 /** 文件的语义摘要：路径 + 它定义的符号。仓库地图里就是这一行，嵌它不用额外读文件。 */
@@ -75,6 +76,8 @@ function writeCache(root: string, cache: VectorCache): void {
   const path = cachePath(root);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(cache), 'utf8');
+  // 向量表与索引表共用一个目录、一份配额：不跟着裁剪就会一直涨。
+  pruneCacheFiles(dirname(path));
 }
 
 /** 余弦相似度：长度不同就按短的那个算（不同模型的向量本来也不该混用）。 */
