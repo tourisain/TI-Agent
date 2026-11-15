@@ -27,6 +27,7 @@ export const session = {
     invoke('session:run-command', sessionId, name, args),
   setModel: (sessionId: string, providerId: string, model: string) =>
     invoke('session:set-model', sessionId, providerId, model),
+  clearModel: (sessionId: string) => invoke('session:clear-model', sessionId),
   setEffort: (sessionId: string, level: string) => invoke('session:set-effort', sessionId, level),
   setApprovalMode: (sessionId: string, mode: ApprovalMode) =>
     invoke('session:set-approval-mode', sessionId, mode),

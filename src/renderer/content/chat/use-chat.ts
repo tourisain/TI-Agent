@@ -335,9 +335,30 @@ export function useChat(
       providerName: provider.name,
       model,
       modelUnavailable: false,
+      // 用户手动选了＝钉死，这一档不再参与路由。
+      auto: false,
     });
     void tiAgent.session
       .setModel(sessionId, provider.id, model)
+      .then(() => refresh())
+      .catch((e) =>
+        showToast({ variant: 'error', title: errorTitle.switch, description: errorText(e) }),
+      );
+  };
+
+  // 回到自动模式：清掉钉死的模型，之后每轮由路由策略按端点状况挑。
+  const selectAuto = () => {
+    const tiAgent = window.tiAgent;
+    if (!tiAgent) return;
+    optimisticChat({
+      providerId: null,
+      providerName: null,
+      model: '',
+      modelUnavailable: false,
+      auto: true,
+    });
+    void tiAgent.session
+      .clearModel(sessionId)
       .then(() => refresh())
       .catch((e) =>
         showToast({ variant: 'error', title: errorTitle.switch, description: errorText(e) }),
@@ -379,6 +400,7 @@ export function useChat(
     compact,
     editLast,
     selectModel,
+    selectAuto,
     selectEffort,
     refresh,
   };

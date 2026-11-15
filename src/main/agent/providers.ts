@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { LlmProviderView, LlmVerifyResult } from '../../shared/api';
-import { isLoopbackUrl, authTokenFor } from '../../shared/llm';
+import { isLoopbackUrl, authTokenFor, type RoutingPolicy } from '../../shared/llm';
 import {
   LLM_MODEL_LIMIT,
   LLM_DEFAULT_CONTEXT_WINDOW,
@@ -108,6 +108,61 @@ export function llmProviders(): StoredLlmProvider[] {
 export function usableLlmProviders(providers = llmProviders()): StoredLlmProvider[] {
   return providers.filter(
     ({ enabled, apiKey, baseUrl }) => enabled && (apiKey || isLoopbackUrl(baseUrl)),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 路由策略与熔断：会话没显式选模型时按策略挑服务，端点刚失败过就短时间绕开它。
+// ---------------------------------------------------------------------------
+
+/** 端点刚失败过，短时间内不再选它（毫秒时间戳）。 */
+const unhealthyProviders = new Map<string, number>();
+const UNHEALTHY_TTL_MS = 60_000;
+
+export function markProviderUnhealthy(providerId: string): void {
+  unhealthyProviders.set(providerId, Date.now() + UNHEALTHY_TTL_MS);
+}
+
+export function isProviderUnhealthy(providerId: string): boolean {
+  const until = unhealthyProviders.get(providerId);
+  if (until === undefined) return false;
+  if (until <= Date.now()) {
+    unhealthyProviders.delete(providerId);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 路由候选：按策略给可用提供商排序。
+ *
+ * manual 保持原有顺序；本地优先把回环地址排前，云端优先反之。刚失败过的提供商往后排，
+ * 但全都失败过时仍然给全部候选 —— 宁可再试一次，也不要让用户无路可走。
+ */
+export function routeCandidates(
+  policy: RoutingPolicy,
+  providers = usableLlmProviders(),
+): StoredLlmProvider[] {
+  const local = providers.filter((provider) => isLoopbackUrl(provider.baseUrl));
+  const cloud = providers.filter((provider) => !isLoopbackUrl(provider.baseUrl));
+  const ordered =
+    policy === 'local-first'
+      ? [...local, ...cloud]
+      : policy === 'cloud-first'
+        ? [...cloud, ...local]
+        : providers;
+  const healthy = ordered.filter((provider) => !isProviderUnhealthy(provider.id));
+  return healthy.length ? healthy : ordered;
+}
+
+/**
+ * 这次失败是不是「换一家也许能成」：网络不通、限流、服务端错误。
+ *
+ * 模型名错、参数不合法这类 4xx 不算 —— 换一家也一样错，重试只是浪费时间。
+ */
+export function isTransientProviderFailure(text: string): boolean {
+  return /fetch failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|socket hang up|network error|timed out|timeout|too many requests|\b429\b|\b50[0234]\b/i.test(
+    text,
   );
 }
 

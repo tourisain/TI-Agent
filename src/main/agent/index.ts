@@ -41,6 +41,7 @@ import {
   recoverInterruptedSessions,
   revealSessionFile,
   runSessionCommand,
+  clearSessionModel,
   setSessionEffort,
   setSessionApprovalMode,
   setSessionModel,
@@ -207,6 +208,8 @@ export function registerAgentIpc() {
   sessionHandle('set-effort', (id, level) =>
     setSessionEffort(uuid.parse(id), z.string().min(1).max(16).parse(level)),
   );
+  // 取消钉死模型：回到自动模式，由路由策略按端点状况挑。
+  sessionHandle('clear-model', (id) => clearSessionModel(uuid.parse(id)));
   sessionHandle('set-approval-mode', (id, mode) =>
     setSessionApprovalMode(uuid.parse(id), z.enum(APPROVAL_MODES).parse(mode)),
   );

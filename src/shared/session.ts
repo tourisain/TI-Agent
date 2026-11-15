@@ -97,6 +97,8 @@ export interface WorkspaceChat {
   /** 会话的模型选择；从未选择过的会话沿用最近发过消息的会话。 */
   providerId: string | null;
   providerName: string | null;
+  /** 自动模式：模型由路由策略挑，没有被这个会话钉死。 */
+  auto?: boolean;
   /** AI 行为授权档位：AI 动手之前要不要先问用户。 */
   approvalMode: ApprovalMode;
   model: string;
@@ -149,6 +151,8 @@ export interface RunEvent {
   activeTool?: string;
   /** 冻结 diff 落盘失败；不改变 Agent 执行本身的完成状态。 */
   changesError?: string;
+  /** 需要用户知道的一句话（如「本地端点不通，已改用云端」）；界面据此提示。 */
+  notice?: string;
 }
 
 /** session:on-stream 载荷：流式增量只携带本轮正在生成的末条 assistant 消息，
@@ -216,6 +220,8 @@ export interface SessionApi {
   runCommand(sessionId: string, name: MainSessionCommand, args: string): Promise<WorkspaceChat>;
   /** 只改这个会话的模型；运行中的一轮照旧用原模型，下一轮生效。 */
   setModel(sessionId: string, providerId: string, model: string): Promise<WorkspaceChat>;
+  /** 取消钉死模型：回到自动模式，由路由策略按端点状况挑。 */
+  clearModel(sessionId: string): Promise<WorkspaceChat>;
   setEffort(sessionId: string, level: string): Promise<WorkspaceChat>;
   /** 只改这个会话的 AI 行为授权档位；下一轮立刻生效。 */
   setApprovalMode(sessionId: string, mode: ApprovalMode): Promise<WorkspaceChat>;

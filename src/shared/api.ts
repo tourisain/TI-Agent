@@ -142,8 +142,9 @@ export type {
   LlmVerifyInput,
   LlmVerifyResult,
   LlmApi,
+  RoutingPolicy,
 } from './llm';
-export { isLoopbackUrl, authTokenFor, LOCAL_ENDPOINT_HINTS } from './llm';
+export { isLoopbackUrl, authTokenFor, LOCAL_ENDPOINT_HINTS, ROUTING_POLICIES } from './llm';
 
 export type { GlobalSearchResult, SearchApi } from './search';
 

@@ -109,6 +109,8 @@ function ChatComposerArea({
         onCompact={chatState.compact}
         onEffortSelect={chatState.selectEffort}
         onModelSelect={chatState.selectModel}
+        onModelAuto={chatState.selectAuto}
+        auto={chat?.auto ?? false}
         onRemoveAttachment={chatState.removeAttachment}
         contextUsage={chat?.contextUsage ?? null}
         onSend={() => void chatState.send(references)}

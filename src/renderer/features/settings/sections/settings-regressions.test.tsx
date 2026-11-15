@@ -34,6 +34,22 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * 渲染模型供应商区。
+ *
+ * 这一区还会读路由策略：这些用例只关心提供商，给个默认的「手动」策略即可。
+ */
+const renderLlm = async () => {
+  window.tiAgent = {
+    ...window.tiAgent,
+    settings: {
+      getRoutingPolicy: async () => 'manual' as const,
+      setRoutingPolicy: async (policy: 'manual') => policy,
+    },
+  } as unknown as TiAgentApi;
+  await act(async () => root.render(<LlmSection />));
+};
+
 it('登录项等待系统批准时保持关闭、说明原因，批准后可重试开启', async () => {
   const message = '请在 macOS「系统设置 › 通用 › 登录项」中允许 TI Agent，然后返回重试。';
   const setOpenAtLogin = vi.fn().mockRejectedValueOnce(new Error(message)).mockResolvedValue(true);
@@ -119,7 +135,7 @@ it('searches detected models before adding one and saves per-model settings', as
       },
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   await act(async () => button('添加模型').click());
   await fill(document.querySelector<HTMLInputElement>('[aria-label="搜索或输入模型 ID"]')!, 'gpt');
   expect(document.querySelector('[aria-label="添加模型 claude-a"]')).toBeNull();
@@ -171,7 +187,7 @@ it('discards model detection results after the API address changes', async () =>
         }),
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   await act(async () => button('检测模型').click());
   await fill(
     container.querySelector<HTMLInputElement>('input[type="url"]')!,
@@ -201,7 +217,7 @@ it('caps model import at 64 and reports the omitted count', async () => {
       }),
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   await act(async () => button('检测模型').click());
   await act(async () => button('一键导入').click());
   expect(container.querySelectorAll('[aria-label^="编辑模型 "]')).toHaveLength(64);
@@ -229,7 +245,7 @@ it('keeps the current provider and its draft when an earlier save finishes', asy
         }),
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   // 编辑态即时保存：名称失焦触发保存并挂起，此时切换提供商并输入草稿。
   const nameA = container.querySelector<HTMLInputElement>('input')!;
   await act(async () => nameA.focus());
@@ -268,7 +284,7 @@ it('adopts the versioned API base discovered while creating a provider', async (
       },
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   await act(async () => button('添加提供商').click());
   await fill(
     container.querySelector<HTMLInputElement>('input[type="url"]')!,
@@ -304,7 +320,7 @@ it('rewrites an existing provider to the API base the service actually serves', 
       }),
     },
   } as unknown as TiAgentApi;
-  await act(async () => root.render(<LlmSection />));
+  await renderLlm();
   await act(async () => button('检测模型').click());
   // 沿用已存密钥即可，改地址不再要求重填，所以编辑态也直接校正到位。
   expect(container.querySelector<HTMLInputElement>('input[type="url"]')!.value).toBe(

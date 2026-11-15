@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { RunEvent, RunStatus } from '../../shared/api';
+import { t } from '../app/i18n';
+import { showToast } from '../app/toasts';
 
 // Run 状态镜像：按 sessionId 归并 session:on-run-event，供导航行徽标与 ChatTab 共用；
 // 只订阅，不发起执行。
@@ -41,7 +43,16 @@ interface RunsState {
 
 export const useRuns = create<RunsState>((set) => ({
   bySession: {},
-  apply: (event) => set((state) => ({ bySession: applyRunEvent(state.bySession, event) })),
+  apply: (event) => {
+    // 需要用户知道的一句话（如换了模型服务）：浮窗提示，别只埋在状态里。
+    if (event.notice)
+      showToast({
+        variant: 'neutral',
+        title: t('settings.routingFailoverTitle', '已切换模型服务'),
+        description: event.notice,
+      });
+    set((state) => ({ bySession: applyRunEvent(state.bySession, event) }));
+  },
   markSeen: (sessionId) =>
     set((state) => {
       const run = state.bySession[sessionId];

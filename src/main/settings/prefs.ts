@@ -20,6 +20,7 @@ import {
 import { CODE_FONTS, DEFAULT_CODE_FONT, DEFAULT_UI_FONT, UI_FONTS } from '../../shared/fonts';
 import { getDatabase } from '../database';
 import type { SandboxTier } from '../../shared/permissions';
+import type { RoutingPolicy } from '../../shared/llm';
 import type { VoicePolishMode, VoicePolishSettings } from '../../shared/voice';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
@@ -475,6 +476,27 @@ export function savedSandboxTier(): SandboxTier {
 export function setSandboxTier(tier: unknown): SandboxTier {
   const value = sandboxTierSchema.parse(tier);
   writeSetting('sandbox-tier', value);
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// 路由策略（设置 › 模型供应商）：会话没显式选模型时按什么顺序挑模型服务。
+// ---------------------------------------------------------------------------
+
+export const routingPolicySchema = z.enum([
+  'manual',
+  'local-first',
+  'cloud-first',
+] satisfies readonly RoutingPolicy[]);
+
+/** 键缺失或数据损坏都回退默认策略（手动，不自动换服务）。 */
+export function savedRoutingPolicy(): RoutingPolicy {
+  return routingPolicySchema.catch('manual').parse(readSetting('routing-policy'));
+}
+
+export function setRoutingPolicy(policy: unknown): RoutingPolicy {
+  const value = routingPolicySchema.parse(policy);
+  writeSetting('routing-policy', value);
   return value;
 }
 

@@ -6,10 +6,13 @@ import {
   type StoredLlmConfig,
 } from '../../credentials';
 import {
+  isTransientProviderFailure,
   listLlmProviders,
+  markProviderUnhealthy,
   modelListEndpoints,
   parseModelList,
   removeLlmProvider,
+  routeCandidates,
   saveLlmProvider,
   setLlmProviderEnabled,
   usableLlmProviders,
@@ -18,6 +21,7 @@ import {
 } from '../providers';
 import { MockOpenAiServer, mockFrames } from './mock-openai-server';
 import { isLoopbackUrl } from '../../../shared/llm';
+import type { StoredLlmProvider } from '../../credentials';
 
 vi.mock('../../credentials', () => ({
   CredentialDecryptionError: class extends Error {},
@@ -419,6 +423,61 @@ describe('verifyLlm', () => {
     const result = await verifyLlm(verifyInput);
     expect(result.ok).toBe(false);
     expect(result.message).toContain('无法连接');
+  });
+});
+
+describe('路由策略与熔断', () => {
+  const local: StoredLlmProvider = {
+    id: 'local',
+    name: '本机',
+    baseUrl: 'http://127.0.0.1:9931/v1',
+    apiKey: '',
+    models: ['local-model'],
+    presetId: null,
+    enabled: true,
+  };
+  const cloud: StoredLlmProvider = {
+    id: 'cloud',
+    name: '云端',
+    baseUrl: 'https://api.example.com/v1',
+    apiKey: 'test-only',
+    models: ['cloud-model'],
+    presetId: null,
+    enabled: true,
+  };
+
+  it('本地优先把回环地址排前，云端优先反之，手动保持原序', () => {
+    expect(routeCandidates('local-first', [cloud, local]).map(({ id }) => id)).toEqual([
+      'local',
+      'cloud',
+    ]);
+    expect(routeCandidates('cloud-first', [local, cloud]).map(({ id }) => id)).toEqual([
+      'cloud',
+      'local',
+    ]);
+    expect(routeCandidates('manual', [cloud, local]).map(({ id }) => id)).toEqual([
+      'cloud',
+      'local',
+    ]);
+  });
+
+  it('刚失败过的端点在熔断期内被跳过；全都失败过时仍然给全部候选', () => {
+    markProviderUnhealthy('cloud');
+    expect(routeCandidates('local-first', [cloud, local]).map(({ id }) => id)).toEqual(['local']);
+    markProviderUnhealthy('local');
+    // 全都失败过时仍然给全部候选（按策略顺序）——宁可再试一次，也不让用户无路可走。
+    expect(routeCandidates('local-first', [cloud, local]).map(({ id }) => id)).toEqual([
+      'local',
+      'cloud',
+    ]);
+  });
+
+  it('网络级失败算可重试，模型名错这类 4xx 不算', () => {
+    expect(isTransientProviderFailure('fetch failed')).toBe(true);
+    expect(isTransientProviderFailure('connect ECONNREFUSED 127.0.0.1:9931')).toBe(true);
+    expect(isTransientProviderFailure('HTTP 429 too many requests')).toBe(true);
+    expect(isTransientProviderFailure('模型不存在（HTTP 404）')).toBe(false);
+    expect(isTransientProviderFailure('模型不支持该参数（HTTP 400）')).toBe(false);
   });
 });
 

@@ -25,7 +25,13 @@ import type {
 import { parseChatBlocks, stripChatImageTokens } from '../../shared/chat-input';
 import { getDatabase } from '../database';
 import { storageDirectory } from '../storage';
-import { llmProviders, usableLlmProviders } from './providers';
+import {
+  llmProviders,
+  usableLlmProviders,
+  routeCandidates,
+  markProviderUnhealthy,
+  isTransientProviderFailure,
+} from './providers';
 import { openPiSession, resolveModel, type SessionModel } from './pi';
 import { COMPACTION_INSTRUCTIONS } from './rules';
 import { llmModelSettings } from '../../shared/llm-presets';
@@ -54,6 +60,7 @@ import {
   experimentEnabled,
   getContextBudget,
   savedSandboxTier,
+  savedRoutingPolicy,
 } from '../settings/prefs';
 import { savedPricing, sessionCost } from '../settings/pricing';
 import { readChatAttachment, readChatMediaBytes, releaseChatAttachments } from './media';
@@ -99,6 +106,8 @@ interface Live {
   providerId: string;
   /** 当前会话的模型 id：算花费时按它查价格表。 */
   model: string;
+  /** 自动模式：模型由路由策略挑，端点不通时可以换一家重试。 */
+  auto: boolean;
   /** 当前 Run（ask 进行中）；空闲为 undefined。 */
   run?: { id: string; tool?: string; cancelled?: boolean; done: Promise<void> };
   unsubscribe: () => void;
@@ -309,13 +318,21 @@ type ModelChoice =
       model: string;
       effort: string | null;
     }
-  | { kind: 'ready'; selection: SessionModel; effortLevels: string[]; stored: boolean };
+  | {
+      kind: 'ready';
+      selection: SessionModel;
+      effortLevels: string[];
+      stored: boolean;
+      /** 自动模式：模型由路由策略挑，没有被会话钉死（端点不通时可以换一家）。 */
+      auto: boolean;
+    };
 
 function readyChoice(
   provider: StoredLlmProvider,
   model: string,
   effort: string | null,
   stored: boolean,
+  auto = false,
 ): ModelChoice {
   const settings = llmModelSettings(provider, model);
   // 档位：用户手勾的优先，没勾过就按模型目录给该模型真实支持的档位。
@@ -330,10 +347,15 @@ function readyChoice(
     },
     effortLevels,
     stored,
+    auto,
   };
 }
 
-/** 会话自己的选择优先；从未选过的沿用最近发过消息的会话，那个也用不了时取第一个可用提供商的首个模型。 */
+/**
+ * 会话自己的选择优先；显式选过模型的会话不参与路由（用户点过就是钉死的）。
+ * 没显式选过的：手动策略沿用最近发过消息的会话，那个也用不了时取第一个可用提供商的首个模型；
+ * 本地优先 / 云端优先按策略排序后取第一个可用端点。
+ */
 function modelChoice(meta: SessionRow): ModelChoice {
   const providers = llmProviders();
   const usable = usableLlmProviders(providers);
@@ -348,6 +370,11 @@ function modelChoice(meta: SessionRow): ModelChoice {
       model: meta.model,
       effort: meta.effort,
     };
+  }
+  const policy = savedRoutingPolicy();
+  if (!meta.provider_id && policy !== 'manual') {
+    const [first] = routeCandidates(policy, usable);
+    return first ? readyChoice(first, first.models[0]!, null, false, true) : { kind: 'none' };
   }
   const recent = getDatabase()
     .prepare(
@@ -371,6 +398,7 @@ function modelView(choice: ModelChoice) {
       modelUnavailable: false,
       effortLevels: choice.effortLevels,
       effort: choice.selection.effort,
+      auto: choice.auto,
     };
   if (choice.kind === 'unavailable')
     return {
@@ -403,7 +431,9 @@ async function ensureLive(id: string): Promise<Live> {
     throw new Error('这个会话的模型已停用或被移除，请在输入框里另选模型');
   const { selection } = choice;
   // 沿用来的选择在会话开始使用时写下，之后别的会话换模型不再影响它。
-  if (!choice.stored) storeModel(id, selection.provider.id, selection.model, selection.effort);
+  // 自动模式不写死：模型由路由策略挑，每轮按当时的端点状况重新选。
+  if (!choice.stored && !choice.auto)
+    storeModel(id, selection.provider.id, selection.model, selection.effort);
   const cwd = sessionCwd(meta.project_id, meta.cwd);
   const environment = agentEnvironment();
   // 打开前先修会话文件：断电或被杀留下的尾部半截会让内核静默丢掉最后一条消息。
@@ -447,6 +477,7 @@ async function ensureLive(id: string): Promise<Live> {
     cwd,
     providerId: selection.provider.id,
     model: selection.model,
+    auto: choice.auto,
     unsubscribe: () => {},
   };
   entry.unsubscribe = session.subscribe((event) => onEvent(id, entry, event));
@@ -994,6 +1025,7 @@ function runEvent(
   activeTool?: string,
   finishedRunId?: string,
   changesError?: string,
+  notice?: string,
 ) {
   const entry = live.get(sessionId);
   send('session:on-run-event', {
@@ -1002,6 +1034,7 @@ function runEvent(
     status,
     activeTool,
     ...(changesError ? { changesError } : {}),
+    ...(notice ? { notice } : {}),
   });
 }
 
@@ -1168,6 +1201,75 @@ const imageMime: Record<string, string> = {
   webp: 'image/webp',
 };
 
+/**
+ * 每轮开头按路由策略校准这个会话用的服务。
+ *
+ * 策略在设置里改完就该生效，不必等会话重建：自动模式的会话每轮重排一次候选，
+ * 本地优先就真的先走本地；刚失败过的端点在熔断期内被跳过。
+ */
+async function syncRouting(entry: Live): Promise<void> {
+  if (!entry.auto) return;
+  const policy = savedRoutingPolicy();
+  if (policy === 'manual') return;
+  const [next] = routeCandidates(policy);
+  const model = next?.models[0];
+  if (!next || !model || next.id === entry.providerId) return;
+  const resolved = await resolveModel({ provider: next, model, effort: null }, getContextBudget());
+  await entry.session.setModel(resolved.model);
+  entry.session.setThinkingLevel(resolved.thinking);
+  entry.providerId = next.id;
+  entry.model = model;
+}
+
+/**
+ * 端点不通时换一家重试一次。
+ *
+ * 只在自动模式（模型由路由策略挑）下换：用户在输入框里显式选过的服务是钉死的，不该被策略顶掉。
+ * 换之前把失败那条回复从会话分支里退掉，重发同一条消息不会在历史里出现两次。
+ */
+async function failoverToNextProvider(
+  sessionId: string,
+  entry: Live,
+  prompt: string,
+  images: ImageContent[],
+  reason: string,
+): Promise<boolean> {
+  const policy = savedRoutingPolicy();
+  if (policy === 'manual') return false;
+  const failed = entry.providerId;
+  const failedName = llmProviders().find(({ id }) => id === failed)?.name ?? failed;
+  markProviderUnhealthy(failed);
+  const next = routeCandidates(policy).find((provider) => provider.id !== failed);
+  const nextModel = next?.models[0];
+  if (!next || !nextModel) return false;
+  // 退回到用户消息之前：重发同一条消息不留下两条。
+  const branch = entry.session.sessionManager.getBranch();
+  const lastUser = [...branch]
+    .reverse()
+    .find((item) => item.type === 'message' && item.message.role === 'user');
+  if (lastUser?.parentId) entry.session.sessionManager.branch(lastUser.parentId);
+  else entry.session.sessionManager.resetLeaf();
+  entry.session.agent.state.messages = entry.session.sessionManager.buildSessionContext().messages;
+  const resolved = await resolveModel(
+    { provider: next, model: nextModel, effort: null },
+    getContextBudget(),
+  );
+  await entry.session.setModel(resolved.model);
+  entry.session.setThinkingLevel(resolved.thinking);
+  entry.providerId = next.id;
+  entry.model = nextModel;
+  await entry.session.prompt(prompt, images.length ? { images } : undefined);
+  runEvent(
+    sessionId,
+    'running',
+    undefined,
+    undefined,
+    undefined,
+    `「${next.name}」接替「${failedName}」处理了这次请求（原因：${reason}）。`,
+  );
+  return true;
+}
+
 /** 一轮对话：文本直接入上下文，文档附件仅传本地引用，由 skill 按需解析。 */
 export async function askSession(id: string, input: ChatAskInput): Promise<WorkspaceChat> {
   const entry = await ensureLive(id);
@@ -1289,13 +1391,28 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
     }
     // 只看本轮新产生的回复：扩展命令可能一条消息都不发，不能拿上一轮的结果来判本轮成败。
     const priorCount = entry.session.messages.length;
+    // 策略每轮生效：改过设置不必等会话重建。
+    if (!run.cancelled) await syncRouting(entry);
     if (run.cancelled) status = 'stopped';
     else if (extensionCommand(entry.session, userText))
       // 扩展命令与 prompt 模板要以 `/name` 开头才认得：去掉 TI Agent 的 meta 前缀原样交给 Pi，
       // 命令由扩展处理（可能根本不发消息），模板由 Pi 展开后照常进入对话。
       await entry.session.prompt(userText, images.length ? { images } : undefined);
     else await entry.session.prompt(prompt, images.length ? { images } : undefined);
-    const last = entry.session.messages.slice(priorCount).findLast((m) => m.role === 'assistant');
+    let last = entry.session.messages.slice(priorCount).findLast((m) => m.role === 'assistant');
+    // 端点不通时的降级：只在本轮第一个请求就失败、且还没跑过工具时换一家重试一次。
+    // 跑过工具就不换 —— 重发会让已经执行过的副作用再来一遍。
+    if (
+      last?.role === 'assistant' &&
+      last.stopReason === 'error' &&
+      entry.auto &&
+      isTransientProviderFailure(last.errorMessage ?? '') &&
+      !entry.session.messages.slice(priorCount).some((m) => m.role === 'toolResult')
+    ) {
+      if (await failoverToNextProvider(id, entry, prompt, images, last.errorMessage ?? '')) {
+        last = entry.session.messages.slice(priorCount).findLast((m) => m.role === 'assistant');
+      }
+    }
     if (run.cancelled || (last?.role === 'assistant' && last.stopReason === 'aborted'))
       status = 'stopped';
     else if (last?.role === 'assistant' && last.stopReason === 'error') status = 'failed';
@@ -1479,6 +1596,20 @@ export async function setSessionModel(
   return snapshot(id);
 }
 
+/**
+ * 取消钉死模型：回到自动模式，之后每轮由路由策略按端点状况挑。
+ * 用户在输入框里显式选过模型时，这一档就是「我不管策略，就用这个」。
+ */
+export async function clearSessionModel(id: string): Promise<WorkspaceChat> {
+  row(id);
+  getDatabase()
+    .prepare('UPDATE sessions SET provider_id=NULL, model=NULL, effort=NULL WHERE id=?')
+    .run(id);
+  await applySelection(id);
+  publish(id);
+  return snapshot(id);
+}
+
 export async function setSessionEffort(id: string, level: string): Promise<WorkspaceChat> {
   const choice = modelChoice(row(id));
   if (choice.kind !== 'ready') throw new Error('请先为这个会话选择可用的模型');
@@ -1505,4 +1636,6 @@ async function applySelection(id: string) {
   entry.session.setThinkingLevel(thinking);
   entry.providerId = choice.selection.provider.id;
   entry.model = choice.selection.model;
+  // 手动选过模型＝钉死：这一档不再参与路由，端点不通也不换。
+  entry.auto = choice.auto;
 }

@@ -1,6 +1,7 @@
 import type { KeybindingOverrides } from './keybindings';
 import type { FontFamilyFiles } from './fonts';
 import type { AuditEvent, KernelSandboxView, KernelTier, SandboxTier } from './permissions';
+import type { RoutingPolicy } from './llm';
 import type { VoicePolishSettings } from './voice';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -136,6 +137,9 @@ export interface SettingsApi {
   /** 执行权限档位（命令与文件读写的管控强度）。 */
   getSandboxTier(): Promise<SandboxTier>;
   setSandboxTier(tier: SandboxTier): Promise<SandboxTier>;
+  /** 路由策略：会话没显式选模型时按什么顺序挑模型服务。 */
+  getRoutingPolicy(): Promise<RoutingPolicy>;
+  setRoutingPolicy(policy: RoutingPolicy): Promise<RoutingPolicy>;
   /** 内核沙箱档位：低完整性（写隔离）或 AppContainer（再加读隔离）。 */
   getKernelTier(): Promise<KernelTier>;
   setKernelTier(tier: KernelTier): Promise<KernelTier>;

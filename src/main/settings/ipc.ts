@@ -30,6 +30,8 @@ import {
   setContextCompaction,
   setKernelTier,
   setSandboxTier,
+  savedRoutingPolicy,
+  setRoutingPolicy,
   setDesktopNotifications,
   setKeybindingOverrides,
   setTaskNotificationPrefs,
@@ -282,6 +284,15 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-sandbox-tier', (event, value) => {
     checkWorkspaceSender(event);
     return setSandboxTier(value);
+  });
+  // 路由策略：会话没显式选模型时按什么顺序挑模型服务（手动 / 本地优先 / 云端优先）。
+  ipcMain.handle('settings:get-routing-policy', (event) => {
+    checkWorkspaceSender(event);
+    return savedRoutingPolicy();
+  });
+  ipcMain.handle('settings:set-routing-policy', (event, value) => {
+    checkWorkspaceSender(event);
+    return setRoutingPolicy(value);
   });
   // 执行审计的保留策略：默认只留最新的 10 条，用户要「保留全部」时就不删。
   ipcMain.handle('settings:get-audit-keep-all', (event) => {

@@ -1518,6 +1518,26 @@ export const en: Record<string, string> = {
   'settings.localEndpointNoKey':
     'Local endpoints do not require auth by default, so leave the key blank; put any string if the service does require auth. The key is encrypted on this machine and never sent back to the page.',
   'settings.llmLatency': '{{0}} ms round trip',
+  // 路由策略：会话没显式选定模型时按什么顺序挑模型服务。
+  'settings.routingPolicy': 'Routing policy',
+  'settings.routingPolicyHint':
+    'When a chat has not picked a model explicitly, the services are tried in this order. If an endpoint is unreachable, TI Agent switches to the next one and tells you.',
+  'settings.routingPolicyRow': 'Policy',
+  'settings.routingManual': 'Manual',
+  'settings.routingLocalFirst': 'Local first',
+  'settings.routingCloudFirst': 'Cloud first',
+  'settings.routingManualDesc':
+    'Keep using the most recent model service; TI Agent does not switch on its own when an endpoint is unreachable.',
+  'settings.routingLocalFirstDesc':
+    'Start with the local inference service; if it is unreachable, fall back to the cloud — that step sends the content to the cloud.',
+  'settings.routingCloudFirstDesc':
+    'Start with the cloud service; if it is unreachable, fall back to the local inference service — that step keeps the content on this machine.',
+  'settings.routingPolicySaved': 'Routing policy updated',
+  'settings.routingPolicyEffect':
+    'Chats that have not pinned a model follow the new policy; chats where you picked a model yourself are not affected.',
+  'settings.routingAuto': 'Automatic (by policy)',
+  'settings.routingAutoHint': 'Automatic (by policy) · currently {{0}}',
+  'settings.routingFailoverTitle': 'Model service switched',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',
   'settings.voicePolish': 'Voice polishing',

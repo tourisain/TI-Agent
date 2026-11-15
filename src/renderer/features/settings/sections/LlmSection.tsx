@@ -14,7 +14,12 @@ import {
 } from '../../../components/ui/select';
 import { cn } from '../../../lib/utils';
 import type { LlmModelSettings, LlmProviderView, LlmVerifyResult } from '../../../../shared/api';
-import { isLoopbackUrl, LOCAL_ENDPOINT_HINTS } from '../../../../shared/api';
+import {
+  isLoopbackUrl,
+  LOCAL_ENDPOINT_HINTS,
+  ROUTING_POLICIES,
+  type RoutingPolicy,
+} from '../../../../shared/api';
 import {
   findLlmPreset,
   llmProviderPresets,
@@ -28,6 +33,8 @@ import {
 } from '../../../../shared/llm-presets';
 import { SectionHeader } from '../SectionHeader';
 import { SettingsGroup } from '../SettingsGroup';
+import { SettingRow } from '../SettingRow';
+import { SegmentedControl } from '../../../components/ui/beautifului/atoms/SegmentedControl';
 import { errorText } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
 import { dialogOverlay, dialogPanel } from '../../../components/ui/motion';
@@ -294,25 +301,24 @@ export function LlmSection() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<RoutingPolicy | null>(null);
 
   /** 读取最新列表；selectId 指定刷新后选中的提供商（保存时用，新建的此时才出现在列表里）。 */
   const refresh = (selectId?: string) => {
-    void window.tiAgent?.llm
-      .list()
-      .then((views) => {
-        setProviders(views);
+    void Promise.all([window.tiAgent?.llm.list(), window.tiAgent?.settings.getRoutingPolicy()])
+      .then(([views, routing]) => {
+        const list = views ?? [];
+        setProviders(list);
+        setPolicy(routing ?? null);
         setDetail((current) => {
-          if (selectId && views.some(({ id }) => id === selectId)) {
+          if (selectId && list.some(({ id }) => id === selectId)) {
             return { mode: 'edit', id: selectId };
           }
-          if (
-            current?.mode === 'create' ||
-            (current && views.some(({ id }) => id === current.id))
-          ) {
+          if (current?.mode === 'create' || (current && list.some(({ id }) => id === current.id))) {
             return current;
           }
           // 首次加载与删除后回落到当前使用中的提供商。
-          return defaultDetail(views);
+          return defaultDetail(list);
         });
       })
       .catch((cause) => setError(errorText(cause)));
@@ -337,6 +343,27 @@ export function LlmSection() {
     }
   };
 
+  const changePolicy = async (next: RoutingPolicy) => {
+    const api = window.tiAgent;
+    if (!api || busy || next === policy) return;
+    setBusy(true);
+    try {
+      setPolicy(await api.settings.setRoutingPolicy(next));
+      showToast({
+        variant: 'success',
+        title: t('settings.routingPolicySaved', '路由策略已更新'),
+        description: t(
+          'settings.routingPolicyEffect',
+          '没钉死模型的会话按新策略挑服务；已经手动选过模型的会话不受影响。',
+        ),
+      });
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!window.tiAgent) {
     return (
       <div className="grid gap-10" data-setting-id="providers">
@@ -348,6 +375,22 @@ export function LlmSection() {
 
   const selected =
     detail?.mode === 'edit' ? ((providers ?? []).find(({ id }) => id === detail.id) ?? null) : null;
+  const policyLabels: Record<RoutingPolicy, string> = {
+    manual: t('settings.routingManual', '手动'),
+    'local-first': t('settings.routingLocalFirst', '本地优先'),
+    'cloud-first': t('settings.routingCloudFirst', '云端优先'),
+  };
+  const policyDescriptions: Record<RoutingPolicy, string> = {
+    manual: t('settings.routingManualDesc', '沿用最近用过的模型服务，端点不通也不自动换。'),
+    'local-first': t(
+      'settings.routingLocalFirstDesc',
+      '先用本机推理服务；本机不通时改用云端 —— 这一步会把内容发到云端。',
+    ),
+    'cloud-first': t(
+      'settings.routingCloudFirstDesc',
+      '先用云端服务；云端不通时改用本机推理服务 —— 这一步会把内容留在本机。',
+    ),
+  };
   // 新建草稿没有 provider；编辑态的目标由列表解出（提供商被删除后由 refresh 收敛）。
   const detailProvider = detail?.mode === 'create' ? null : selected;
   const detailOpen = detail?.mode === 'create' || selected !== null;
@@ -384,6 +427,27 @@ export function LlmSection() {
         }
         title={t('auto.4044def8', '模型供应商')}
       />
+      <SettingsGroup
+        description={t(
+          'settings.routingPolicyHint',
+          '会话没有显式选定模型时，按这个顺序挑模型服务；端点不通时自动换下一家并弹窗提示。',
+        )}
+        title={t('settings.routingPolicy', '路由策略')}
+      >
+        <SettingRow
+          description={policyDescriptions[policy ?? 'manual']}
+          settingId="routing-policy"
+          title={t('settings.routingPolicyRow', '策略')}
+        >
+          <SegmentedControl
+            disabled={busy || policy === null}
+            labels={policyLabels}
+            onChange={(next) => void changePolicy(next)}
+            options={[...ROUTING_POLICIES]}
+            value={policy ?? 'manual'}
+          />
+        </SettingRow>
+      </SettingsGroup>
       {/* 主从两栏：左栏固定 15rem（w-60 档）承载列表，右栏是详情表单；中屏以下改为上下堆叠。 */}
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
         <div className="grid content-start gap-1">

@@ -8,6 +8,7 @@ import type {
   IconPreference,
   KeybindingOverrides,
   KernelTier,
+  RoutingPolicy,
   SettingsApi,
   SandboxTier,
   TaskNotificationPrefs,
@@ -75,6 +76,9 @@ export const settings = {
   setInstruction: (text: string) => invoke('settings:set-instruction', text),
   getSandboxTier: () => invoke('settings:get-sandbox-tier'),
   setSandboxTier: (tier: SandboxTier) => invoke('settings:set-sandbox-tier', tier),
+  getRoutingPolicy: () => invoke('settings:get-routing-policy') as Promise<RoutingPolicy>,
+  setRoutingPolicy: (policy: RoutingPolicy) =>
+    invoke('settings:set-routing-policy', policy) as Promise<RoutingPolicy>,
   getKernelTier: () => invoke('settings:get-kernel-tier'),
   setKernelTier: (tier: KernelTier) => invoke('settings:set-kernel-tier', tier),
   listAudit: (limit?: number) => invoke('settings:list-audit', limit),

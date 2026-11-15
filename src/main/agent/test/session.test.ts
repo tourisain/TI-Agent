@@ -46,6 +46,13 @@ const state = vi.hoisted(() => ({
     contextUsage: { tokens: number | null; contextWindow: number; percent: number | null } | null;
     tokens: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number };
   },
+  /** 假熔断表：记下被标为不健康的端点。 */
+  unhealthy: new Set<string>(),
+  /** 假请求失败：这一轮 prompt 回一条 stopReason=error 的回复（降级路径靠它触发）。 */
+  failWith: null as string | null,
+  /** 假会话分支：降级时内核退回到用户消息之前，这里只记退到了哪。 */
+  branch: [] as { id: string; parentId: string; message: { role: string } }[],
+  branchedTo: null as string | null,
 }));
 vi.mock('electron', () => ({ app: { getPath: () => state.root }, shell: {} }));
 vi.mock('../../database', () => ({ getDatabase: () => state.db }));
@@ -53,6 +60,13 @@ vi.mock('../providers', () => ({
   llmProviders: () => (state.configured ? state.providers : []),
   usableLlmProviders: () =>
     state.configured ? state.providers.filter(({ enabled }) => enabled) : [],
+  // 路由排序与熔断的真逻辑在 providers.test.ts 里验；这里只给会话层要用的最小行为。
+  routeCandidates: () => (state.configured ? state.providers.filter(({ enabled }) => enabled) : []),
+  markProviderUnhealthy: (id: string) => {
+    state.unhealthy.add(id);
+  },
+  isTransientProviderFailure: (text: string) =>
+    /fetch failed|ECONNREFUSED|timed out|timeout|too many requests|\b429\b/i.test(text),
 }));
 vi.mock('../../documents/runtime', () => ({
   DOCUMENT_SKILL: 'document-reading',
@@ -85,9 +99,51 @@ vi.mock('../pi', () => ({
       return state.compact?.(instructions);
     },
     abort: async () => {},
+    // 降级时内核会退回到用户消息之前再重发；这里照着做：把这一轮从上下文里摘掉。
+    sessionManager: {
+      getBranch: () => state.branch,
+      branch: (parentId: string) => {
+        state.branchedTo = parentId;
+        const last = state.messages.findLastIndex((message) => message.role === 'user');
+        state.messages = state.messages.slice(0, last);
+      },
+      resetLeaf: () => {
+        state.messages = [];
+      },
+      buildSessionContext: () => ({ messages: state.messages }),
+    },
+    agent: { state: { messages: [] as AgentMessage[] } },
     prompt: async (text: string) => {
       state.prompts.push(text);
       state.messages.push({ role: 'user', content: text, timestamp: Date.now() });
+      state.branch.push({
+        id: `u${state.branch.length}`,
+        parentId: 'root',
+        message: { role: 'user' },
+      });
+      if (state.failWith) {
+        // 端点不通：内核回一条出错的助手回复，重发后就不该再错。
+        const error = state.failWith;
+        state.failWith = null;
+        state.messages.push({
+          role: 'assistant',
+          content: [],
+          api: 'openai-completions',
+          provider: 'test',
+          model: 'm',
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
+          stopReason: 'error',
+          errorMessage: error,
+          timestamp: Date.now(),
+        });
+      }
       await state.onPrompt?.();
     },
   }),
@@ -151,6 +207,7 @@ import {
   recoverInterruptedSessions,
   runSessionCommand,
   setSessionModel,
+  subscribeChat,
 } from '../session';
 import { readChatAttachment, stageChatMedia } from '../media';
 import * as changes from '../changes';
@@ -179,6 +236,10 @@ beforeEach(() => {
     },
   ];
   state.modelSwitches = [];
+  state.unhealthy = new Set();
+  state.failWith = null;
+  state.branch = [];
+  state.branchedTo = null;
   state.stats = { contextUsage: null } as never;
   verifier.run.mockClear();
   verifier.run.mockResolvedValue(null);
@@ -989,5 +1050,86 @@ describe('会话级模型', () => {
     await setSessionModel(id, 'p2', 'm');
     await ask(id);
     expect(openSession(id)).toMatchObject({ providerId: 'p2', modelUnavailable: false });
+  });
+});
+
+describe('路由策略与故障降级', () => {
+  const ask = (id: string, text = '你好') =>
+    askSession(id, { text, attachments: [], context: [], comments: [] });
+
+  const setPolicy = (policy: string) =>
+    state
+      .db!.prepare('INSERT OR REPLACE INTO workspace_settings VALUES (?, ?)')
+      .run('routing-policy', policy);
+
+  const twoProviders = () => {
+    state.providers = [
+      {
+        id: 'p1',
+        name: '云端甲',
+        baseUrl: 'https://a.example/v1',
+        apiKey: 'k',
+        models: ['m'],
+        presetId: null,
+        enabled: true,
+      },
+      {
+        id: 'p2',
+        name: '云端乙',
+        baseUrl: 'https://b.example/v1',
+        apiKey: 'k',
+        models: ['m2'],
+        presetId: null,
+        enabled: true,
+      },
+    ];
+  };
+
+  it('端点不通时换一家重试一次，并说明换给了谁', async () => {
+    state.configured = true;
+    twoProviders();
+    setPolicy('local-first');
+    const sent: { channel: string; payload: { notice?: string } }[] = [];
+    subscribeChat({
+      send: (channel: string, payload: { notice?: string }) => sent.push({ channel, payload }),
+      isDestroyed: () => false,
+      once: () => {},
+    } as never);
+    const id = newSession(null, 'chat').sessionId!;
+    state.failWith = 'fetch failed';
+    await ask(id);
+    // 重发了一次，换到了第二家，失败的那家进了熔断。
+    expect(state.prompts).toHaveLength(2);
+    expect(state.modelSwitches).toEqual(['m2']);
+    expect(state.unhealthy.has('p1')).toBe(true);
+    // 换家会把内容带给另一家服务商：这句提示要让用户看见。
+    const notice = sent.find((item) => item.payload.notice)?.payload.notice;
+    expect(notice).toContain('云端乙');
+    expect(notice).toContain('云端甲');
+  });
+
+  it('手动策略下不自动换家', async () => {
+    state.configured = true;
+    twoProviders();
+    setPolicy('manual');
+    const id = newSession(null, 'chat').sessionId!;
+    state.failWith = 'fetch failed';
+    await ask(id);
+    expect(state.prompts).toHaveLength(1);
+    expect(state.modelSwitches).toEqual([]);
+    expect(state.unhealthy.size).toBe(0);
+  });
+
+  it('手动选过模型的会话不参与降级', async () => {
+    state.configured = true;
+    twoProviders();
+    setPolicy('local-first');
+    const id = newSession(null, 'chat').sessionId!;
+    await ask(id);
+    await setSessionModel(id, 'p1', 'm');
+    state.failWith = 'fetch failed';
+    await ask(id);
+    expect(state.prompts).toHaveLength(2);
+    expect(state.unhealthy.size).toBe(0);
   });
 });

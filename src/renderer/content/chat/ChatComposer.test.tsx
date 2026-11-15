@@ -63,6 +63,7 @@ function Harness({
   effortLevels = [],
   onEffortSelect = () => {},
   sessionId = null,
+  auto = false,
 }: {
   sessionId?: string | null;
   context?: ComposerContext | null;
@@ -73,11 +74,13 @@ function Harness({
   effort?: ComponentProps<typeof ChatComposer>['effort'];
   effortLevels?: ComponentProps<typeof ChatComposer>['effortLevels'];
   onEffortSelect?: ComponentProps<typeof ChatComposer>['onEffortSelect'];
+  auto?: boolean;
 }) {
   const [value, setValue] = useState('');
   return (
     <ChatComposer
       attachments={attachments}
+      auto={auto}
       comments={[]}
       onCommentsChange={() => {}}
       busy={false}
@@ -91,6 +94,7 @@ function Harness({
       onAddAttachmentView={() => {}}
       onChange={setValue}
       onEffortSelect={onEffortSelect}
+      onModelAuto={() => {}}
       onModelSelect={() => {}}
       onRemoveAttachment={() => {}}
       onSend={() => {}}
@@ -153,6 +157,13 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   delete window.tiAgent;
   useSessions.setState({ chats: {} });
+});
+
+it('自动模式下模型按钮显示「自动（按策略）」，当前模型放在提示里', async () => {
+  await act(async () => root.render(<Harness auto contextUsage={usage()} />));
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="模型服务"]')!;
+  expect(trigger.textContent).toContain('自动（按策略）');
+  expect(trigger.title).toContain('test-model');
 });
 
 it('未配置思考强度时提供模型设置入口', async () => {

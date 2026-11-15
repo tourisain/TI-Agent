@@ -167,6 +167,8 @@ export function ChatComposer({
   model,
   modelUnavailable = false,
   onModelSelect,
+  onModelAuto,
+  auto = false,
   effort,
   effortLevels,
   onEffortSelect,
@@ -205,6 +207,10 @@ export function ChatComposer({
   /** 会话的模型已停用或被移除：禁止发送，提示另选。 */
   modelUnavailable?: boolean;
   onModelSelect: (provider: LlmProviderView, model: string) => void;
+  /** 回到自动模式：模型由路由策略按端点状况挑。 */
+  onModelAuto: () => void;
+  /** 当前会话处于自动模式（模型没被钉死）。 */
+  auto?: boolean;
   /** 当前推理强度档位；未配置时为 null，显示 default 并提供设置入口。 */
   effort: string | null;
   effortLevels: string[];
@@ -808,12 +814,18 @@ export function ChatComposer({
                   title={
                     modelUnavailable
                       ? t('auto.3268e73c', '{{0}}（已停用或被移除，请另选模型）', { 0: model })
-                      : model
+                      : auto
+                        ? t('settings.routingAutoHint', '自动（按策略）· 当前 {{0}}', { 0: model })
+                        : model
                   }
                   type="button"
                 >
                   <span className="truncate @max-[220px]:hidden">
-                    {modelUnavailable ? t('auto.634fec7f', '{{0}} · 已停用', { 0: model }) : model}
+                    {modelUnavailable
+                      ? t('auto.634fec7f', '{{0}} · 已停用', { 0: model })
+                      : auto
+                        ? t('settings.routingAuto', '自动（按策略）')
+                        : model}
                   </span>
                   <Bot className="hidden size-3.5 @max-[220px]:block" />
                   <ChevronDown className="size-3 @max-[220px]:hidden" />
@@ -867,6 +879,31 @@ export function ChatComposer({
                         aria-label={t('auto.43de42b3', '模型服务')}
                         className="max-h-64 w-28 shrink-0 overflow-y-auto"
                       >
+                        <li>
+                          <button
+                            className={cn(
+                              'flex h-7.5 w-full items-center gap-1 rounded-chip px-2 text-left text-13 transition-colors',
+                              auto
+                                ? 'bg-hover font-medium text-ink'
+                                : 'text-ink-2 hover:bg-hover hover:text-ink',
+                            )}
+                            onClick={() => {
+                              setModelPickerOpen(false);
+                              onModelAuto();
+                            }}
+                            type="button"
+                          >
+                            <span className="truncate">
+                              {t('settings.routingAuto', '自动（按策略）')}
+                            </span>
+                            {auto && (
+                              <Check
+                                className="ms-auto size-3 shrink-0 text-ink"
+                                strokeWidth={2.5}
+                              />
+                            )}
+                          </button>
+                        </li>
                         {providers.map((provider) => (
                           <li key={provider.id}>
                             <button

@@ -51,6 +51,8 @@ TI Agent 提供自定义的 `web_search` 工具接入（如 DeepSeek、Brave、G
 
 模型服务也可以直接连**本机上的推理服务**（llama.cpp 的 llama-server、Ollama、vLLM、LM Studio）：API 地址填成 `127.0.0.1` 即可，不用 API Key —— 用自己的显卡跑模型，调用费归零、数据不出本机。
 
+多配了几家模型服务时，可以设定**路由策略**（手动 / 本地优先 / 云端优先）：没有手动选定模型的会话按策略挑服务，端点不通时自动换下一家并弹窗说明换给了谁。手动选定了模型的会话不会被换走。
+
 此外 TI Agent 还兼容大部分 Pi Packages 生态。可以安装 Pi 社区的 package（扩展、skills、提示模板），来源支持 npm、git 与本地目录；扩展与 TI Agent 同权限运行，安装前请确认来源可信。
 
 TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：通过 SSH 建立连接后，TI Agent 上传 helper runtime 维持本机与服务器之间的稳定通道，Agent 的读写与命令直接在服务器上执行，远端目录变化实时同步到文件树。远端文件可在应用内预览与下载。

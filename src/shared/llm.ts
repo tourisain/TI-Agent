@@ -48,6 +48,16 @@ export const LOCAL_ENDPOINT_HINTS: readonly { name: string; baseUrl: string }[] 
   { name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1' },
 ];
 
+/**
+ * 路由策略：会话没有显式选模型时，按什么顺序挑模型服务。
+ *
+ * manual：沿用最近用过的服务，不自动换（默认，行为与过去一致）。
+ * local-first / cloud-first：按本机优先或云端优先排序，端点不通时自动换下一家。
+ */
+export type RoutingPolicy = 'manual' | 'local-first' | 'cloud-first';
+
+export const ROUTING_POLICIES: readonly RoutingPolicy[] = ['manual', 'local-first', 'cloud-first'];
+
 /** LLM 提供商的脱敏视图：密钥永不返回 renderer。 */
 export interface LlmProviderView {
   id: string;
