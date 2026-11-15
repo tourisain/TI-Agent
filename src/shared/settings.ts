@@ -121,6 +121,9 @@ export interface SettingsApi {
   /** 语音转写用的模型名（走服务商的转写接口）。 */
   getVoiceModel(): Promise<string>;
   setVoiceModel(model: string): Promise<string>;
+  /** 转写服务地址：留空＝用当前模型服务转写；填了就只用它（本机 ASR，音频不出本机）。 */
+  getVoiceEndpoint(): Promise<string>;
+  setVoiceEndpoint(url: string): Promise<string>;
   /** 语音润色设置：模式、自定义风格、词典热词。 */
   getVoicePolish(): Promise<VoicePolishSettings>;
   setVoicePolish(prefs: VoicePolishSettings): Promise<VoicePolishSettings>;

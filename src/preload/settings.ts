@@ -63,6 +63,8 @@ export const settings = {
     invoke('settings:set-watch-voice', enabled) as Promise<boolean>,
   getVoiceModel: () => invoke('settings:get-voice-model') as Promise<string>,
   setVoiceModel: (model: string) => invoke('settings:set-voice-model', model) as Promise<string>,
+  getVoiceEndpoint: () => invoke('settings:get-voice-endpoint') as Promise<string>,
+  setVoiceEndpoint: (url: string) => invoke('settings:set-voice-endpoint', url) as Promise<string>,
   getVoicePolish: () => invoke('settings:get-voice-polish') as Promise<VoicePolishSettings>,
   setVoicePolish: (prefs: VoicePolishSettings) =>
     invoke('settings:set-voice-polish', prefs) as Promise<VoicePolishSettings>,

@@ -205,6 +205,35 @@ export function setVoiceModel(model: string): string {
 }
 
 /**
+ * 转写服务地址：留空＝用当前模型服务转写；填了就只用它。
+ *
+ * 单独设一个地址是为了接本机的 ASR（whisper.cpp 之类）：音频不出本机，
+ * 也不跟着聊天用的那家服务商走。
+ */
+export function savedVoiceEndpoint(): string {
+  return readSetting('voice-endpoint') ?? '';
+}
+
+export function setVoiceEndpoint(url: unknown): string {
+  const value = String(url ?? '').trim();
+  if (!value) {
+    removeSetting('voice-endpoint');
+    return '';
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error('转写服务地址不是有效的 URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    throw new Error('转写服务地址只支持 http 或 https');
+  const normalized = parsed.toString().replace(/\/+$/, '');
+  writeSetting('voice-endpoint', normalized);
+  return normalized;
+}
+
+/**
  * 语音润色设置：模式（转写后要不要让模型把口语整理成文字）、自定义风格、词典热词。
  *
  * 三个字段一起读一起写 —— 界面总是要一起显示，分成三套接口只是多写三倍样板。

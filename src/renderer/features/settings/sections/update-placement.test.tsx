@@ -48,6 +48,10 @@ beforeEach(() => {
       getVoicePolish: async () => ({ mode: 'off', style: '', dictionary: '' }),
       setVoicePolish: async (prefs: unknown) => prefs,
       setVoiceModel: async (model: string) => model,
+
+      getVoiceEndpoint: async () => '',
+
+      setVoiceEndpoint: async (url: string) => url,
       setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
     },

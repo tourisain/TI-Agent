@@ -38,10 +38,12 @@ import {
   themeSchema,
   writeSetting,
   zoomSchema,
+  savedVoiceEndpoint,
   savedVoiceModel,
   savedVoicePolish,
   savedWatchPeek,
   savedWatchVoice,
+  setVoiceEndpoint,
   setVoiceModel,
   setVoicePolish,
   setWatchPeek,
@@ -224,6 +226,15 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-voice-model', (event, value) => {
     checkWorkspaceSender(event);
     return setVoiceModel(z.string().max(120).parse(value));
+  });
+  // 转写服务地址：留空＝用当前模型服务；填了就只用它（本机 ASR，音频不出本机）。
+  ipcMain.handle('settings:get-voice-endpoint', (event) => {
+    checkWorkspaceSender(event);
+    return savedVoiceEndpoint();
+  });
+  ipcMain.handle('settings:set-voice-endpoint', (event, value) => {
+    checkWorkspaceSender(event);
+    return setVoiceEndpoint(z.string().max(2000).parse(value));
   });
   // 语音润色设置：模式、自定义风格、词典热词（一次读写，界面总是要一起显示）。
   ipcMain.handle('settings:get-voice-polish', (event) => {

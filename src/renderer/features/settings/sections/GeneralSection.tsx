@@ -36,6 +36,7 @@ export function GeneralSection() {
   const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
   const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
   const [voiceModel, setVoiceModel] = useState('whisper-1');
+  const [voiceEndpoint, setVoiceEndpoint] = useState('');
   const [voicePolish, setVoicePolish] = useState<VoicePolishSettings | null>(null);
   const [polishDraft, setPolishDraft] = useState<{ style: string; dictionary: string } | null>(
     null,
@@ -66,6 +67,10 @@ export function GeneralSection() {
     void window.tiAgent?.settings
       .getVoiceModel()
       .then((model) => setVoiceModel(model))
+      .catch(() => undefined);
+    void window.tiAgent?.settings
+      .getVoiceEndpoint()
+      .then((url) => setVoiceEndpoint(url))
       .catch(() => undefined);
     void window.tiAgent?.settings
       .getVoicePolish()
@@ -221,6 +226,34 @@ export function GeneralSection() {
               }}
               placeholder="whisper-1"
               value={voiceModel}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t(
+              'settings.voiceEndpointHint',
+              '留空＝用当前模型服务转写。填了就只用它：填本机地址就用你自己的显卡跑转写，音频不出本机；whisper.cpp 的 whisper-server 也支持。',
+            )}
+            settingId="voice-endpoint"
+            title={t('settings.voiceEndpoint', '转写服务地址')}
+          >
+            <input
+              aria-label={t('settings.voiceEndpoint', '转写服务地址')}
+              className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+              // 失焦才存：边打字边写盘会把半截地址也存进去。
+              onBlur={() => {
+                void window.tiAgent?.settings
+                  .setVoiceEndpoint(voiceEndpoint)
+                  .then((url) => setVoiceEndpoint(url))
+                  .catch((cause) =>
+                    showToast({
+                      variant: 'error',
+                      title: errorTitle.save,
+                      description: errorText(cause),
+                    }),
+                  );
+              }}
+              placeholder={t('settings.voiceEndpointPlaceholder', 'http://127.0.0.1:8080')}
+              value={voiceEndpoint}
             />
           </SettingRow>
           <SettingRow

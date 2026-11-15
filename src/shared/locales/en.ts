@@ -1565,5 +1565,9 @@ export const en: Record<string, string> = {
   'settings.voiceModel': 'Speech-to-text model',
   'settings.voiceModelHint':
     'The model name used for transcription (OpenAI-compatible services use whisper-1 by default). If the service does not support transcription, Windows built-in recognition takes over.',
+  'settings.voiceEndpoint': 'Transcription endpoint',
+  'settings.voiceEndpointHint':
+    "Leave empty to transcribe with the current model service. Once set, only that address is used: a local address runs transcription on your own GPU and the audio never leaves this machine; whisper.cpp's whisper-server works too.",
+  'settings.voiceEndpointPlaceholder': 'http://127.0.0.1:8080',
   'settings.voiceInput': 'Voice input',
 };

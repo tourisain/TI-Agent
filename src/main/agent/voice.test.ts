@@ -3,17 +3,26 @@ import { createServer, type Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  providers: [
-    {
-      id: 'p1',
-      name: 'P',
-      baseUrl: 'http://127.0.0.1:9/v1',
-      apiKey: 'k',
-      models: ['gpt-4o-mini'],
-      enabled: true,
-    },
-  ],
+  /** 假的服务商；每个用例组重建一份，免得上一组把它改空。 */
+  provider: {
+    id: 'p1',
+    name: 'P',
+    baseUrl: 'http://127.0.0.1:9/v1',
+    apiKey: 'k',
+    models: ['gpt-4o-mini'],
+    enabled: true,
+  },
+  providers: [] as {
+    id: string;
+    name: string;
+    baseUrl: string;
+    apiKey: string;
+    models: string[];
+    enabled: boolean;
+  }[],
   windows: { text: '', error: undefined as string | undefined },
+  /** 假设置里的「转写服务地址」：填了就只用它转写。 */
+  endpoint: '',
   reply: { status: 200, payload: { text: '转写成功' } as unknown },
   chat: {
     status: 200,
@@ -28,6 +37,7 @@ vi.mock('../database', () => ({
 vi.mock('./providers', () => ({ usableLlmProviders: () => state.providers }));
 vi.mock('../settings/prefs', () => ({
   savedVoiceModel: () => 'whisper-1',
+  savedVoiceEndpoint: () => state.endpoint,
   savedVoicePolishMode: () => state.polish.mode,
   savedVoiceStyle: () => state.polish.style,
   savedVoiceDictionary: () => state.polish.dictionary,
@@ -49,6 +59,7 @@ describe('语音转写', () => {
       status: 200,
       payload: { choices: [{ message: { content: '润色后的文字' } }] },
     };
+    state.providers = [{ ...state.provider }];
     state.polish = { mode: 'off', style: '', dictionary: '' };
     requests = [];
     server = createServer((request, response) => {
@@ -114,6 +125,77 @@ describe('语音转写', () => {
   });
 });
 
+describe('本地转写服务（填了「转写服务地址」）', () => {
+  let server: Server;
+  let requests: { url: string; body: string; auth: string | undefined }[] = [];
+
+  beforeEach(async () => {
+    state.windows = { text: '', error: undefined };
+    state.providers = [{ ...state.provider }];
+    state.polish = { mode: 'off', style: '', dictionary: '' };
+    state.endpoint = '';
+    requests = [];
+    server = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on('data', (chunk) => chunks.push(chunk as Buffer));
+      request.on('end', () => {
+        const url = request.url ?? '';
+        requests.push({
+          url,
+          body: Buffer.concat(chunks).toString('utf8'),
+          auth: request.headers.authorization,
+        });
+        // whisper.cpp 的形状：只有 /inference 认，其它路径一律 404。
+        const ok = url === '/inference';
+        response.writeHead(ok ? 200 : 404, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(ok ? { text: '本机转写的内容' } : { error: 'not found' }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    state.providers[0]!.baseUrl = `http://127.0.0.1:${port}/v1`;
+    state.endpoint = `http://127.0.0.1:${port}`;
+  });
+
+  afterEach(async () => {
+    state.endpoint = '';
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const audio = new Uint8Array([1, 2, 3, 4]).buffer;
+
+  it('whisper.cpp 的 /inference 也能转写：OpenAI 兼容路径不通就换它', async () => {
+    const result = await transcribeVoice('s1', audio);
+    expect(result).toMatchObject({ text: '本机转写的内容', engine: 'provider' });
+    expect(requests.map(({ url }) => url)).toEqual([
+      '/v1/audio/transcriptions',
+      '/audio/transcriptions',
+      '/inference',
+    ]);
+  });
+
+  it('转写地址优先于聊天服务商，且不带鉴权头', async () => {
+    await transcribeVoice('s1', audio);
+    // 密钥只发给聊天服务商那份地址，不跟着音频跑到别处去。
+    expect(requests.every(({ auth }) => auth === undefined)).toBe(true);
+  });
+
+  it('没配聊天服务商时也能用转写地址转写', async () => {
+    state.providers = [];
+    const result = await transcribeVoice('s1', audio);
+    expect(result.text).toBe('本机转写的内容');
+  });
+
+  it('转写服务失败时退回 Windows 自带识别，并说清原因', async () => {
+    state.endpoint = 'http://127.0.0.1:1';
+    state.windows = { text: 'Windows 认出的话', error: undefined };
+    const result = await transcribeVoice('s1', audio);
+    expect(result.engine).toBe('windows');
+    expect(result.note).toContain('转写服务失败');
+  });
+});
+
 describe('语音润色', () => {
   let server: Server;
   let requests: { url: string; body: string }[] = [];
@@ -126,6 +208,7 @@ describe('语音润色', () => {
       payload: { choices: [{ message: { content: '先测接口，然后再看。' } }] },
     };
     state.polish = { mode: 'light', style: '', dictionary: '' };
+    state.providers = [{ ...state.provider }];
     requests = [];
     server = createServer((request, response) => {
       const chunks: Buffer[] = [];

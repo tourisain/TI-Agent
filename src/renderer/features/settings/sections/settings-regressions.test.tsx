@@ -67,6 +67,10 @@ it('登录项等待系统批准时保持关闭、说明原因，批准后可重�
       getVoicePolish: async () => ({ mode: 'off', style: '', dictionary: '' }),
       setVoicePolish: async (prefs: unknown) => prefs,
       setVoiceModel: async (model: string) => model,
+
+      getVoiceEndpoint: async () => '',
+
+      setVoiceEndpoint: async (url: string) => url,
       setWatchVoice: async (enabled: boolean) => enabled,
       getTaskNotifications: async () => ({ failed: true, completed: false }),
       getSandboxTier: async () => 'workspace',
@@ -381,6 +385,10 @@ it('语音润色：切模式立即写回设置', async () => {
       setWatchVoice: async (enabled: boolean) => enabled,
       getVoiceModel: async () => 'whisper-1',
       setVoiceModel: async (model: string) => model,
+
+      getVoiceEndpoint: async () => '',
+
+      setVoiceEndpoint: async (url: string) => url,
       getVoicePolish: async () => ({ mode: 'off', style: '', dictionary: '' }),
       setVoicePolish,
       getTaskNotifications: async () => ({ failed: true, completed: false }),

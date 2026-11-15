@@ -13,6 +13,7 @@ import { getDatabase } from '../database';
 import { checkWorkspaceSender } from '../ipc';
 import {
   savedVoiceDictionary,
+  savedVoiceEndpoint,
   savedVoiceModel,
   savedVoicePolishMode,
   savedVoiceStyle,
@@ -27,11 +28,17 @@ import { windowsRecognize } from './windows-asr';
 const TRANSCRIBE_TIMEOUT_MS = 60_000;
 const POLISH_TIMEOUT_MS = 60_000;
 
-/** 转写接口的地址候选：服务商地址带不带 /v1 都有可能。 */
+/**
+ * 转写接口的地址候选。
+ *
+ * 前两个是 OpenAI 兼容的转写接口（服务商地址带不带 /v1 都有可能）；
+ * 最后一个是 whisper.cpp 的 whisper-server 自带的 /inference —— 它不是 OpenAI 兼容的，
+ * 但收同样的 multipart `file` 字段、也回 `{text}`，所以同一段代码能收它。
+ */
 function transcribeEndpoints(baseUrl: string): string[] {
   const base = baseUrl.replace(/\/+$/, '');
   if (/\/v\d+$/.test(base)) return [`${base}/audio/transcriptions`];
-  return [`${base}/v1/audio/transcriptions`, `${base}/audio/transcriptions`];
+  return [`${base}/v1/audio/transcriptions`, `${base}/audio/transcriptions`, `${base}/inference`];
 }
 
 /** 对话接口的地址候选：润色走这里，形状与转写接口一样（OpenAI 兼容）。 */
@@ -78,14 +85,26 @@ export function polishPrompt(mode: VoicePolishMode, style: string, dictionary: s
   return parts.join('\n');
 }
 
-/** 服务商转写：multipart 上传 WAV。带词典热词先带热词问一次，被拒再问一次不带热词的。 */
+/**
+ * 转写一段录音：multipart 上传 WAV。
+ *
+ * 填了「转写服务地址」就只用它，且**不带鉴权头** —— 那是用户自己的本机 ASR，
+ * 把聊天服务商的密钥发过去等于泄露。带词典热词先带热词问一次，被拒再问一次不带热词的。
+ */
 async function providerTranscribe(
-  provider: StoredLlmProvider,
+  provider: StoredLlmProvider | null,
   audio: ArrayBuffer,
   terms: string[],
 ): Promise<string> {
+  const dedicated = savedVoiceEndpoint();
+  const target = dedicated
+    ? { base: dedicated, headers: {} as Record<string, string> }
+    : provider
+      ? { base: provider.baseUrl, headers: { Authorization: `Bearer ${authTokenFor(provider)}` } }
+      : null;
+  if (!target) throw new Error('没有可用的转写服务地址');
   let lastError = '未知错误';
-  for (const endpoint of transcribeEndpoints(provider.baseUrl)) {
+  for (const endpoint of transcribeEndpoints(target.base)) {
     for (const useTerms of terms.length > 0 ? [true, false] : [false]) {
       const body = new FormData();
       body.append('file', new Blob([audio], { type: 'audio/wav' }), 'voice.wav');
@@ -95,7 +114,7 @@ async function providerTranscribe(
       try {
         response = await fetch(endpoint, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${authTokenFor(provider)}` },
+          headers: target.headers,
           body,
           signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
         });
@@ -110,7 +129,11 @@ async function providerTranscribe(
         continue;
       }
       const payload = (await response.json()) as { text?: unknown };
-      if (typeof payload.text !== 'string') throw new Error('返回里没有 text 字段');
+      // 这个地址不认转写（回的不是 text）：换下一个候选，别在这里就判死。
+      if (typeof payload.text !== 'string') {
+        lastError = '返回里没有 text 字段';
+        continue;
+      }
       return payload.text;
     }
   }
@@ -164,10 +187,11 @@ async function polishText(
   throw new Error(lastError);
 }
 
-/** 转写一段录音（不含润色）。服务商失败时退回 Windows 自带识别，并把退回原因告诉用户。 */
+/** 转写一段录音（不含润色）。转写失败时退回 Windows 自带识别，并把退回原因告诉用户。 */
 async function transcribeRaw(sessionId: string, audio: ArrayBuffer): Promise<VoiceTranscription> {
   const found = providerFor(sessionId);
-  if (!found) {
+  // 填了「转写服务地址」就能自己转写，不必先配一个聊天服务商。
+  if (!found && !savedVoiceEndpoint()) {
     const fallback = await windowsRecognize(audio);
     if (fallback.text) return { text: fallback.text, engine: 'windows' };
     throw new Error(
@@ -176,7 +200,7 @@ async function transcribeRaw(sessionId: string, audio: ArrayBuffer): Promise<Voi
   }
   try {
     const text = await providerTranscribe(
-      found.provider,
+      found?.provider ?? null,
       audio,
       dictionaryTerms(savedVoiceDictionary()),
     );
@@ -186,7 +210,7 @@ async function transcribeRaw(sessionId: string, audio: ArrayBuffer): Promise<Voi
       return {
         text: fallback.text,
         engine: 'windows',
-        note: '服务商没认出内容，改用 Windows 自带识别。',
+        note: '转写服务没认出内容，改用 Windows 自带识别。',
       };
     return { text: '', engine: 'provider', note: '没有认出任何内容。' };
   } catch (error) {
@@ -196,10 +220,10 @@ async function transcribeRaw(sessionId: string, audio: ArrayBuffer): Promise<Voi
       return {
         text: fallback.text,
         engine: 'windows',
-        note: `服务商转写失败（${reason}），改用 Windows 自带识别。`,
+        note: `转写服务失败（${reason}），改用 Windows 自带识别。`,
       };
     throw new Error(
-      `服务商转写失败（${reason}）；Windows 自带识别也没认出内容（${fallback.error ?? '无结果'}）。`,
+      `转写服务失败（${reason}）；Windows 自带识别也没认出内容（${fallback.error ?? '无结果'}）。`,
     );
   }
 }
