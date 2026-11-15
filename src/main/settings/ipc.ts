@@ -44,6 +44,7 @@ import {
   savedVoicePolish,
   savedWatchPeek,
   savedWatchVoice,
+  setMcpServerEnabled,
   setSemanticEndpoint,
   setVoiceEndpoint,
   setVoiceModel,
@@ -51,6 +52,7 @@ import {
   setWatchPeek,
   setWatchVoice,
 } from './prefs';
+import { mcpServerStatus, setMcpServerRunning } from '../agent/mcp-server';
 import {
   auditKeepAll,
   auditList,
@@ -246,6 +248,19 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-semantic-endpoint', (event, value) => {
     checkWorkspaceSender(event);
     return setSemanticEndpoint(z.string().max(2000).parse(value));
+  });
+  // 对外提供本机 MCP 服务：开了别的 Agent 就能把本机能力当工具调。
+  ipcMain.handle('settings:get-mcp-server', (event) => {
+    checkWorkspaceSender(event);
+    return mcpServerStatus();
+  });
+  ipcMain.handle('settings:set-mcp-server', (event, value) => {
+    checkWorkspaceSender(event);
+    const enabled = z.boolean().parse(value);
+    return setMcpServerRunning(enabled).then((status) => {
+      setMcpServerEnabled(enabled);
+      return status;
+    });
   });
   // 语音润色设置：模式、自定义风格、词典热词（一次读写，界面总是要一起显示）。
   ipcMain.handle('settings:get-voice-polish', (event) => {

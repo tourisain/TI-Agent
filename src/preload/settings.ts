@@ -8,6 +8,7 @@ import type {
   IconPreference,
   KeybindingOverrides,
   KernelTier,
+  McpServerStatus,
   RoutingPolicy,
   SettingsApi,
   SandboxTier,
@@ -68,6 +69,9 @@ export const settings = {
   getSemanticEndpoint: () => invoke('settings:get-semantic-endpoint') as Promise<string>,
   setSemanticEndpoint: (url: string) =>
     invoke('settings:set-semantic-endpoint', url) as Promise<string>,
+  getMcpServer: () => invoke('settings:get-mcp-server') as Promise<McpServerStatus>,
+  setMcpServer: (enabled: boolean) =>
+    invoke('settings:set-mcp-server', enabled) as Promise<McpServerStatus>,
   getVoicePolish: () => invoke('settings:get-voice-polish') as Promise<VoicePolishSettings>,
   setVoicePolish: (prefs: VoicePolishSettings) =>
     invoke('settings:set-voice-polish', prefs) as Promise<VoicePolishSettings>,

@@ -73,6 +73,17 @@ export interface ContextCompactionPrefs {
   keepRecentTokens: number;
 }
 
+/** 本机 MCP 服务的状态：对外把 TI Agent 的能力交给别的 Agent 调。 */
+export interface McpServerStatus {
+  enabled: boolean;
+  /** 服务地址（开着才有）。 */
+  url: string;
+  /** stdio 桥接脚本的路径（开着才有）。 */
+  bridgePath: string;
+  /** 给 MCP 客户端的现成配置。 */
+  clientConfig: string;
+}
+
 export interface SettingsApi {
   getExperiments(): Promise<ExperimentState>;
   /** 执行审计是否保留全部记录（默认只留最新的 10 条）。 */
@@ -127,6 +138,9 @@ export interface SettingsApi {
   /** 语义召回服务地址：留空＝不做语义检索；填了就用本机推理服务的 embedding 端点。 */
   getSemanticEndpoint(): Promise<string>;
   setSemanticEndpoint(url: string): Promise<string>;
+  /** 对外提供本机 MCP 服务：开了别的 Agent 就能把本机能力当工具调。 */
+  getMcpServer(): Promise<McpServerStatus>;
+  setMcpServer(enabled: boolean): Promise<McpServerStatus>;
   /** 语音润色设置：模式、自定义风格、词典热词。 */
   getVoicePolish(): Promise<VoicePolishSettings>;
   setVoicePolish(prefs: VoicePolishSettings): Promise<VoicePolishSettings>;

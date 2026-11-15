@@ -1545,6 +1545,21 @@ export const en: Record<string, string> = {
   'settings.semanticEndpointRow':
     'Service address: the inference service must run an embedding model; with a rerank model the most relevant results are also put first.',
   'settings.semanticEndpointPlaceholder': 'http://127.0.0.1:9931',
+  // 对外提供本机 MCP 服务：把 TI Agent 当成别的 Agent 的工具源。
+  'settings.mcpProviderGroup': 'Expose TI Agent as a local MCP server',
+  'settings.mcpProviderHint':
+    'When this is on, MCP clients on this machine (another agent, for instance) can use TI Agent as a tool: run a turn of chat, or search code by symbol.',
+  'settings.mcpProviderEnabled': 'Enable',
+  'settings.mcpProviderRow':
+    'Off by default. While on, the server listens on this machine only and every request needs a token; the port and the token change on every start.',
+  'settings.mcpProviderUrl': 'Service address',
+  'settings.mcpProviderUrlDesc':
+    'You can also call this address directly (POST JSON-RPC with an Authorization: Bearer token).',
+  'settings.mcpProviderConfig': 'Client configuration',
+  'settings.mcpProviderConfigDesc':
+    'Paste this into the MCP configuration of your client: the client starts the bridge script, which forwards the requests to this address.',
+  'settings.mcpProviderCopy': 'Copy configuration',
+  'settings.mcpProviderCopied': 'Copied',
   'settings.routingFailoverTitle': 'Model service switched',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',

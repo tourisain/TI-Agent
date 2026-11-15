@@ -198,6 +198,17 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 
 **尺寸一律由 rem 派生**（字号设置会整体缩放文字、间距、图标与圆角）：禁止写死像素字号与宽高，换算基准固定 16。字号用 token，圆角用 beautifului 的 `rounded-*`。保留 px 的只有三类——边框/描边/阴影、媒体与容器查询断点、第三方 dist 内改不到的固定值；拖拽调宽的容器尺寸也是 px，因为它是用户用鼠标量出的画布尺寸。沙箱 iframe（HTML 网页预览）是独立文档，rem 不继承外层，由 `lib/root-font-size.ts` 把根字号注进内层。
 
+### 2.6 本机 MCP 服务（2.59.0，TI Agent 当服务端）
+
+`src/main/agent/mcp-server.ts`。设置 › MCP Server 的「对外提供本机 MCP 服务」打开后，本机的 MCP 客户端（别的 Agent）能把 TI Agent 当工具调。**传输用 MCP 的 HTTP 形态**（JSON-RPC over `POST /mcp`）—— 与 §2.2 的 ti 命令桥同一套形状：只绑 127.0.0.1、随机端口、每次请求带 Bearer 令牌。
+
+- **stdio 那头用桥接脚本**：不少 MCP 客户端只认 stdio，所以应用把一段桥接脚本与一份配置写进 `userData/mcp/`（`ti-agent-mcp.cjs` + `config.json`），客户端按配置启动它即可，脚本把 stdio 上的 JSON-RPC 转发到本机地址。配置与脚本随应用写，不改打包配置。
+- **协议面只实现用得上的部分**：`initialize`（协议版本 `2025-06-18` / `2025-03-26`，认得的版本回客户端报的）、`ping`、`tools/list`、`tools/call`；通知（没有 id）不回。工具参数一律纯 JSON Schema。
+- **两个工具**：`ti_agent_ask`（新建会话跑一轮对话，返回助手回复）与 `ti_agent_search_code`（复用 `repoIndex` + `searchIndex` 的符号检索）。给了 `cwd` 就跑在那个目录上（`linkProjectFolder` 把它登记成 TI Agent 的项目，用户在资料树里看得见），不给就跑在当前项目上（最近动过的会话所属的项目）；都没有就如实说明，不猜目录。
+- **授权按「始终」**：外部调用时没人能点「同意」，问就是挂住 —— `writeApprovalMode(sessionId, 'always')`。工作区权限档照旧：能改目标目录里的文件，不出工作区。
+- **默认关**：开关落在 `workspace_settings['mcp-server-enabled']`，启动时按它自动起服务。令牌每次启动都换，令牌与桥接配置在用户自己的文件里 —— 同机器的其它用户与网页都拿不到。
+- **已知边界**：每次 `ti_agent_ask` 新建一条会话（会话会出现在用户的会话列表里 —— 这是给外部调用留的可见痕迹）；令牌持有方可以让 TI Agent 在它点名的目录里动手，这是「对外提供能力」的固有代价，所以默认关闭。
+
 ## 3. 会话与上下文
 
 - **模型路由与故障降级（2.56.0）**：会话没有显式选定模型时（`sessions.provider_id IS NULL`），按设置 › 模型供应商 的「路由策略」挑服务：手动（默认，行为与过去一致）/ 本地优先 / 云端优先。策略落在 `workspace_settings['routing-policy']`（`src/main/settings/prefs.ts`），候选排序与熔断在 `src/main/agent/providers.ts` 的 `routeCandidates`。**显式选过模型的会话不参与路由** —— 用户点过就是钉死的，端点不通也不被策略顶掉。自动模式用 `provider_id IS NULL` 表达，不新增数据库列（避开 v9→v10 迁移）；每轮开头重排一次候选，所以改完策略下一轮就生效，不必重建会话。

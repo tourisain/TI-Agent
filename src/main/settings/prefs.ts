@@ -264,6 +264,16 @@ export function setSemanticEndpoint(url: unknown): string {
   return normalized;
 }
 
+/** 对外提供本机 MCP 服务：默认关 —— 这个开关打开后别的 Agent 就能在本机调用 TI Agent。 */
+export function savedMcpServerEnabled(): boolean {
+  return readSetting('mcp-server-enabled') === '1';
+}
+
+export function setMcpServerEnabled(enabled: boolean): boolean {
+  writeSetting('mcp-server-enabled', enabled ? '1' : '0');
+  return enabled;
+}
+
 /**
  * 语音润色设置：模式（转写后要不要让模型把口语整理成文字）、自定义风格、词典热词。
  *

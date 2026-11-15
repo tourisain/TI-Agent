@@ -112,6 +112,7 @@ export type {
   TaskNotificationPrefs,
   SettingsApi,
   SettingsSectionId,
+  McpServerStatus,
 } from './settings';
 export type { FontFaceFile, FontFamilyFiles, FontOption } from './fonts';
 export {

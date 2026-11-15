@@ -55,12 +55,14 @@ import {
   subscribeChat,
 } from './agent';
 import { loadModelCatalog } from './agent/model-capabilities';
+import { setMcpServerRunning } from './agent/mcp-server';
 import { applyPythonEnvironment } from './python';
 import {
   applyTheme,
   registerSettingsIpc,
   savedIcon,
   savedLocale,
+  savedMcpServerEnabled,
   savedTheme,
   savedZoom,
 } from './settings';
@@ -284,6 +286,12 @@ app
       );
     }
     registerSettingsIpc();
+    // 本机 MCP 服务：用户开着就自动起。端口与令牌每次启动都换，客户端按配置里那份地址连。
+    if (savedMcpServerEnabled()) {
+      void setMcpServerRunning(true).catch((error: unknown) =>
+        console.error('MCP server start failed', error),
+      );
+    }
     registerConsentIpc();
     registerBackupIpc();
     registerCacheIpc();
