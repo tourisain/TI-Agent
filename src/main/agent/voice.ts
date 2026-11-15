@@ -18,6 +18,7 @@ import {
   savedVoiceStyle,
 } from '../settings/prefs';
 import type { StoredLlmProvider } from '../credentials';
+import { authTokenFor } from '../../shared/llm';
 import type { VoicePolishMode, VoiceTranscription } from '../../shared/voice';
 import { VOICE_POLISH_MODES } from '../../shared/voice';
 import { usableLlmProviders } from './providers';
@@ -94,7 +95,7 @@ async function providerTranscribe(
       try {
         response = await fetch(endpoint, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${provider.apiKey}` },
+          headers: { Authorization: `Bearer ${authTokenFor(provider)}` },
           body,
           signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
         });
@@ -130,7 +131,7 @@ async function polishText(
       response = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${provider.apiKey}`,
+          Authorization: `Bearer ${authTokenFor(provider)}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify({

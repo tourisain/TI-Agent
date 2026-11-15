@@ -49,6 +49,8 @@ TI Agent 支持导入第三方 skills 和接入 MCPs，通过**内置的课程�
 
 TI Agent 提供自定义的 `web_search` 工具接入（如 DeepSeek、Brave、Google，默认关闭，需自备 API KEY），还提供免费的 `web_fetch` 工具（默认开启，只允许访问公网的 80/443 端口，内网与环回地址会被拒绝）。
 
+模型服务也可以直接连**本机上的推理服务**（llama.cpp 的 llama-server、Ollama、vLLM、LM Studio）：API 地址填成 `127.0.0.1` 即可，不用 API Key —— 用自己的显卡跑模型，调用费归零、数据不出本机。
+
 此外 TI Agent 还兼容大部分 Pi Packages 生态。可以安装 Pi 社区的 package（扩展、skills、提示模板），来源支持 npm、git 与本地目录；扩展与 TI Agent 同权限运行，安装前请确认来源可信。
 
 TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：通过 SSH 建立连接后，TI Agent 上传 helper runtime 维持本机与服务器之间的稳定通道，Agent 的读写与命令直接在服务器上执行，远端目录变化实时同步到文件树。远端文件可在应用内预览与下载。
@@ -96,6 +98,7 @@ pnpm dev
 
 | 文档                                         | 内容                               | 读者           |
 | -------------------------------------------- | ---------------------------------- | -------------- |
+| [产品文档](docs/PRODUCT.md)                  | 定位、功能地图、权限模型、路线图   | 使用者、贡献者 |
 | [开发文档](docs/DEVELOPMENT.md)              | 架构、各子系统约定、构建与发布流程 | 贡献者（先读） |
 | [使用条款](docs/terms.md)                    | 软件性质、责任划分与免责范围       | 使用者         |
 | [隐私条款](docs/privacy.md)                  | 数据存放位置与联网去向             | 使用者         |

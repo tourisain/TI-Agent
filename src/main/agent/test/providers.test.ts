@@ -17,6 +17,7 @@ import {
   verifyLlmModel,
 } from '../providers';
 import { MockOpenAiServer, mockFrames } from './mock-openai-server';
+import { isLoopbackUrl } from '../../../shared/llm';
 
 vi.mock('../../credentials', () => ({
   CredentialDecryptionError: class extends Error {},
@@ -48,7 +49,7 @@ it('detects actual model output over the same streaming API as chat', async () =
     });
     expect(
       await verifyLlmModel({ baseUrl: server.baseUrl, apiKey: 'test-only', model: 'test-model' }),
-    ).toEqual({ ok: true, message: '模型可用' });
+    ).toEqual({ ok: true, message: '模型可用', latencyMs: expect.any(Number) });
     expect(server.requests[0]?.url).toBe('/v1/chat/completions');
     expect(server.requests[0]?.body).toMatchObject({
       model: 'test-model',
@@ -288,6 +289,7 @@ describe('verifyLlm', () => {
       message: '连接成功',
       models: [],
       baseUrl: `${input.baseUrl}/v1`,
+      latencyMs: expect.any(Number),
     });
     expect(fetcher.mock.calls[0]![1]!.headers).toEqual({ Authorization: 'Bearer test-only' });
     // 探测目标就是用户刚填的地址，不回写成原存储地址。
@@ -335,6 +337,7 @@ describe('verifyLlm', () => {
       ok: true,
       message: '连接成功，发现 1 个模型',
       models: ['deepseek-chat'],
+      latencyMs: expect.any(Number),
     });
     expect(fetcher.mock.calls[1]![0]).toBe('https://api.deepseek.com/models');
   });
@@ -348,6 +351,7 @@ describe('verifyLlm', () => {
       message: '连接成功，发现 1 个模型',
       models: ['mimo-v2.6-flash'],
       baseUrl: 'http://192.168.60.110:13000/v1',
+      latencyMs: expect.any(Number),
     });
   });
 
@@ -393,6 +397,7 @@ describe('verifyLlm', () => {
         ok: true,
         message: '模型可用',
         baseUrl: `${origin}/v1`,
+        latencyMs: expect.any(Number),
       });
       expect(server.requests[0]?.url).toBe('/v1/chat/completions');
     } finally {
@@ -414,5 +419,59 @@ describe('verifyLlm', () => {
     const result = await verifyLlm(verifyInput);
     expect(result.ok).toBe(false);
     expect(result.message).toContain('无法连接');
+  });
+});
+
+describe('本地端点（自带 GPU 的推理服务）', () => {
+  it('只把回环地址当本地端点', () => {
+    expect(isLoopbackUrl('http://127.0.0.1:9931/v1')).toBe(true);
+    expect(isLoopbackUrl('http://localhost:11434/v1')).toBe(true);
+    expect(isLoopbackUrl('http://[::1]:8080/v1')).toBe(true);
+    expect(isLoopbackUrl('http://192.168.1.20:8000/v1')).toBe(false);
+    expect(isLoopbackUrl('not a url')).toBe(false);
+  });
+
+  it('本地端点不用密钥也能保存并进入会话候选', () => {
+    const view = saveLlmProvider({
+      name: '本机 llama',
+      baseUrl: 'http://127.0.0.1:9931/v1',
+      models: ['local-model'],
+    });
+    expect(config.providers[0]!.apiKey).toBe('');
+    expect(usableLlmProviders().map(({ id }) => id)).toEqual([view.id]);
+  });
+
+  it('远端地址仍然要求密钥', () => {
+    expect(() =>
+      saveLlmProvider({
+        name: '远端',
+        baseUrl: 'https://api.example.com/v1',
+        models: ['m'],
+      }),
+    ).toThrow('请填写 API Key');
+  });
+
+  it('检测本地端点时不发鉴权头，并报出往返耗时', async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ id: 'local-model' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const result = await verifyLlm({ baseUrl: 'http://127.0.0.1:9931/v1' });
+    expect(result.ok).toBe(true);
+    expect(fetcher.mock.calls[0]![1]!.headers).toEqual({});
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('本地端口没人监听时给出能照着做的提示', async () => {
+    const refused = Object.assign(new TypeError('fetch failed'), {
+      cause: { code: 'ECONNREFUSED' },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(refused));
+    const result = await verifyLlm({ baseUrl: 'http://127.0.0.1:9931/v1' });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('端口');
   });
 });

@@ -143,6 +143,7 @@ export type {
   LlmVerifyResult,
   LlmApi,
 } from './llm';
+export { isLoopbackUrl, authTokenFor, LOCAL_ENDPOINT_HINTS } from './llm';
 
 export type { GlobalSearchResult, SearchApi } from './search';
 

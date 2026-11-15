@@ -10,6 +10,7 @@ import type {
 import type { Model } from '@earendil-works/pi-ai';
 import type { StoredLlmProvider } from '../credentials';
 import { llmModelSettings, LLM_DEFAULT_CONTEXT_WINDOW } from '../../shared/llm-presets';
+import { authTokenFor } from '../../shared/llm';
 import type { ContextBudgetTier } from '../../shared/settings';
 import { modelContextWindow, modelCost, modelThinking } from './model-capabilities';
 import { planContextWindow } from './context-budget';
@@ -120,7 +121,8 @@ export async function resolveModel(
   runtime.registerProvider(name, {
     baseUrl: provider.baseUrl.replace(/\/+$/, ''),
     api: 'openai-completions',
-    apiKey: provider.apiKey,
+    // 本地端点没有密钥时给占位串：服务端默认忽略鉴权头，发空 Bearer 反而会被拒。
+    apiKey: authTokenFor(provider),
     models: provider.models.map((id) => {
       const model = llmModelSettings(provider, id);
       const cap = modelThinking(id, provider.presetId);

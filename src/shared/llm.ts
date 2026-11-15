@@ -13,6 +13,41 @@ export interface LlmModelSettings {
   effort?: string;
 }
 
+/**
+ * 地址是不是本机回环。
+ *
+ * 本地推理服务（llama-server / Ollama / vLLM / LM Studio）默认不开鉴权，
+ * 让用户为它们编一个密钥既费事又没意义 —— 回环地址按「本地端点」处理，密钥可以留空。
+ */
+export function isLoopbackUrl(baseUrl: string): boolean {
+  let host: string;
+  try {
+    host = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === 'localhost' || host === '[::1]' || host === '::1') return true;
+  return /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+}
+
+/**
+ * 实际发出去的鉴权串。
+ *
+ * 本地端点没有密钥时给一个占位串：llama-server / Ollama 默认不校验鉴权头，
+ * 会原样忽略；真开了鉴权的本地服务由用户在设置里填自己的串。
+ */
+export function authTokenFor(provider: { apiKey: string; baseUrl: string }): string {
+  return provider.apiKey || (isLoopbackUrl(provider.baseUrl) ? 'local' : '');
+}
+
+/** 常见本地推理服务的 OpenAI 兼容地址：填进「自定义」提供商即可用上自己的显卡。 */
+export const LOCAL_ENDPOINT_HINTS: readonly { name: string; baseUrl: string }[] = [
+  { name: 'llama.cpp', baseUrl: 'http://127.0.0.1:9931/v1' },
+  { name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1' },
+  { name: 'vLLM', baseUrl: 'http://127.0.0.1:8000/v1' },
+  { name: 'LM Studio', baseUrl: 'http://127.0.0.1:1234/v1' },
+];
+
 /** LLM 提供商的脱敏视图：密钥永不返回 renderer。 */
 export interface LlmProviderView {
   id: string;
@@ -50,6 +85,8 @@ export interface LlmVerifyResult {
   models?: string[];
   /** 探测出的真实 API 根地址（例如裸源地址补上 /v1）；与填写值不同才出现，表单据此自动校正。 */
   baseUrl?: string;
+  /** 探测往返耗时（毫秒）：接上本地 GPU 端点后，用它对比不同后端的快慢。 */
+  latencyMs?: number;
 }
 
 export interface LlmApi {

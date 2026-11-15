@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { LlmProviderView, LlmVerifyResult } from '../../shared/api';
+import { isLoopbackUrl, authTokenFor } from '../../shared/llm';
 import {
   LLM_MODEL_LIMIT,
   LLM_DEFAULT_CONTEXT_WINDOW,
@@ -103,9 +104,11 @@ export function llmProviders(): StoredLlmProvider[] {
   return loadLlmConfig().providers;
 }
 
-/** 可供会话选用的提供商：启用且持有密钥。 */
+/** 可供会话选用的提供商：启用且持有密钥；本地端点默认不开鉴权，没有密钥也能用。 */
 export function usableLlmProviders(providers = llmProviders()): StoredLlmProvider[] {
-  return providers.filter(({ enabled, apiKey }) => enabled && apiKey);
+  return providers.filter(
+    ({ enabled, apiKey, baseUrl }) => enabled && (apiKey || isLoopbackUrl(baseUrl)),
+  );
 }
 
 export function saveLlmProvider(input: unknown): LlmProviderView {
@@ -132,12 +135,13 @@ export function saveLlmProvider(input: unknown): LlmProviderView {
     });
     if (parsed.apiKey) provider.apiKey = parsed.apiKey;
   } else {
-    if (!parsed.apiKey) throw new Error('请填写 API Key');
+    // 本地推理服务默认不开鉴权，密钥可以留空；云端服务没密钥必然 401，当场拦住。
+    if (!parsed.apiKey && !isLoopbackUrl(baseUrl)) throw new Error('请填写 API Key');
     provider = {
       id: randomUUID(),
       name: parsed.name,
       baseUrl,
-      apiKey: parsed.apiKey,
+      apiKey: parsed.apiKey ?? '',
       models: parsed.models,
       presetId,
       enabled: true,
@@ -220,7 +224,7 @@ export function parseModelList(payload: unknown): string[] | null {
 
 const VERIFY_TIMEOUT = 15000;
 
-/** 两种检测共用：留空沿用该提供商已存的密钥。 */
+/** 两种检测共用：留空沿用该提供商已存的密钥；本地端点没有密钥也照常检测。 */
 function verificationConnection(input: {
   id?: string;
   baseUrl: string;
@@ -233,8 +237,14 @@ function verificationConnection(input: {
   if (!key && parsed.id) {
     key = loadLlmConfig().providers.find(({ id }) => id === parsed.id)?.apiKey ?? '';
   }
-  if (!key) return { ok: false, message: '请先填写 API Key' };
+  if (!key && !isLoopbackUrl(parsed.baseUrl)) return { ok: false, message: '请先填写 API Key' };
   return { baseUrl: parsed.baseUrl, key };
+}
+
+/** 连接被拒：fetch 抛的是 'fetch failed'，真正的原因码在 cause 里。 */
+function isConnectionRefused(cause: unknown): boolean {
+  const error = cause as { code?: string; cause?: { code?: string } } | undefined;
+  return error?.code === 'ECONNREFUSED' || error?.cause?.code === 'ECONNREFUSED';
 }
 
 /** 只做一次 GET：401/403 视为密钥无效，成功时顺带取回模型列表。 */
@@ -248,15 +258,19 @@ export async function verifyLlm(input: {
   const { baseUrl, key } = connection;
   const typed = baseUrl.replace(/\/+$/, '');
   let unreachable = false;
+  let refused = false;
   for (const { models: url, apiBase } of modelListEndpoints(baseUrl)) {
+    const started = Date.now();
     try {
       const response = await fetch(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(VERIFY_TIMEOUT),
-        headers: { Authorization: `Bearer ${key}` },
+        // 本地端点没有密钥：不发鉴权头，免得空 Bearer 让只认鉴权的网关拒掉。
+        headers: key ? { Authorization: `Bearer ${key}` } : {},
       });
+      const latencyMs = Date.now() - started;
       if (response.status === 401 || response.status === 403) {
-        return { ok: false, message: `密钥无效或无权限（HTTP ${response.status}）` };
+        return { ok: false, message: `密钥无效或无权限（HTTP ${response.status}）`, latencyMs };
       }
       if (response.ok) {
         const models = parseModelList(await response.json().catch(() => null));
@@ -265,20 +279,26 @@ export async function verifyLlm(input: {
             ok: true,
             message: models.length ? `连接成功，发现 ${models.length} 个模型` : '连接成功',
             models,
+            latencyMs,
             // 应答的那个端点前缀才是真实 API 根，回传给表单校正。
             ...(apiBase !== typed ? { baseUrl: apiBase } : {}),
           };
         }
       }
-    } catch {
+    } catch (cause) {
       unreachable = true;
+      if (isConnectionRefused(cause)) refused = true;
     }
   }
   return {
     ok: false,
-    message: unreachable
-      ? '无法连接模型服务，请检查 API 地址和网络'
-      : '该地址没有返回模型列表，请检查 API 地址（OpenAI 兼容服务通常要以 /v1 结尾）',
+    message: refused
+      ? isLoopbackUrl(baseUrl)
+        ? '本机这个端口没有服务在监听：先启动推理服务，再确认端口与 API 地址一致'
+        : '对方拒绝连接：服务没启动或端口不对'
+      : unreachable
+        ? '无法连接模型服务，请检查 API 地址和网络'
+        : '该地址没有返回模型列表，请检查 API 地址（OpenAI 兼容服务通常要以 /v1 结尾）',
   };
 }
 
@@ -305,15 +325,17 @@ export async function verifyLlmModel(input: unknown): Promise<LlmVerifyResult> {
   const effortLevels = settings.effortLevels ?? [];
   const effort = settings.effort ?? effortLevels[0];
   try {
+    const started = Date.now();
     const text = await verifyModel({
       baseUrl: corrected ?? typed,
-      apiKey: connection.key,
+      apiKey: authTokenFor({ apiKey: connection.key, baseUrl: connection.baseUrl }),
       model: parsed.model,
       reasoning: Boolean(effort && effort !== 'none'),
     });
+    const latencyMs = Date.now() - started;
     return text.trim()
-      ? { ok: true, message: '模型可用', ...correction }
-      : { ok: false, message: '请求完成但未返回内容，可用性待确认', ...correction };
+      ? { ok: true, message: '模型可用', latencyMs, ...correction }
+      : { ok: false, message: '请求完成但未返回内容，可用性待确认', latencyMs, ...correction };
   } catch (cause) {
     // 不回显上游报文，避免服务将认证头或其他敏感数据拼进错误。
     const message = cause instanceof Error ? cause.message : '';

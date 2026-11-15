@@ -1511,6 +1511,13 @@ export const en: Record<string, string> = {
     'Windows default tier: process limits only cap process count, memory and lifetime — writes are not restricted, so a command can still write outside the workspace. Blocking writes at the system level needs the AppContainer strict tier (not supported on every machine).',
   'settings.unrestrictedWarning':
     'Unrestricted tier: the AI no longer asks before acting, out-of-workspace paths and outbound network access are allowed, destructive commands are not blocked, and the kernel sandbox is off. Audit records are still kept, and file changes can still be rolled back.',
+  // 本地推理端点（GPU 加速）。
+  'settings.localEndpointLabel': 'Local inference: ',
+  'settings.localEndpointHint':
+    'This is a local address: you can run models on your own GPU — leave the key blank.',
+  'settings.localEndpointNoKey':
+    'Local endpoints do not require auth by default, so leave the key blank; put any string if the service does require auth. The key is encrypted on this machine and never sent back to the page.',
+  'settings.llmLatency': '{{0}} ms round trip',
   'settings.unrestrictedKernelOff':
     'Not enabled — the unrestricted tier adds no limits, as you asked',
   'settings.voicePolish': 'Voice polishing',

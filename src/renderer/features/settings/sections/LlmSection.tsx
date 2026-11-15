@@ -14,6 +14,7 @@ import {
 } from '../../../components/ui/select';
 import { cn } from '../../../lib/utils';
 import type { LlmModelSettings, LlmProviderView, LlmVerifyResult } from '../../../../shared/api';
+import { isLoopbackUrl, LOCAL_ENDPOINT_HINTS } from '../../../../shared/api';
 import {
   findLlmPreset,
   llmProviderPresets,
@@ -486,6 +487,8 @@ function ProviderDetail({
   const [name, setName] = useState(provider?.name ?? initialPreset.name);
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? initialPreset.baseUrl);
   const [apiKey, setApiKey] = useState('');
+  // 回环地址上的本地推理服务默认不开鉴权：密钥留空即可，不必为它编一个假串。
+  const localEndpoint = isLoopbackUrl(baseUrl);
   const [models, setModels] = useState<string[]>(
     provider ? [...provider.models] : [...initialPreset.models],
   );
@@ -836,6 +839,35 @@ function ProviderDetail({
               '只支持 OpenAI 兼容的对话接口：地址填 OpenAI 兼容端点（一般带 /v1）；原生 Anthropic / Gemini 端点不直连，需要经兼容网关接入。',
             )}
           </p>
+          {/* 本地推理服务是常见用法：给一键填入，省得用户去翻各家的默认端口。 */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-ink-3">
+              {t('settings.localEndpointLabel', '本地推理服务：')}
+            </span>
+            {LOCAL_ENDPOINT_HINTS.map((hint) => (
+              <button
+                className="rounded border border-ink-3/30 px-1.5 py-0.5 text-xs text-ink-2 hover:border-ink-3/60"
+                key={hint.name}
+                onClick={() => {
+                  formRef.current.baseUrl = hint.baseUrl;
+                  setBaseUrl(hint.baseUrl);
+                  invalidateDetection();
+                }}
+                title={hint.baseUrl}
+                type="button"
+              >
+                {hint.name}
+              </button>
+            ))}
+          </div>
+          {localEndpoint && (
+            <p className="text-xs leading-relaxed text-ink-3">
+              {t(
+                'settings.localEndpointHint',
+                '这是本机地址：可以直接用你自己的显卡跑模型，密钥留空即可。',
+              )}
+            </p>
+          )}
         </div>
         <div className="grid gap-2 text-13">
           <div className="flex items-center justify-between">
@@ -860,13 +892,21 @@ function ProviderDetail({
               invalidateDetection();
             }}
             placeholder={creating ? 'sk-…' : t('auto.4ae398eb', '已保存，留空保持不变')}
-            required={creating}
+            required={creating && !localEndpoint}
             type="password"
             value={apiKey}
           />
           {/* 密钥去向无法从输入框本身看出，需要就地说明。 */}
           <p className="text-xs leading-relaxed text-ink-3">
-            {t('auto.24380826', '密钥经系统加密保存在本机，不会回传页面。留空即沿用已保存的密钥。')}
+            {localEndpoint
+              ? t(
+                  'settings.localEndpointNoKey',
+                  '本地端点默认不开鉴权，密钥留空即可；服务真要鉴权时填任意串。密钥经系统加密保存在本机，不会回传页面。',
+                )
+              : t(
+                  'auto.24380826',
+                  '密钥经系统加密保存在本机，不会回传页面。留空即沿用已保存的密钥。',
+                )}
           </p>
         </div>
         <div className="grid gap-2 text-13">
@@ -911,6 +951,11 @@ function ProviderDetail({
             >
               {verifyResult.ok && <Check className="size-3.5 shrink-0" />}
               {verifyResult.message}
+              {verifyResult.latencyMs !== undefined && (
+                <span className="text-ink-3">
+                  · {t('settings.llmLatency', '往返 {{0}} ms', { 0: verifyResult.latencyMs })}
+                </span>
+              )}
               {verifyResult.ok && verifyResult.models?.length ? (
                 <button
                   className="underline underline-offset-2"
