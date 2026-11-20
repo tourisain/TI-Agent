@@ -68,6 +68,13 @@ export interface LlmProviderView {
   presetId: string | null;
   /** 启用只表示进入会话的模型候选；用哪个模型由会话自己决定。 */
   enabled: boolean;
+  /**
+   * 该端点认 Anthropic 风格的 cache_control 缓存断点。
+   *
+   * 认的话，请求会带缓存断点：提示词前缀命中缓存后按约十分之一的价计费。
+   * 不认的端点收到这个字段会直接报错，所以只能由用户按自己的网关开。
+   */
+  cacheControl: boolean;
 }
 
 export interface LlmSaveInput {
@@ -79,6 +86,8 @@ export interface LlmSaveInput {
   models: string[];
   modelConfigs?: Record<string, LlmModelSettings>;
   presetId?: string | null;
+  /** 端点认 Anthropic 风格缓存断点时置 true（默认关）。 */
+  cacheControl?: boolean;
 }
 
 export interface LlmVerifyInput {

@@ -64,6 +64,7 @@ const saveInputSchema = z
     models: modelsSchema,
     modelConfigs: z.record(modelIdSchema, modelSettingsSchema).optional(),
     presetId: z.string().max(64).nullable().optional(),
+    cacheControl: z.boolean().optional(),
   })
   .refine(
     (input) => Object.keys(input.modelConfigs ?? {}).every((id) => input.models.includes(id)),
@@ -94,6 +95,7 @@ function viewOf(provider: StoredLlmProvider): LlmProviderView {
     ),
     presetId: provider.presetId,
     enabled: provider.enabled,
+    cacheControl: provider.cacheControl === true,
   };
 }
 
@@ -194,6 +196,7 @@ export function saveLlmProvider(input: unknown): LlmProviderView {
       baseUrl,
       models: parsed.models,
       presetId,
+      cacheControl: parsed.cacheControl ?? false,
     });
     if (parsed.apiKey) provider.apiKey = parsed.apiKey;
   } else {
@@ -207,6 +210,7 @@ export function saveLlmProvider(input: unknown): LlmProviderView {
       models: parsed.models,
       presetId,
       enabled: true,
+      cacheControl: parsed.cacheControl ?? false,
     };
     config.providers.push(provider);
   }

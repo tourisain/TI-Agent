@@ -1515,6 +1515,10 @@ export const en: Record<string, string> = {
   'settings.localEndpointLabel': 'Local inference: ',
   'settings.localEndpointHint':
     'This is a local address: you can run models on your own GPU — leave the key blank.',
+  // 提示词缓存：端点认 Anthropic 风格 cache_control 时请求带缓存断点。
+  'settings.llmCacheControl': 'Prompt caching',
+  'settings.llmCacheControlHint':
+    'Turn this on when the endpoint understands Anthropic-style cache_control: the request then carries cache breakpoints, and a cached prompt prefix is billed at roughly a tenth of the price — the saving grows in long sessions. Endpoints that do not understand the field fail outright, so only enable it for compatible gateways.',
   'settings.localEndpointNoKey':
     'Local endpoints do not require auth by default, so leave the key blank; put any string if the service does require auth. The key is encrypted on this machine and never sent back to the page.',
   'settings.llmLatency': '{{0}} ms round trip',

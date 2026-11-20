@@ -151,6 +151,16 @@ describe('LLM provider config', () => {
     expect(config.providers[0]?.apiKey).toBe('test-only');
   });
 
+  it('saves the prompt-cache flag and turns it back off', () => {
+    const created = saveLlmProvider({ ...input, cacheControl: true });
+    expect(created.cacheControl).toBe(true);
+    expect(config.providers[0]?.cacheControl).toBe(true);
+
+    const off = saveLlmProvider({ ...input, id: created.id, cacheControl: false });
+    expect(off.cacheControl).toBe(false);
+    expect(config.providers[0]?.cacheControl).toBe(false);
+  });
+
   it('allows changing the endpoint with an explicitly supplied key', () => {
     const created = saveLlmProvider(input);
     const saved = saveLlmProvider({
@@ -198,6 +208,7 @@ describe('LLM provider config', () => {
       models: input.models,
       presetId: input.presetId,
       enabled: true,
+      cacheControl: false,
       // 每个模型都带上自己的档位：界面上直接按它显示该模型真实支持的档位。
       modelConfigs: {
         'deepseek-v4-pro': { effortLevels: [] },

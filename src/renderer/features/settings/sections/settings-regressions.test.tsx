@@ -132,6 +132,7 @@ it('searches detected models before adding one and saves per-model settings', as
     models: ['existing'],
     presetId: null,
     enabled: true,
+    cacheControl: false,
   };
   let saved: LlmSaveInput | undefined;
   window.tiAgent = {
@@ -181,6 +182,33 @@ it('searches detected models before adding one and saves per-model settings', as
   });
 });
 
+it('提示词缓存：开关切一下就写回提供商', async () => {
+  const provider: LlmProviderView = {
+    id: 'a',
+    name: 'Provider A',
+    baseUrl: 'https://example.com',
+    models: ['existing'],
+    presetId: null,
+    enabled: true,
+    cacheControl: false,
+  };
+  let saved: LlmSaveInput | undefined;
+  window.tiAgent = {
+    llm: {
+      list: async () => [provider],
+      save: async (input: LlmSaveInput) => {
+        saved = input;
+        return { ...provider, ...input };
+      },
+    },
+  } as unknown as TiAgentApi;
+  await renderLlm();
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-label="提示词缓存"]')!;
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  await act(async () => toggle.click());
+  expect(saved?.cacheControl).toBe(true);
+});
+
 it('discards model detection results after the API address changes', async () => {
   const provider: LlmProviderView = {
     id: 'a',
@@ -189,6 +217,7 @@ it('discards model detection results after the API address changes', async () =>
     models: ['existing'],
     presetId: null,
     enabled: true,
+    cacheControl: false,
   };
   let finish!: (result: LlmVerifyResult) => void;
   window.tiAgent = {
@@ -218,6 +247,7 @@ it('caps model import at 64 and reports the omitted count', async () => {
     models: ['existing'],
     presetId: null,
     enabled: true,
+    cacheControl: false,
   };
   window.tiAgent = {
     llm: {
@@ -245,6 +275,7 @@ it('keeps the current provider and its draft when an earlier save finishes', asy
     models: ['model'],
     presetId: null,
     enabled: true,
+    cacheControl: false,
   });
   const a = provider('a', 'Provider A');
   const b = provider('b', 'Provider B');
@@ -320,6 +351,7 @@ it('rewrites an existing provider to the API base the service actually serves', 
     models: ['deepseek-chat'],
     presetId: null,
     enabled: true,
+    cacheControl: false,
   };
   window.tiAgent = {
     llm: {

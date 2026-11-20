@@ -31,7 +31,7 @@ import { prepareKernelSandbox } from './kernel-sandbox';
 import { createCodeSearchTool } from './code-search';
 import { projectOverview } from './project-overview';
 import { documentPython } from '../documents/runtime';
-import { savedKernelTier, savedSandboxTier, experimentEnabled } from '../settings/prefs';
+import { savedKernelTier, savedSandboxTier } from '../settings/prefs';
 import { createRecallTool } from './memory-recall';
 import { createMemoryTool, createPlanTool, planSection } from './notes';
 import { createEnvProbeTool } from './env-probe';
@@ -198,10 +198,9 @@ export function agentEnvironment() {
       // 执行权限档位与内核沙箱：档位决定应用层规则，内核沙箱把命令交给操作系统强制。
       const kernelTier = savedKernelTier();
       const kernel = await prepareKernelSandbox(cwd, tier, kernelTier, shellPath);
-      // 召回工具只在「上下文策略」开着时挂上：它是为了找回被压缩掉的历史。
-      const recallTool = experimentEnabled('context-strategy')
-        ? createRecallTool(sessionId ?? null)
-        : null;
+      // 召回工具：压缩掉的历史还在完整会话记录里，能找回来 —— 默认就挂上。
+      // 规则里让模型用这个工具，开关关着时工具也得在，否则模型被指向一个不存在的工具。
+      const recallTool = createRecallTool(sessionId ?? null);
       return {
         // 命令清单直接进提示词：模型不必先跑一轮 ti help 才知道有哪些能力。
         // 这两段都是静态的（同一份安装对所有会话一样），留在缓存前缀里。

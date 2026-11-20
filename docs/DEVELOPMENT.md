@@ -238,6 +238,20 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 
 **顺带修了一个真 bug**：Windows 不区分大小写，缓存目录原先叫 `userData/cache`，而 Chromium 已经有 `Cache` 目录 —— 我们的仓库索引实际落在 Chromium 的缓存目录里：**同一份字节既算「界面缓存」又算「仓库索引缓存」**（占用被算两遍），清界面缓存还会顺手把索引删了。目录改到 `userData/agent-cache/repo-index`（`src/main/cache-dir.ts` 一处定义、三处引用），缓存占用与「释放了多少」现在都是真的。
 
+### 2.9 提示词缓存与行为规则收敛（2.62.0，长会话少花钱，少做没要求的事）
+
+**提示词缓存（按提供商开关）**：`src/main/agent/pi.ts` 的 `resolveModel` 原本只传 `supportsDeveloperRole`，Pi 侧从不下发缓存断点。缓存读按原价约十分之一计费（写 1.25 倍，第二轮才回本），长会话里几十次「读历史」就是成本大头 —— 所以这一档是最大的降本杠杆。
+
+- **机制**：`pi-ai` 的 `getCompatCacheControl` 只在 `compat.cacheControlFormat === 'anthropic'` 时才发断点；断点落在 system 提示词、最后一个 tool、最后一条对话消息三处。缓存是**从 token 0 起逐字节前缀匹配**，动态内容放前面就整段失效。
+- **开关**：新增 `provider.cacheControl`（存 `llm-providers.bin`，`src/main/credentials.ts` 的 `StoredLlmProvider`），设置 › 模型供应商 里一个 Switch，编辑态即时保存。**默认关**：给不认 `cache_control` 的端点发这个字段会直接 400。OpenAI 原生自动缓存的端点（DeepSeek/MiniMax/智谱）用不着开，只对 Anthropic 兼容网关有意义。
+- **提示词已经是缓存友好的**：静态部分（preamble / tools / rules / docs / addendum / skills）在前，动态部分（`session_context` / `session_state`）排在最后（`src/main/agent/environment.ts` 的 `sessionOptions()`）。逐轮变化的只有 `session_state`（当前计划），计划不变就一直命中 —— 有回归测试 `cache-friendliness.test.ts` 守着这个前提。
+- **不动的部分**：`cacheWarming: 'idle'` 保留（删掉会回落到内核默认档位，可能触发更多预热请求 —— 那要花钱）。我们注册的模型没带缓存 TTL 元数据，预热目前不触发，注释里写明了。
+- **不做**：不把 system 提示词拆成多块数组（Claude Code 的 `SYSTEM_PROMPT_DYNAMIC_BOUNDARY` 复刻）。那要改内核，且会破坏 `cache-friendliness.test.ts` 的断言前提；现状「计划变了才失效」可接受。
+
+**两条行为规则**（`src/main/agent/rules.ts` 的 `GLOBAL_RULES`）：只做用户要求的事，不顺手加功能/选项/抽象层；看见范围外的问题只报告不擅自改。规则是静态常量，落在缓存前缀内 —— 命中时边际成本约为零，加规则只在缓存失效时体现成本。
+
+**顺带修一个真 bug**：全局规则里让模型用 `recall_history` 找回被压缩掉的历史，但那个工具原先只在「上下文策略」实验开启时才挂载（`src/main/agent/environment.ts`）—— 默认配置下模型被指向一个不存在的工具。压缩是内核一直在做的事，所以工具默认挂上（远端会话仍不挂：记录在本机）。
+
 ## 3. 会话与上下文
 
 - **模型路由与故障降级（2.56.0）**：会话没有显式选定模型时（`sessions.provider_id IS NULL`），按设置 › 模型供应商 的「路由策略」挑服务：手动（默认，行为与过去一致）/ 本地优先 / 云端优先。策略落在 `workspace_settings['routing-policy']`（`src/main/settings/prefs.ts`），候选排序与熔断在 `src/main/agent/providers.ts` 的 `routeCandidates`。**显式选过模型的会话不参与路由** —— 用户点过就是钉死的，端点不通也不被策略顶掉。自动模式用 `provider_id IS NULL` 表达，不新增数据库列（避开 v9→v10 迁移）；每轮开头重排一次候选，所以改完策略下一轮就生效，不必重建会话。

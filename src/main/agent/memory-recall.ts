@@ -266,8 +266,8 @@ function budgetTier(): ContextBudgetTier {
 /**
  * 召回工具：模型按关键词把更早的对话找回来。
  *
- * 工具只在「上下文策略」开着时挂上（那是它存在的意义）；远端会话不挂 ——
- * 记录在本机，远端模型拿不到本机路径。
+ * 默认就挂上：压缩是内核一直在做的事，被压掉的历史只有靠它找回来。
+ * 远端会话不挂 —— 记录在本机，远端模型拿不到本机路径。
  */
 export function createRecallTool(sessionId: string | null): ToolDefinition | null {
   if (!sessionId) return null;

@@ -158,6 +158,9 @@ export async function resolveModel(
         // 识别不出来，只能显式关掉；system 是所有 OpenAI 兼容端点都接受的角色。
         compat: {
           supportsDeveloperRole: false,
+          // 端点认 Anthropic 风格 cache_control 时才发缓存断点：认的端点按约十分之一的价
+          // 计费提示词前缀；不认的端点收到这个字段会直接报错，所以只能由用户按网关开。
+          ...(provider.cacheControl ? { cacheControlFormat: 'anthropic' as const } : {}),
           // 思考参数在请求体里的形状随厂商而异（thinking.type / reasoning_effort），按目录给。
           ...(cap?.thinkingFormat ? { thinkingFormat: cap.thinkingFormat } : {}),
           ...(cap?.supportsReasoningEffort !== undefined
@@ -344,6 +347,7 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
     // 缓存预热：Pi 在条目 TTL 到期前重发一次请求（输出一 token）把缓存续住。
     // 'idle' = 空闲时也预热（默认 'streaming' 只在跑任务时预热）。
     // 预热本身要花钱，Pi 会先算期望收益再决定要不要发；收益不足就不发。
+    // 我们注册的模型没带缓存 TTL 元数据，这一项目前不触发 —— 留着是为了将来有元数据时行为明确。
     cacheWarming: 'idle',
     ...(input.packages?.length ? { packages: input.packages } : {}),
     ...(input.npmCommand ? { npmCommand: input.npmCommand } : {}),

@@ -31,6 +31,10 @@ export const GLOBAL_RULES: readonly string[] = [
   'Probe the environment before acting on it: use env_probe for what is installed and reachable instead of assuming',
   // 上下文被压缩后，早先的细节还在完整会话记录里：找回来，别凭印象编。
   'Earlier turns of this conversation may have been compacted out of context; when you need a detail from them (a file name, an error message, a decision), use recall_history to search the full session transcript instead of guessing',
+  // 反过度工程：只做被要求的事。顺手加的功能、选项与抽象层都是噪音 —— 需求里没有明确要的，别加。
+  'Implement only what the request asks for; do not add features, options, or abstractions it does not need, unless the request clearly implies them',
+  // 撞见不相关的问题就说出来，别顺手改：用户没让改的地方被改了，是最难查的一类问题。
+  'When you notice problems outside the scope of the request, report them instead of fixing them',
 ];
 
 /**

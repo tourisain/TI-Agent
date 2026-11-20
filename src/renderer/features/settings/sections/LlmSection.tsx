@@ -607,6 +607,8 @@ function ProviderDetail({
   );
   const [addingModel, setAddingModel] = useState(false);
   const [editingModel, setEditingModel] = useState<string | null>(null);
+  // 提示词缓存：端点认 Anthropic 风格 cache_control 时，请求带缓存断点，前缀按缓存价计费。
+  const [cacheControl, setCacheControl] = useState(provider?.cacheControl ?? false);
   const [modelResults, setModelResults] = useState<Record<string, LlmVerifyResult | 'pending'>>({});
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const connectionVersion = useRef(0);
@@ -617,7 +619,7 @@ function ProviderDetail({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 编辑态即时保存的提交快照：所有字段改动同步写这里，persist 读取它组装完整保存载荷。
-  const formRef = useRef({ name, baseUrl, apiKey, models, modelConfigs });
+  const formRef = useRef({ name, baseUrl, apiKey, models, modelConfigs, cacheControl });
 
   const invalidateDetection = () => {
     connectionVersion.current += 1;
@@ -776,6 +778,7 @@ function ProviderDetail({
           d.models.map((id) => [id, d.modelConfigs[id] ?? { effortLevels: [] }]),
         ),
         presetId: provider.presetId,
+        cacheControl: d.cacheControl,
       });
       if (d.apiKey) {
         d.apiKey = '';
@@ -814,6 +817,7 @@ function ProviderDetail({
           models.map((id) => [id, modelConfigs[id] ?? { effortLevels: [] }]),
         ),
         presetId: provider ? provider.presetId : presetId === 'custom' ? null : presetId,
+        cacheControl,
       });
       // 新建即启用；创建成功切换到该提供商的编辑态（组件按 id 重挂载，无需手动同步字段）。
       onSaved(saved);
@@ -975,6 +979,28 @@ function ProviderDetail({
               )}
             </p>
           )}
+        </div>
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between gap-3 text-13">
+            <span>{t('settings.llmCacheControl', '提示词缓存')}</span>
+            <Switch
+              checked={cacheControl}
+              disabled={busy}
+              label={t('settings.llmCacheControl', '提示词缓存')}
+              onChange={(next) => {
+                setCacheControl(next);
+                formRef.current.cacheControl = next;
+                // 开关即刻生效，不用等用户点保存。
+                if (!creating) void persist();
+              }}
+            />
+          </div>
+          <p className="text-xs leading-relaxed text-ink-3">
+            {t(
+              'settings.llmCacheControlHint',
+              '端点认 Anthropic 风格 cache_control 时打开：请求会带缓存断点，提示词前缀命中后按约十分之一的价计费，长会话省得最明显。不认这个字段的端点会直接报错，所以只给兼容网关开。',
+            )}
+          </p>
         </div>
         <div className="grid gap-2 text-13">
           <div className="flex items-center justify-between">

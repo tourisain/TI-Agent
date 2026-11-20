@@ -67,6 +67,8 @@ export interface StoredLlmProvider {
   presetId: string | null;
   /** 停用的提供商不进入会话的模型候选；用它的会话保留选择，但不能发送。 */
   enabled: boolean;
+  /** 端点认 Anthropic 风格 cache_control 缓存断点（默认关）。 */
+  cacheControl?: boolean;
 }
 
 export interface StoredLlmConfig {
@@ -108,6 +110,7 @@ function parseLlmConfig(payload: string): StoredLlmConfig {
     providers: providers.map((provider) => ({
       ...provider,
       presetId: typeof provider.presetId === 'string' ? provider.presetId : null,
+      cacheControl: provider.cacheControl === true,
     })),
   };
 }
