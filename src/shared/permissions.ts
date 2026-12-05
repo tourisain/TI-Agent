@@ -19,13 +19,14 @@ export const SANDBOX_TIERS: readonly { id: SandboxTier; label: string; descripti
   {
     id: 'full',
     label: '完全',
-    description: '路径与出网都不限，内核沙箱也不套；破坏性命令仍拦下。',
+    description:
+      '路径与出网都不限（浏览器登录数据与本机凭据仍不可碰），内核沙箱也不套；破坏性命令仍拦下。',
   },
   {
     id: 'unrestricted',
     label: '不受限',
     description:
-      '什么都能做：不再逐条询问，越界路径与出网都放行，破坏性命令也不拦，内核沙箱关闭。审计记录仍然保留。',
+      '什么都能做：不再逐条询问，越界路径、出网与「永不触碰」清单都放行，破坏性命令也不拦，内核沙箱关闭。审计记录仍然保留。',
   },
 ];
 

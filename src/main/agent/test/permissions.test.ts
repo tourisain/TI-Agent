@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkCommand, checkCommandUrls, checkPath } from '../permissions';
 
 const roots = ['D:\\work\\项目', 'D:\\work\\资料 库'];
@@ -140,5 +140,93 @@ describe('命令里的地址', () => {
     expect((await checkCommandUrls('unrestricted', 'curl http://127.0.0.1:8080/')).allowed).toBe(
       true,
     );
+  });
+});
+
+describe('永不触碰清单', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const localBase = () => {
+    const base = mkdtempSync(join(tmpdir(), 'tiAgent-never-'));
+    const local = join(base, 'Local');
+    mkdirSync(local, { recursive: true });
+    return { base, local };
+  };
+
+  it('完全档也不许读浏览器登录数据', () => {
+    const { base, local } = localBase();
+    vi.stubEnv('LOCALAPPDATA', local);
+    const cookies = join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Cookies');
+    const decision = checkPath('full', ['D:\\work\\项目'], cookies);
+    rmSync(base, { recursive: true, force: true });
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('永不触碰');
+  });
+
+  it('工作区档：即使把家目录授权为根，也不许读', () => {
+    const { base, local } = localBase();
+    vi.stubEnv('LOCALAPPDATA', local);
+    const cookies = join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Cookies');
+    const decision = checkPath('workspace', [base], cookies);
+    rmSync(base, { recursive: true, force: true });
+    expect(decision.allowed).toBe(false);
+  });
+
+  it('不受限档照旧放行', () => {
+    const { base, local } = localBase();
+    vi.stubEnv('LOCALAPPDATA', local);
+    const cookies = join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Cookies');
+    const decision = checkPath('unrestricted', [], cookies);
+    rmSync(base, { recursive: true, force: true });
+    expect(decision.allowed).toBe(true);
+  });
+
+  it('完全档的命令里出现永不触碰的路径也拦下', () => {
+    const base = mkdtempSync(join(tmpdir(), 'tiAgent-never-'));
+    const roaming = join(base, 'Roaming');
+    mkdirSync(roaming, { recursive: true });
+    vi.stubEnv('APPDATA', roaming);
+    const decision = checkCommand(
+      'full',
+      ['D:\\work\\项目'],
+      `type "${join(roaming, 'ti-agent', 'llm-providers.bin')}"`,
+    );
+    rmSync(base, { recursive: true, force: true });
+    expect(decision.allowed).toBe(false);
+  });
+
+  it('普通项目路径不受影响', () => {
+    const { base, local } = localBase();
+    vi.stubEnv('LOCALAPPDATA', local);
+    const ok = join(base, '项目', 'src', 'a.ts');
+    const decision = checkPath('full', [base], ok);
+    rmSync(base, { recursive: true, force: true });
+    expect(decision.allowed).toBe(true);
+  });
+});
+
+describe('命令里不带协议的网络目标', () => {
+  it('ping 云元数据地址拦下', async () => {
+    expect((await checkCommandUrls('workspace', 'ping -n 2 169.254.169.254')).allowed).toBe(false);
+  });
+
+  it('curl 裸内网 IP 拦下', async () => {
+    expect((await checkCommandUrls('workspace', 'curl 10.0.0.5/admin')).allowed).toBe(false);
+  });
+
+  it('ping 本机回环拦下', async () => {
+    expect((await checkCommandUrls('workspace', 'ping localhost')).allowed).toBe(false);
+  });
+
+  it('公网域名放行', async () => {
+    expect((await checkCommandUrls('workspace', 'nslookup example.com')).allowed).toBe(true);
+  });
+
+  it('版本号不是网络目标', async () => {
+    expect((await checkCommandUrls('workspace', 'npm i some-pkg@1.2.3.4')).allowed).toBe(true);
+  });
+
+  it('没有网络命令时不查裸 IP', async () => {
+    expect((await checkCommandUrls('workspace', 'echo 1.2.3.4')).allowed).toBe(true);
   });
 });

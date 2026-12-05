@@ -53,20 +53,13 @@ function isBlockedAddress(address: string): boolean {
  * shortcut: 解析与连接之间没有把 IP 钉死，理论上留有一次 DNS 重绑的窗口；
  *           当 web_fetch 的输入来自不可信来源时，改用带固定 IP 的连接方式。
  */
-export async function publicUrl(raw: string): Promise<URL> {
-  let url: URL;
-  try {
-    url = new URL(raw.trim());
-  } catch {
-    throw new Error('不是有效的 URL');
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('只支持 http(s) 地址');
-  if (!ALLOWED_PORTS.has(url.port)) throw new Error('只允许 80 与 443 端口');
-  // IPv6 字面量的 hostname 带方括号。
-  const host = url.hostname.replace(/^\[|\]$/g, '');
+export async function publicHost(raw: string): Promise<void> {
+  // IPv6 字面量可能带方括号。
+  const host = raw.trim().replace(/^\[|\]$/g, '');
+  if (!host) throw new Error('没有可判定的主机名');
   if (isIP(host)) {
     if (isBlockedAddress(host)) throw new Error(`地址不在允许抓取的公网范围：${host}`);
-    return url;
+    return;
   }
   let addresses: { address: string }[];
   try {
@@ -79,5 +72,17 @@ export async function publicUrl(raw: string): Promise<URL> {
   for (const { address } of addresses) {
     if (isBlockedAddress(address)) throw new Error(`域名解析到非公网地址，已拒绝：${host}`);
   }
+}
+
+export async function publicUrl(raw: string): Promise<URL> {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new Error('不是有效的 URL');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('只支持 http(s) 地址');
+  if (!ALLOWED_PORTS.has(url.port)) throw new Error('只允许 80 与 443 端口');
+  await publicHost(url.hostname);
   return url;
 }

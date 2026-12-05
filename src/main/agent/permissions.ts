@@ -14,11 +14,12 @@
  * 与上层（工具级权限）做实。
  */
 import { realpathSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { SandboxTier } from '../../shared/permissions';
 import { isUnlimited } from '../../shared/permissions';
 import { pathCandidates, shellWords } from './shell-lex';
-import { publicUrl } from './url-guard';
+import { publicHost, publicUrl } from './url-guard';
 
 /** 只读档禁掉的命令：写、删、装、改配置。 */
 const WRITE_COMMANDS = [
@@ -96,6 +97,68 @@ function realTarget(path: string): string | null {
   return parent ? join(parent, basename(path)) : null;
 }
 
+/**
+ * 永不触碰的路径：与档位无关（受限档之外也生效）。
+ *
+ * roots 管「能碰什么」，这份清单管「永远不能碰什么」，两者独立：它们装的是别处的登录态与
+ * 本机凭据，命令或文件工具读到就等于把用户的账号交出去 —— 授权范围再宽也不该覆盖。
+ * 不受限档例外：用户明确选了「什么都能做」。
+ * shortcut: 只认字面绝对路径；Git Bash 的 /c/… 写法与环境变量展开后的路径判不到（与 roots 同一限制）。
+ */
+export function neverTouchPaths(): { path: string; label: string }[] {
+  const items: { path: string; label: string }[] = [];
+  const add = (base: string | undefined, label: string, ...rest: string[]) => {
+    if (base) items.push({ path: join(base, ...rest), label });
+  };
+  const local = process.env.LOCALAPPDATA;
+  const roaming = process.env.APPDATA;
+  const home = process.env.USERPROFILE ?? process.env.HOME;
+  // 浏览器用户数据：Cookie 与会话令牌都在里面。
+  add(local, '浏览器登录数据', 'Google', 'Chrome', 'User Data');
+  add(local, '浏览器登录数据', 'Microsoft', 'Edge', 'User Data');
+  add(roaming, '浏览器登录数据', 'Mozilla', 'Firefox', 'Profiles');
+  // 系统凭据库：保存的密码与凭据。
+  add(roaming, '本机凭据库', 'Microsoft', 'Credentials');
+  add(local, '本机凭据库', 'Microsoft', 'Credentials');
+  // TI Agent 自己的模型服务密钥：模型不该绕过接口去读它。
+  add(roaming, 'TI Agent 的模型密钥', 'ti-agent', 'llm-providers.bin');
+  // POSIX 侧（代码保留，Windows 不分发）。
+  add(home, '浏览器登录数据', 'Library', 'Application Support', 'Google', 'Chrome');
+  add(home, '浏览器登录数据', '.config', 'google-chrome');
+  add(home, '浏览器登录数据', 'Library', 'Application Support', 'Firefox', 'Profiles');
+  add(home, '浏览器登录数据', '.mozilla', 'firefox');
+  add(
+    home,
+    'TI Agent 的模型密钥',
+    'Library',
+    'Application Support',
+    'ti-agent',
+    'llm-providers.bin',
+  );
+  add(home, 'TI Agent 的模型密钥', '.config', 'ti-agent', 'llm-providers.bin');
+  return items;
+}
+
+/** 目标是否落在某个规则路径内（相等也算）。 */
+function covers(rule: string, target: string): boolean {
+  const rest = relative(rule, target);
+  return rest === '' || (!rest.startsWith('..') && !isAbsolute(rest));
+}
+
+/** 路径是否命中「永不触碰」清单；命中返回命中项，不受限档恒为 null。 */
+export function neverTouchHit(
+  tier: SandboxTier,
+  path: string,
+): { path: string; label: string } | null {
+  if (tier === 'unrestricted') return null;
+  const target = resolve(path);
+  const real = realTarget(target);
+  for (const item of neverTouchPaths()) {
+    if (covers(item.path, target) || (real !== null && covers(item.path, real))) return item;
+  }
+  return null;
+}
+
 /** 路径是否落在允许的根内。access=write 时只读档一律拒绝（项目目录内也不行）。 */
 export function checkPath(
   tier: SandboxTier,
@@ -103,6 +166,13 @@ export function checkPath(
   path: string,
   access: 'read' | 'write' = 'read',
 ): PathDecision {
+  // 先判永不触碰：它与档位无关，所以必须排在「不限档直接放行」之前。
+  const never = neverTouchHit(tier, path);
+  if (never)
+    return {
+      allowed: false,
+      reason: `路径在「永不触碰」清单里（${never.label}）：${never.path}。它装着别处的登录态或本机凭据，任何档位都不允许读写；确实要处理它的话，先复制一份到项目目录再操作。`,
+    };
   if (isUnlimited(tier)) return { allowed: true };
   if (access === 'write' && tier === 'read-only')
     return { allowed: false, reason: '只读档不允许写入或删除文件' };
@@ -131,28 +201,110 @@ export function checkPath(
 /** 命令里出现的 http(s) 地址（引号与空白之外的部分）。 */
 const URL_PATTERN = /https?:\/\/[^\s'"`<>|]+/gi;
 
+/** 位置参数就是主机的命令：ping / nslookup / tracert 这类。 */
+const HOST_COMMANDS = new Set([
+  'ping',
+  'nslookup',
+  'tracert',
+  'traceroute',
+  'dig',
+  'host',
+  'telnet',
+  'test-netconnection',
+]);
+
+/** 位置参数是 URL 的命令：带协议的 URL 已由 URL_PATTERN 覆盖，这里只补裸 IP。 */
+const URL_COMMANDS = new Set([
+  'curl',
+  'wget',
+  'invoke-webrequest',
+  'invoke-restmethod',
+  'iwr',
+  'irm',
+]);
+
+/** 从一个词里取出 IP 字面量（可带 user@、路径与端口）；不是 IP 返回 null。 */
+function ipOf(token: string): string | null {
+  const authority = token
+    .replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, '')
+    .split(/[/?#]/)[0]!
+    .replace(/^.*@/, '');
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(authority);
+  const host = bracketed ? bracketed[1]! : authority.replace(/:\d+$/, '');
+  return isIP(host) ? host : null;
+}
+
 /**
- * 命令里能不能访问外网：地址必须是公网的 http/https。
+ * 命令里不带协议的网络目标：ping / nslookup 的主机参数，以及任意位置的裸 IP。
+ *
+ * 只有出现网络命令时才查裸 IP —— 否则 `npm i pkg@1.2.3.4` 里的版本号会被当成地址。
+ * shortcut: 变量、命令替换与脚本内部发起的请求判不到（`curl $URL`、`node -e "fetch(…)"`）；
+ *           真正兜底要 OS 级网络策略（MXC 那类，因遥测未接）。
+ */
+function networkTargets(command: string): string[] {
+  const words = shellWords(command).map((word) => word.text);
+  const targets = new Set<string>();
+  let sawNetworkCommand = false;
+  for (let index = 0; index < words.length; index += 1) {
+    const name = basename(words[index]!)
+      .toLowerCase()
+      .replace(/\.exe$/, '');
+    const hostFirst = HOST_COMMANDS.has(name);
+    if (!hostFirst && !URL_COMMANDS.has(name)) continue;
+    sawNetworkCommand = true;
+    if (!hostFirst) continue;
+    // 第一个非选项、非数字的位置参数就是主机（`ping -n 4 1.2.3.4`、`dig +short example.com`）。
+    for (let next = index + 1; next < words.length; next += 1) {
+      const word = words[next]!;
+      if (
+        word.startsWith('-') ||
+        word.startsWith('+') ||
+        word.startsWith('@') ||
+        /^\d+$/.test(word)
+      )
+        continue;
+      if (/^[A-Za-z0-9._-]+$/.test(word)) targets.add(word);
+      break;
+    }
+  }
+  if (sawNetworkCommand)
+    for (const word of words) {
+      const ip = ipOf(word);
+      if (ip) targets.add(ip);
+    }
+  return [...targets];
+}
+
+/**
+ * 命令里能不能访问外网：地址与网络目标都必须是公网的。
  *
  * 为什么命令也要查：web_fetch 有自己的出网边界，但 bash 没有 —— `curl http://169.254.169.254/…`
  * 这类内网与云元数据地址能直接问到。判定复用 web_fetch 那套（解析后全是公网地址才放行）。
+ * 不带协议的目标（`ping 169.254.169.254`、`curl 10.0.0.5/admin`）走同一条主机判定。
  *
  * 完全档不加限制（用户自己选的），其它档一律走公网判定。
  */
 export async function checkCommandUrls(tier: SandboxTier, command: string): Promise<PathDecision> {
   if (isUnlimited(tier)) return { allowed: true };
+  const deny = (target: string, error: unknown): PathDecision => ({
+    allowed: false,
+    reason: `命令里的地址不在允许访问的公网范围：${target}（${
+      error instanceof Error ? error.message : String(error)
+    }）。只允许访问公网的 http/https 地址；本机与内网地址请改用应用内已配置的接口。`,
+    hint: '换用公网地址，或说明这个地址为什么必须访问、需要用户先放行。',
+  });
   for (const match of command.matchAll(URL_PATTERN)) {
-    const raw = match[0];
     try {
-      await publicUrl(raw);
+      await publicUrl(match[0]);
     } catch (error) {
-      return {
-        allowed: false,
-        reason: `命令里的地址不在允许访问的公网范围：${raw}（${
-          error instanceof Error ? error.message : String(error)
-        }）。只允许访问公网的 http/https 地址；本机与内网地址请改用应用内已配置的接口。`,
-        hint: '换用公网地址，或说明这个地址为什么必须访问、需要用户先放行。',
-      };
+      return deny(match[0], error);
+    }
+  }
+  for (const target of networkTargets(command)) {
+    try {
+      await publicHost(target);
+    } catch (error) {
+      return deny(target, error);
     }
   }
   return { allowed: true };
@@ -171,10 +323,28 @@ export function checkDestructiveCommand(command: string, tier: SandboxTier): Pat
   return { allowed: true };
 }
 
+/** 命令里出现的绝对路径候选（太短的不算路径）。 */
+function commandPathCandidates(command: string): string[] {
+  const out: string[] = [];
+  for (const word of shellWords(command))
+    for (const candidate of pathCandidates(word)) if (candidate.length >= 3) out.push(candidate);
+  return out;
+}
+
 /** 命令是否放行。 */
 export function checkCommand(tier: SandboxTier, roots: string[], command: string): PathDecision {
   const destructive = checkDestructiveCommand(command, tier);
   if (!destructive.allowed) return destructive;
+  const candidates = commandPathCandidates(command);
+  // 永不触碰清单与档位无关：不限档不判 roots，但这份清单照旧拦（不受限档在 neverTouchHit 里放行）。
+  for (const candidate of candidates) {
+    const never = neverTouchHit(tier, candidate);
+    if (never)
+      return {
+        allowed: false,
+        reason: `命令里出现「永不触碰」的路径（${never.label}）：${candidate}。它装着别处的登录态或本机凭据。`,
+      };
+  }
   if (isUnlimited(tier)) return { allowed: true };
   if (tier === 'read-only')
     for (const pattern of WRITE_COMMANDS)

@@ -528,6 +528,11 @@ preamble → tools → rules → docs → addendum → project_context → skill
     - **写隔离为什么不做**（实测结论，别自欺）：Windows 上更严的两条路（低完整性、AppContainer）都要求「要执行的程序本身也是低完整性」，而低完整性进程**执行不了普通完整性级别的程序**（内核的 no-execute-up 规则）。实测普通用户降不了**目录**的完整性标签（`icacls` 返回成功但标签没变，只有单文件可以），于是 Git Bash 那一整棵运行时降不下来，命令根本起不来；目录联接也不行（内核返回 ERROR_DIRECTORY，联接不能当可执行文件路径）。真要做，得让用户自己把项目与运行时降级、或用管理员权限安装 —— 代价与风险超出「点一下就生效」的范围，所以不假装有这层能力。
   - **AppContainer 档**是可选的严格档（命令读不到未授权的目录：你的 SSH 私钥、别的项目）。它需要系统支持，不支持时**探测并如实说明**（本机实测被内核拒绝，错误 50），自动退回进程限额。
   - **内核沙箱只管子进程**：`read/write/edit` 工具跑在主进程里，路径判定仍靠应用层。
+- **「永不触碰」清单与网络目标判定（2.63.0）**：授权范围（roots）管「能碰什么」，清单管「永远不能碰什么」，两者独立。
+  - 清单内容（`permissions.ts` 的 `neverTouchPaths()`）：浏览器用户数据（Chrome / Edge / Firefox 的 Cookie 与会话令牌）、Windows 凭据库、TI Agent 自己的模型服务密钥文件。命中即拒，**与档位无关** —— `checkPath` 里排在「不限档直接放行」之前，只有不受限档例外。
+  - 文件工具、命令（`checkCommand` 的路径候选）、grep/find/ls 与 MCP 工具走同一份清单，命中照旧写审计。
+  - **命令里的网络目标**（`checkCommandUrls`）：除了字面的 `http(s)://` 地址，`ping`/`nslookup`/`tracert`/`dig` 这类命令的主机参数、以及任意位置的裸 IP（`curl 10.0.0.5/admin`）也按公网地址判定；主机判定抽到 `url-guard.ts` 的 `publicHost`，与 web_fetch 共用一套。
+  - **已知边界**：变量与命令替换（`curl $URL`）、脚本内部发起的请求判不到；Git Bash 的 `/c/…` 写法与环境变量展开后的路径也判不到（与 roots 判定同一限制）。真正兜底要 OS 级的文件与网络策略 —— 评估过 **Microsoft MXC**（`@microsoft/mxc-sdk`，MIT，本机实测读越界、写越界、出网都拦得住），但它的 Required 诊断数据**不受任何设置、同意或策略控制**（官方 `docs/telemetry.md`：关掉 `telemetry.enabled`、撤回同意、配管理策略都不行），与「不采集遥测」的承诺冲突，所以没有接入。
 - **AI 行为授权**（`src/main/agent/approval.ts`）：跟权限分级正交 —— 分级管「允不允许」，授权档位管「允许之前要不要问用户」。主动询问 / 智能授权 / 始终授权三档，按会话记（`workspace_settings` 的 `approval-mode:<会话 id>`），输入框里大模型选择左边切换。确认走主进程 → 渲染层的一次 IPC 往返（`agent:approval-request` / `agent:approval-respond`），120 秒不答按拒绝处理，会话被中断时挂着的请求一并拒绝。各档都拦的破坏性命令照旧硬拦，授权档位不影响它（不受限档是例外，见下面的权限分级）。语义参考 Claude Code 的 permission modes。
 - **权限分级**（`src/main/agent/permissions.ts`）：只读 / 工作区 / 完全 / 不受限四档，给模型快速反馈 —— 只读档的写、删、装一律拦下（含 shell 重定向 `>`），工作区档的读写限于项目目录（命令里越界的绝对路径同样拦下），完全档与不受限档不加路径限制，各档都拦下 `rm -rf /`、整盘删除、格式化磁盘、fork 炸弹这类破坏性命令。
   - **不受限档**（2.51.0 新增）：用户明确选了「什么都能做」，于是越界路径与出网都放行、破坏性命令也不拦、内核沙箱不套（`isUnlimited` 判定完全档与不受限档 alike）、这个会话的授权档位直接落成「始终」（不再逐条问）。**审计记录仍然保留** —— 放开的是限制，不是记录。做法参照同行的通行做法：aider 的 `yes-always`、openseek 的 Plan/Agent/YOLO 三档、Claude Code 的 `--dangerously-skip-permissions`、Cline 的 auto-approve —— 都是**显式命名的一档**，不是偷偷放开；manyoyo 那类项目则再加一层容器隔离（Windows 桌面版没有低成本容器，这层做不了），nomos / hooky 那类则靠 deny-first 的 hook 保证「放开之后仍有一道不可绕过的拒绝」。默认档是工作区，不受影响。

@@ -115,6 +115,8 @@ Electron 会把 userData 算到 `%APPDATA%\TI Agent`，老用户的数据会「�
 
 ## P0 · 安全与数据
 
+> **2026-12-05 复核：下面六条都已修复并接线** —— 1 搜索与 MCP 的密钥已迁到加密文件；2 截屏已过授权闸门；3 命令出网已按公网地址判定（`checkCommandUrls`）；4 grep/find/ls 已过 `guardPathTool`；5 `checkPath` 已 realpath；6 MCP 工具已纳入路径判定、授权闸门与审计。2.63.0 另补两处：与档位无关的「永不触碰」清单，以及命令里不带协议的网络目标判定。下面的原始记录保留作背景。
+
 **1. 搜索服务与 MCP 的密钥明文入库，还完整下发到渲染层**
 `src/main/agent/web-search.ts:133-137` 把含 `apiKey` 的 JSON 直接写进 `workspace_settings`；`src/main/agent/mcp.ts:94-98` 的 MCP 配置（`env` 里带 token）同样明文；`src/main/agent/index.ts:403`（`capabilities:list-web-search-entries`）与 `:416-418`（`read-web-search-key`）把原始密钥交给渲染层。
 对照：模型服务商的密钥走 safeStorage 加密文件（`src/main/credentials.ts:29-46`），`viewOf` 不含 key（`src/main/agent/providers.ts:79-96`）—— 这条路是对的，搜索/MCP 没跟上。
