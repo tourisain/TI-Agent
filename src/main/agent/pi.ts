@@ -15,6 +15,7 @@ import type { ContextBudgetTier } from '../../shared/settings';
 import { modelContextWindow, modelCost, modelThinking } from './model-capabilities';
 import { planContextWindow } from './context-budget';
 import { GLOBAL_RULES, TOOL_RULES } from './rules';
+import { skillBlocked } from './skill-scan';
 import { withTiIdentity } from './identity';
 
 type Sdk = typeof import('@earendil-works/pi-coding-agent');
@@ -223,6 +224,8 @@ export interface OpenSessionInput {
   disabledSkills: ReadonlySet<string>;
   /** 按 SKILL.md 绝对路径停用的 Skill：项目与 Pi package 里的同名 Skill 互不影响。 */
   disabledSkillPaths?: ReadonlySet<string>;
+  /** 内置 Skill 的 SKILL.md 路径：安全扫描跳过它们（自己写的技能里本来就有这类措辞）。 */
+  trustedSkillPaths?: ReadonlySet<string>;
   /**
    * 按名称开关的全局 Skill 目录（内置、本机目录、Pi 自己的 skills 目录、远端镜像）；不在这些目录里
    * 的（项目与包里的）按路径开关。Pi 在 skillsOverride 里还没给 Skill 贴上最终的来源标签，只能按路径分。
@@ -378,6 +381,8 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
             ? !input.disabledSkills.has(skill.name)
             : !input.disabledSkillPaths?.has(path);
         })
+        // 装之前先扫：第三方 Skill 被拦下的不加载；内置的不扫。
+        .filter((skill) => !skillBlocked(resolve(skill.filePath), input.trustedSkillPaths))
         // 描述进提示词、正文按需 read（渐进披露）。但 Pi 不截断描述，全量拼进去
         // 就能吃掉大半提示词（实测 18 个 skill 描述共 6.8KB，占 system 消息 47%）。
         // 这里截到 SKILL_DESCRIPTION_LIMIT：模型靠描述判断「该不该用这个 skill」，

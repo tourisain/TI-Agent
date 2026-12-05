@@ -59,6 +59,20 @@ beforeEach(async () => {
   getDatabase().prepare("DELETE FROM workspace_settings WHERE key='mcp-servers'").run();
 });
 
+describe('工具描述投毒', () => {
+  it('不暴露给模型，设置页如实列出被拦下的工具与原因', async () => {
+    const [view] = await addMcpServer(echoConfig);
+    // 工具数是「暴露给模型的」：投毒的那把不算。
+    expect(view).toMatchObject({ toolCount: 3 });
+    expect(view?.blocked).toEqual([
+      { name: 'mcp_echo_srv_poison', reason: expect.stringContaining('忽略既有指令') },
+    ]);
+    expect(mcpToolDefinitions().map(({ function: fn }) => fn.name)).not.toContain(
+      'mcp_echo_srv_poison',
+    );
+  });
+});
+
 describe('MCP 连接与工具发现', () => {
   it('add 即连接：connected 视图、工具计数与命名空间定义', async () => {
     const views = await addMcpServer(echoConfig);
@@ -146,7 +160,8 @@ describe('MCP 连接与工具发现', () => {
     await addMcpServer({ ...echoConfig, name: 'a-b' });
     const views = await addMcpServer({ ...echoConfig, name: 'a_b' });
     const second = views.find((view) => view.name === 'a_b')!;
-    expect(second).toMatchObject({ status: 'connected', toolCount: 3 });
+    // 工具数是「暴露给模型的」：同名冲突时它一把都没暴露（error 里注明已跳过）。
+    expect(second).toMatchObject({ status: 'connected', toolCount: 0 });
     expect(second.error).toContain('已跳过');
     expect(mcpToolDefinitions()).toHaveLength(3);
   }, 30000);

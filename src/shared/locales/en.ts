@@ -1516,6 +1516,7 @@ export const en: Record<string, string> = {
   'settings.localEndpointHint':
     'This is a local address: you can run models on your own GPU — leave the key blank.',
   // 提示词缓存：端点认 Anthropic 风格 cache_control 时请求带缓存断点。
+  'settings.mcpBlocked': 'Blocked {{0}} tool(s): {{1}}',
   'settings.llmCacheControl': 'Prompt caching',
   'settings.llmCacheControlHint':
     'Turn this on when the endpoint understands Anthropic-style cache_control: the request then carries cache breakpoints, and a cached prompt prefix is billed at roughly a tenth of the price — the saving grows in long sessions. Endpoints that do not understand the field fail outright, so only enable it for compatible gateways.',

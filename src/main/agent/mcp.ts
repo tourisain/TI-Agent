@@ -11,6 +11,7 @@ import { loadSealedJson, saveSealedJson, sealedRoot } from '../sealed-store';
 import { auditWrite } from './audit';
 import { confirmAction } from './approval';
 import { checkCommand, checkDestructiveCommand, checkPath } from './permissions';
+import { findingLabels, hasBlock, scanToolText } from './skill-scan';
 
 /** environment.ts 转成 Pi 自定义工具。 */
 interface DynamicToolDefinition {
@@ -271,14 +272,33 @@ function connectServer(entry: ManagedServer): Promise<void> {
   return entry.connecting;
 }
 
+/** 暴露给模型的工具：描述里带投毒指令的被拦下（工具描述来自外部服务器，措辞类也拦）。 */
+function exposedTools(entry: ManagedServer): { namespaced: string; tool: Tool }[] {
+  return entry.tools.filter(
+    ({ namespaced, tool }) =>
+      !hasBlock(scanToolText(namespaced, tool.description ?? tool.title ?? '')),
+  );
+}
+
+/** 被拦下的工具与原因：设置页要如实说清为什么少了几把工具。 */
+function blockedTools(entry: ManagedServer): { name: string; reason: string }[] {
+  return entry.tools.flatMap(({ namespaced, tool }) => {
+    const findings = scanToolText(namespaced, tool.description ?? tool.title ?? '');
+    const reason = hasBlock(findings) ? findingLabels(findings, 'block') : '';
+    return reason ? [{ name: namespaced, reason }] : [];
+  });
+}
+
 function serverView(entry: ManagedServer): McpServerView {
+  const connected = entry.config.enabled && entry.status === 'connected';
   return {
     id: entry.config.id,
     name: entry.config.name,
     enabled: entry.config.enabled,
     status: entry.config.enabled ? entry.status : 'disconnected',
-    toolCount: entry.config.enabled && entry.status === 'connected' ? entry.toolCount : null,
+    toolCount: connected ? exposedTools(entry).length : null,
     error: entry.config.enabled ? entry.error : null,
+    ...(connected ? { blocked: blockedTools(entry) } : {}),
   };
 }
 
@@ -299,7 +319,7 @@ export function mcpToolDefinitions(): DynamicToolDefinition[] {
   const definitions: DynamicToolDefinition[] = [];
   for (const entry of servers.values()) {
     if (!entry.config.enabled || entry.status !== 'connected') continue;
-    for (const { namespaced, tool } of entry.tools)
+    for (const { namespaced, tool } of exposedTools(entry))
       definitions.push({
         type: 'function',
         function: {

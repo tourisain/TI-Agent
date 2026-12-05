@@ -79,6 +79,7 @@ vi.mock('../../agent/packages', () => ({
   readDisabledPrompts: () => new Set<string>(),
 }));
 vi.mock('../../agent/skills', () => ({
+  builtinSkillPaths: () => new Set<string>(),
   builtinSkillsDirectory: () => 'C:\\skills',
   ensureBuiltinSkills: () => {},
   effectiveDisabledSkills: () => new Set<string>(),

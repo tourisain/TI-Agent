@@ -13,6 +13,7 @@ import { syncRemoteContext } from '../remotes/context';
 import { COMMAND_BRIDGE, commandSummary, startDomainBridge } from './commands';
 import { locateBash } from '../terminal';
 import {
+  builtinSkillPaths,
   builtinSkillsDirectory,
   effectiveDisabledSkills,
   ensureBuiltinSkills,
@@ -172,6 +173,7 @@ export function agentEnvironment() {
             agentsFiles: [...base.agentsFiles, ...context.agentsFiles],
           }),
           disabledSkills: effectiveDisabledSkills(),
+          trustedSkillPaths: builtinSkillPaths(),
           disabledTools: [...readDisabledTools()].filter(
             (name) => !BUILTIN_TOOL_NAMES.includes(name),
           ),
@@ -219,6 +221,7 @@ export function agentEnvironment() {
         skillPaths: [builtinSkillsDirectory(), ...projectSkillDirs],
         globalSkillDirs: [...globalSkillDirectories(), join(piAgentDir(), 'skills')],
         disabledSkills: effectiveDisabledSkills(),
+        trustedSkillPaths: builtinSkillPaths(),
         disabledTools: [...readDisabledTools()],
         // 本地会话的 bash / read / write / edit 换成带权限分级与审计的版本。
         // 自定义工具按名字覆盖内置工具，所以模型看到的工具描述不变。

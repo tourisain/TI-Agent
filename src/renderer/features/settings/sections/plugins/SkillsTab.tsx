@@ -328,6 +328,7 @@ export function SkillsTab() {
                     {skill.lockedReason && (
                       <span className="text-xs text-ink-3">{skill.lockedReason}</span>
                     )}
+                    {skill.warning && <span className="text-xs text-ink-3">{skill.warning}</span>}
                     {skill.dependency &&
                       skill.dependency.status !== 'ready' &&
                       (skill.dependency.status === 'error' ? (

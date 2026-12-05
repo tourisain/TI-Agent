@@ -170,6 +170,19 @@ export function McpTab() {
                         {server.error}
                       </p>
                     ) : null}
+                    {server.blocked?.length ? (
+                      <p
+                        className="truncate text-xs text-ink-3"
+                        title={server.blocked
+                          .map((item) => `${item.name}：${item.reason}`)
+                          .join('\n')}
+                      >
+                        {t('settings.mcpBlocked', '已拦下 {{0}} 个工具：{{1}}', {
+                          0: server.blocked.length,
+                          1: server.blocked.map((item) => item.reason).join('、'),
+                        })}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Switch

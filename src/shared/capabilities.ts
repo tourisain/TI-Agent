@@ -38,8 +38,10 @@ export interface SkillView {
   origin: SkillOrigin;
   /** origin 为 package / project 时所属的包或项目；同组的 Skill 在设置页归在一起。 */
   group?: { id: string; label: string };
-  /** 不能单独开启的原因（所属包未启用、包关闭了 Skills）；有值时开关只读。 */
+  /** 不能单独开启的原因（所属包未启用、包关闭了 Skills、被安全扫描拦下）；有值时开关只读。 */
   lockedReason?: string;
+  /** 安全扫描标出的可疑措辞：只提示，不拦。 */
+  warning?: string;
   dependency?: SkillDependency;
 }
 
@@ -61,9 +63,11 @@ export interface McpServerView {
   name: string;
   enabled: boolean;
   status: McpConnectionStatus;
-  /** 已连接时可发现的工具数；未知为 null。 */
+  /** 已连接时暴露给模型的工具数（被安全扫描拦下的不算）；未知为 null。 */
   toolCount: number | null;
   error: string | null;
+  /** 被安全扫描拦下、未暴露给模型的工具及原因。 */
+  blocked?: { name: string; reason: string }[];
 }
 
 /** Agent 内置能力的运行视图（工具表 + 启用态，设置 › 内置能力）。 */

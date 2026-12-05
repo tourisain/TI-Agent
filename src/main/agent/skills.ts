@@ -10,6 +10,7 @@ import { getDatabase } from '../database';
 import { readSetting, writeSetting } from '../settings/prefs';
 import { discoverProjectSkills } from './discovery';
 import { listPackages, packagesEnabled } from './packages';
+import { findingLabels, hasBlock, scanSkillFile } from './skill-scan';
 import {
   DOCUMENT_SKILL,
   assertDocumentDependency,
@@ -37,6 +38,22 @@ export function completeCapabilitySetup(): void {
 /** 全局 Skill 根目录：~/.ti-agent/skills（内置 Skill 随应用写入；用户自己的 Skill 也放这里）。 */
 export function builtinSkillsDirectory(): string {
   return join(app.getPath('home'), '.ti-agent', 'skills');
+}
+
+/**
+ * 内置 Skill 的 SKILL.md 路径：会话装配时当作「不扫」的可信集合传下去 ——
+ * 内置技能是我们自己写的，安全研究类技能里本来就写着那些措辞。
+ */
+export function builtinSkillPaths(): Set<string> {
+  const directory = builtinSkillsDirectory();
+  const paths = new Set<string>();
+  if (!existsSync(directory)) return paths;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !(entry.name in BUILTIN_SKILLS)) continue;
+    const path = join(directory, entry.name, SKILL_ENTRY_FILE);
+    if (existsSync(path)) paths.add(path);
+  }
+  return paths;
 }
 
 /** 本机全局 Skill 目录（与 Pi 的默认位置一致）；项目级的随会话 cwd 由 Pi 发现，见 discovery.ts。 */
@@ -202,6 +219,23 @@ async function projectSkills(disabledPaths: Set<string>): Promise<SkillView[]> {
   return lists.flat();
 }
 
+/**
+ * 扫描结论落到视图上：被拦下的不能开（设置页显示原因），措辞类只标一句。
+ * 与会话加载用同一个判定（`skillBlocked`），设置页与实际加载不会各说各话。
+ */
+function withScanVerdict(skill: SkillView): SkillView {
+  if (skill.origin === 'builtin') return skill;
+  const findings = scanSkillFile(skill.path);
+  if (hasBlock(findings))
+    return {
+      ...skill,
+      enabled: false,
+      lockedReason: `已被安全扫描拦下：${findingLabels(findings, 'block')}`,
+    };
+  const warn = findingLabels(findings, 'warn');
+  return warn ? { ...skill, warning: `可疑措辞：${warn}` } : skill;
+}
+
 export async function listSkills(): Promise<SkillView[]> {
   ensureBuiltinSkills();
   const disabledPaths = readDisabledSkillPaths();
@@ -209,7 +243,7 @@ export async function listSkills(): Promise<SkillView[]> {
     packageSkills(disabledPaths),
     projectSkills(disabledPaths),
   ]);
-  return [...globalSkills(), ...packages, ...projects];
+  return [...globalSkills(), ...packages, ...projects].map(withScanVerdict);
 }
 
 /** 全局 Skill 按名称开关（内置的文档读取要先装好组件）。 */
