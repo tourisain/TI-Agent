@@ -203,6 +203,7 @@ export function agentEnvironment() {
       // 召回工具：压缩掉的历史还在完整会话记录里，能找回来 —— 默认就挂上。
       // 规则里让模型用这个工具，开关关着时工具也得在，否则模型被指向一个不存在的工具。
       const recallTool = createRecallTool(sessionId ?? null);
+      const overview = await projectOverview(cwd);
       return {
         // 命令清单直接进提示词：模型不必先跑一轮 ti help 才知道有哪些能力。
         // 这两段都是静态的（同一份安装对所有会话一样），留在缓存前缀里。
@@ -214,7 +215,7 @@ export function agentEnvironment() {
         // 动态内容（项目上下文、用户指令）由 pi.ts 的扩展钩子塞进自定义节，
         // Pi 把自定义节排在所有内置节之后 —— 落在缓存前缀之外。
         dynamicSections: {
-          session_context: [...shared, await projectOverview(cwd)].filter(Boolean).join('\n\n'),
+          session_context: [...shared, overview.text].filter(Boolean).join('\n\n'),
         },
         shellPath,
         commandPrefix,
@@ -230,7 +231,8 @@ export function agentEnvironment() {
           ...webTools,
           // MCP 工具与内核自带工具同一套判定：路径要过 checkPath，写盘与执行要过授权闸门。
           ...mcpTools({ cwd, tier, sessionId: sessionId ?? null }),
-          createCodeSearchTool(cwd, sessionId ?? null),
+          // 没有可索引的源文件时不挂：它只会返回空结果，白占工具面。
+          ...(overview.sources > 0 ? [createCodeSearchTool(cwd, sessionId ?? null)] : []),
           ...(planTool ? [planTool] : []),
           ...(memoryTool ? [memoryTool] : []),
           // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。

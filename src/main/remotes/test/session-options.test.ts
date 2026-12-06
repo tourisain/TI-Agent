@@ -172,7 +172,7 @@ describe('本地会话环境', () => {
       'read',
       'screen_capture',
       'screen_watch',
-      'search_code',
+      // search_code 不在：测试里的 cwd 是假路径，索引里没有源文件，挂了也查不到东西。
       'web_fetch',
       'web_search',
       'write',

@@ -80,14 +80,18 @@ async function toolchainVersions(cwd: string, files: string[]): Promise<string[]
  * 超大仓库走「部分可用 + 明说」：索引有时间预算，超时就用已扫到的部分，
  * 并在地图里说明只覆盖了一部分，不假装是全量。
  */
-export async function projectOverview(cwd: string): Promise<string> {
+export async function projectOverview(cwd: string): Promise<{ text: string; sources: number }> {
   try {
     const list = await projectFileList(cwd);
     const index = await repoIndex(cwd, list.paths, { deadline: Date.now() + INDEX_BUDGET_MS });
     const versions = await toolchainVersions(cwd, list.paths);
-    return renderOverview(index, versions, list.reason ?? index.warning);
+    return {
+      text: renderOverview(index, versions, list.reason ?? index.warning),
+      // 索引里一个源文件都没有（空目录、纯文档）：search_code 无从查起，别把它挂给模型。
+      sources: Object.keys(index.files).length,
+    };
   } catch {
-    return '';
+    return { text: '', sources: 0 };
   }
 }
 

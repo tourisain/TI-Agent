@@ -16,6 +16,7 @@ import { modelContextWindow, modelCost, modelThinking } from './model-capabiliti
 import { planContextWindow } from './context-budget';
 import { GLOBAL_RULES, TOOL_RULES } from './rules';
 import { skillBlocked } from './skill-scan';
+import { contextPruneExtension } from './context-prune';
 import { withTiIdentity } from './identity';
 
 type Sdk = typeof import('@earendil-works/pi-coding-agent');
@@ -369,6 +370,8 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
         input.sessionState,
         compressionSummaryBudget(model.contextWindow),
       ),
+      // 上下文瘦身：旧的可重新获得的工具结果换成占位（厂商无关，会话记录不动）。
+      contextPruneExtension(),
       ...(input.packages?.length ? packageRuntimeExtensions(pi, agentDir) : []),
     ],
     skillsOverride: (base) => ({
