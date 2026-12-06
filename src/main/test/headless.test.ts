@@ -35,6 +35,21 @@ describe('无头模式的命令行参数', () => {
     expect(parsed.text).toBe('干活');
   });
 
+  it('等号形式的模型配置也认（空格形式会被 Chromium 当成要打开的网页，启动阶段就退出）', () => {
+    const parsed = parseHeadlessArgs([
+      '--base-url=http://127.0.0.1:9/v1',
+      '--api-key=test-only',
+      '--model=fake',
+      '--timeout=30',
+      '干活',
+    ]);
+    expect(parsed.baseUrl).toBe('http://127.0.0.1:9/v1');
+    expect(parsed.apiKey).toBe('test-only');
+    expect(parsed.model).toBe('fake');
+    expect(parsed.timeoutMs).toBe(30_000);
+    expect(parsed.text).toBe('干活');
+  });
+
   it('别人的参数不认，也不报错', () => {
     const parsed = parseHeadlessArgs(['--agent-env', 'FOO=bar', '--json', '干活']);
     expect(parsed.json).toBe(true);

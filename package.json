@@ -1,7 +1,7 @@
 {
   "name": "ti-agent",
   "productName": "TI Agent",
-  "version": "2.65.0",
+  "version": "2.66.0",
   "private": true,
   "description": "TI Agent — a local-first desktop agent workspace",
   "author": "tourisain <tourisain@163.com>",
@@ -33,6 +33,8 @@
     "eval": "vitest run src/main/agent/test/agent-eval.test.ts",
     "eval:live": "vitest run src/main/agent/test/agent-eval-live.test.ts",
     "eval:feedback": "node scripts/agent-eval-feedback.ts",
+    "eval:history": "node scripts/eval-history.ts",
+    "eval:history:run": "node scripts/eval-history-run.ts",
     "test:remote": "vitest run --config vitest.remote.config.ts",
     "check": "pnpm format:check && pnpm lint && pnpm i18n:check && pnpm build && pnpm test",
     "postinstall": "install-electron && node scripts/fix-native-permissions.ts",

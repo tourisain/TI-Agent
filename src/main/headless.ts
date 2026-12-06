@@ -38,6 +38,13 @@ export interface HeadlessOptions {
 export function parseHeadlessArgs(argv: string[]): Omit<HeadlessOptions, 'instruction'> & {
   text: string;
 } {
+  // 等号形式（--base-url=http://…）摊平成两段再解析：Chromium 在启动阶段就把「空格形式 +
+  // 带协议的地址」当成要打开的网页，进程直接退出、轮不到我们解析 —— 所以命令行只认等号形式，
+  // 或者干脆用环境变量（Harbor 适配器走的就是环境变量）。
+  const args = argv.flatMap((arg) => {
+    const match = /^--(cwd|model|base-url|api-key|timeout)=([\s\S]*)$/.exec(arg);
+    return match ? [`--${match[1]}`, match[2]!] : [arg];
+  });
   let cwd = process.cwd();
   let model: string | undefined;
   let baseUrl: string | undefined;
@@ -46,9 +53,9 @@ export function parseHeadlessArgs(argv: string[]): Omit<HeadlessOptions, 'instru
   let timeoutMs = 30 * 60 * 1000;
   const words: string[] = [];
 
-  for (let index = 0; index < argv.length; index++) {
-    const arg = argv[index]!;
-    const next = () => argv[++index];
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    const next = () => args[++index];
     if (arg === '--cwd') {
       const value = next();
       if (value) cwd = resolve(value);
@@ -66,7 +73,7 @@ export function parseHeadlessArgs(argv: string[]): Omit<HeadlessOptions, 'instru
     } else if (arg.startsWith('--')) {
       // 别人的参数：多半带值（评测框架常传 --agent-env KEY=VALUE）。
       // 只在「下一个看着像 KEY=VALUE」时吃掉它 —— 否则会把指令当成了它的值。
-      const following = argv[index + 1];
+      const following = args[index + 1];
       if (following && /^[A-Za-z_][A-Za-z0-9_]*=/.test(following)) index++;
     } else {
       words.push(arg);
@@ -203,7 +210,11 @@ export async function headlessMain(argv: string[]): Promise<number> {
   const parsed = parseHeadlessArgs(argv);
   const instruction = parsed.text || (await readStdin());
   if (!instruction) {
-    process.stderr.write('用法：ti-agent --headless [--cwd <目录>] [--model <id>] "<指令>"\n');
+    process.stderr.write(
+      '用法：ti-agent --headless [--cwd <目录>] [--model <id>] "<指令>"\n' +
+        '模型配置用环境变量 TI_AGENT_BASE_URL / TI_AGENT_API_KEY / TI_AGENT_MODEL，或等号形式\n' +
+        '--base-url=<地址>（空格形式会被 Chromium 当成要打开的网页，启动阶段就退出）。\n',
+    );
     process.stderr.write('指令也可以从标准输入读入。\n');
     return 2;
   }

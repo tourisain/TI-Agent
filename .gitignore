@@ -5,6 +5,8 @@ out/
 dist/
 dist-tmp/
 .build/
+# 历史评测的产物：任务与结果都由脚本从提交历史生成，不入库。
+eval/history/
 coverage/
 # 内核沙箱启动器：构建期由 scripts/build-sandbox-launcher.ts 生成，不入库。
 vendor/ti-sandbox/
