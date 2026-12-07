@@ -70,7 +70,7 @@ https://tiagent.net/update/
 
 - **差分更新要拿上一版的 blockmap**。electron-updater 算差分时读的是「当前已安装版本」那份 `.blockmap`（在客户端的更新缓存里），但服务端保留旧文件能兜住「缓存被清掉后重新下一份完整包」的路径。
 - **更新失败要能回退**：用户装到一半失败、或新版本有 bug 时，重装旧版要还能下到包。
-- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包约 167 MB，占着 CDN 不值。
+- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包约 168 MB，占着 CDN 不值。
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
@@ -80,11 +80,11 @@ https://tiagent.net/update/
 latest.yml
   version: 2.67.0
   url/path: TI-Agent-2.67.0-win-x64.exe
-  size: 175018524
-  sha512: rQYVLtvErSHR9WGbjfb5RjBiJcKm3k00WhQKb9JVjm2K7aNqJLPOLsEoYziydJ9c9U+WsZYwaBNYtRPWfBB8kw==
+  size: 176309044
+  sha512: wGe0WDuB3SpQY1p+eGJpt7H5QopROt+LB9oteZcQEWaVES5uxdpCOC3uCAyghGTUZQgfxu8iN/zZODaG2A0ocQ==
 
-安装包 SHA256: 47c379cf871dc90116cb0d3531bedb31a43fb0776e2e9481efdbdda1cc938094
-blockmap SHA256: bdacceb5fc65f5f4fa15799fc3bfcc41ee4d65361c1666ee6eeefbe453050293
+安装包 SHA256: 913346feff6c2fd82e197f1a2911abe611055a0319bfdbec5bed3dbe356a354b
+blockmap SHA256: 44b9597715a45c33be015fe5ae2b6f3a9cf77f2f6fe4d8e30b28e24af3c9c7d9
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
