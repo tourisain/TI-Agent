@@ -1,7 +1,7 @@
 {
   "name": "ti-agent",
   "productName": "TI Agent",
-  "version": "2.66.0",
+  "version": "2.66.1",
   "private": true,
   "description": "TI Agent — a local-first desktop agent workspace",
   "author": "tourisain <tourisain@163.com>",
@@ -92,7 +92,7 @@
     "diff": "9.0.0",
     "docx-preview": "0.4.1",
     "dompurify": "3.4.17",
-    "electron": "44.9.3",
+    "electron": "44.12.1",
     "electron-builder": "26.15.3",
     "file-type": "22.2.0",
     "framer-motion": "13.2.0",

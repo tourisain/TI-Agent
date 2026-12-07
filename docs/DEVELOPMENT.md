@@ -709,6 +709,8 @@ pnpm test
 
 安装包会带几类 `extraResources`，升级它们时各自按对应 README 的步骤做，并在打包目录里实跑一次验证：`vendor/openssh`（`ssh.exe -V` 与一次真实连接）、helper（发布与 CI 都从本次源码重建，避免发布旧产物）、`vendor/bin`（`rg.exe --version`、`fd.exe --version`）、MinGit（换版本只改源码里那对成对常量）。
 
+**升级 Electron 本体**：`package.json` 的 `electron` 与 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 要一起改（新版本发布不久，会被最小发布年龄挡住）。postinstall 的 `install-electron` **不读**出包脚本里固化的镜像，直连 GitHub 拉二进制 —— 大陆网络下会 `fetch failed`。做法：从镜像（如 `registry.npmmirror.com/-/binary/electron/`）下载 zip，**用 `api.github.com` 给出的官方资产摘要核对大小与 sha256**（API 可达、摘要权威），再解压到 `node_modules/electron/dist` 并写 `path.txt`；镜像的 `SHASUMS256.txt` 也顺手对一下官方摘要，一致才放心让出包脚本用它。
+
 **出包的一个坑与一处顺手清理**（`scripts/package-dist.ts` 与 `electron-builder.yml`）：
 
 - **下载镜像固化在脚本里**，不靠 shell 手动设环境变量。electron-builder 自己从 GitHub 拉 electron 本体（158 MB）与 winCodeSign/nsis；大陆直连 GitHub 会先卡满 100 秒 TCP 超时再报错（实测 `ETIMEDOUT 20.205.243.166:443`），忘了设 `ELECTRON_MIRROR` 就直接出包失败。镜像写死之后缓存键（URL 哈希）也稳定，同一版本只下一次，之后出包不再碰网络。外部已经设了同名环境变量时不覆盖（换源不必改代码）。
