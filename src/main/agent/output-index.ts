@@ -20,9 +20,18 @@ import { terms } from './memory-recall';
 const MAX_TEXT_CHARS = 200_000;
 /** 一次检索返回多少条。 */
 const DEFAULT_LIMIT = 8;
+/**
+ * 索引最多留多少条。
+ *
+ * 留着是为了「找回来」，不是当档案 —— 不封顶的话本机会攒下一份工具输出的副本，
+ * 而且不在「本机资源」的清理项里，用户自己看不见也删不掉。
+ */
+const MAX_ROWS = 500;
 
 let database: Database.Database | null = null;
 let unavailable = false;
+/** 已入库条数：用来判断要不要裁，裁的动作本身很贵。 */
+let indexedCount = 0;
 
 /** 索引库：建不出来就当没有索引（裁剪照常，只是找不回来）。 */
 function openIndex(): Database.Database | null {
@@ -39,6 +48,8 @@ function openIndex(): Database.Database | null {
       'CREATE VIRTUAL TABLE IF NOT EXISTS outputs USING fts5(project UNINDEXED, session UNINDEXED, tool UNINDEXED, at UNINDEXED, body UNINDEXED, tokens)',
     );
     database = db;
+    const row = db.prepare('SELECT count(*) AS n FROM outputs').get() as { n: number };
+    indexedCount = row.n;
     return db;
   } catch {
     unavailable = true;
@@ -72,6 +83,14 @@ export function indexOutput(input: {
     db.prepare(
       'INSERT INTO outputs (project, session, tool, at, body, tokens) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(input.project, input.session, input.tool, Date.now(), body, terms(body).join(' '));
+    indexedCount += 1;
+    // 超上限就删最旧的：计数放在内存里，别每插一条都全表扫一遍。
+    if (indexedCount > MAX_ROWS) {
+      db.prepare(
+        'DELETE FROM outputs WHERE rowid NOT IN (SELECT rowid FROM outputs ORDER BY CAST(at AS INTEGER) DESC LIMIT ?)',
+      ).run(MAX_ROWS);
+      indexedCount = MAX_ROWS;
+    }
     return true;
   } catch {
     return false;

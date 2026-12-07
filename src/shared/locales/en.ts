@@ -1581,7 +1581,7 @@ export const en: Record<string, string> = {
     'The token is stored encrypted on this machine and is never shown again; leave it empty to keep the current one.',
   'settings.mcpRegistryTitle': 'Search the MCP registry',
   'settings.mcpRegistryHint':
-    'Servers from the official registry (registry.modelcontextprotocol.io); search, then press Add to install one.',
+    'Servers from the official registry (registry.modelcontextprotocol.io); pressing Add launches that package with npx right away — that runs third-party code on this machine, so add it only when you trust it.',
   'settings.mcpRegistryPlaceholder': 'Keyword, e.g. filesystem, github, postgres',
   'settings.mcpRegistrySearch': 'Search',
   'settings.mcpRegistrySearching': 'Searching…',

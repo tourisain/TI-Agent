@@ -164,7 +164,7 @@ export function McpTab() {
       <SettingsGroup
         description={t(
           'settings.mcpRegistryHint',
-          '官方目录（registry.modelcontextprotocol.io）里的服务器，搜到后点「添加」直接装上。',
+          '官方目录（registry.modelcontextprotocol.io）里的服务器，搜到后点「添加」直接装上；点「添加」会立刻用 npx 启动那个包 —— 等于在本机运行第三方代码，想清楚再点。',
         )}
         title={t('settings.mcpRegistryTitle', '从 MCP registry 搜索')}
       >

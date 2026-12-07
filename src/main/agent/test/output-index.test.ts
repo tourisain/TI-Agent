@@ -41,6 +41,14 @@ describe('工具输出索引', () => {
     expect(searchOutputs({ query: '编译失败' }).length).toBeGreaterThan(0);
   });
 
+  it('超过上限就删最旧的：索引是缓存，不是档案', () => {
+    for (let i = 0; i < 505; i += 1) {
+      indexOutput({ project: 'p1', session: 's1', tool: 'bash', text: `第 ${i} 行输出` });
+    }
+    const all = searchOutputs({ query: '行输出', limit: 3000 });
+    expect(all.length).toBeLessThanOrEqual(500);
+  }, 30000);
+
   it('空内容不入库', () => {
     expect(indexOutput({ project: 'p1', session: 's1', tool: 'bash', text: '   ' })).toBe(false);
   });
