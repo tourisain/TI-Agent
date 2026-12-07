@@ -350,7 +350,8 @@ export async function listPackages(): Promise<PiPackageView[]> {
   return packages.map((item) => {
     const type = sourceType(item.source);
     const installedPath = pm.getInstalledPath(item.source, 'user') ?? null;
-    const owned = (kind: keyof typeof resolved) =>
+    // 只数四种资源：1.8 给 ResolvedPaths 加了可选的 installFailures，keyof 会把它混进来。
+    const owned = (kind: 'extensions' | 'skills' | 'prompts' | 'themes') =>
       resolved[kind].filter((entry) => entry.metadata.source === item.source).length;
     const counts: PackageResourceCounts = {
       extensions: owned('extensions'),

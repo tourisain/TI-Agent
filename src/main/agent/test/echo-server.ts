@@ -25,7 +25,8 @@ const TOOLS = [
     description: '回显消息',
     inputSchema: {
       type: 'object',
-      properties: { message: 'string' },
+      // Pi 1.8 起会校验工具的 JSON Schema：属性必须是对象或布尔，不能再写 'string' 简写。
+      properties: { message: { type: 'string' } },
       required: ['message'],
     },
   },

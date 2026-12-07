@@ -39,6 +39,8 @@
 
 `@earendil-works/pi-coding-agent` 的 `createAgentSession` 就是 agent 内核。会话树（JSONL）、多轮工具上下文、自动压缩、重试、`AGENTS.md` 上下文文件、skills 发现与渐进加载都由 Pi 承担，TI Agent 不另写执行循环、上下文组装或压缩。
 
+**内核版本跟着上游走（当前 1.8.0）**：四个 `@earendil-works/pi-*` 包一起升，`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 逐包同步（1.8 新增了 `pi-schema`）。升级前把上游 release notes 的 Breaking Changes 逐条对着我们的调用点核实 —— typecheck 抓不到运行期语义变化（1.8 的 `getShellConfig()` 改用环境变量传命令、1.2 的 `before_agent_start` 变成按 `messageType` 区分的联合类型都属于这种；我们的处理器只读基类上的 `systemPromptOptions` 与 `systemPrompt`，所以后者不受影响）。1.8 起工具参数按 pi-schema 校验：第三方 MCP 工具的 `inputSchema` 不规范时，工具仍能连上、仍列在工具面里，模型一调用就被拒（校验在调用时，不在连接时）；Windows 上 MCP 的 `command` 也不能再夹带参数，参数填 `args`。上游 1.7 已移除安装遥测；`pi-telemetry` 只是厂商中立的契约包、默认走 NOOP，我们不传 `telemetry`。
+
 工具来源分四类：Pi 内置（read / write / edit / bash / grep / find / ls）、TI Agent 自写（web_search / web_fetch）、MCP（stdio 服务器）、Pi package 扩展（见 §2.3.1）。read/write/edit/bash 常驻不可关。
 
 两个容易踩的目录事实：

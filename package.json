@@ -1,7 +1,7 @@
 {
   "name": "ti-agent",
   "productName": "TI Agent",
-  "version": "2.66.1",
+  "version": "2.67.0",
   "private": true,
   "description": "TI Agent — a local-first desktop agent workspace",
   "author": "tourisain <tourisain@163.com>",
@@ -55,10 +55,10 @@
     "prepare:runtime": "node scripts/prepare-runtime.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.1.0",
-    "@earendil-works/pi-ai": "1.1.0",
-    "@earendil-works/pi-coding-agent": "1.1.0",
-    "@earendil-works/pi-mcp": "1.1.0",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-mcp": "1.8.0",
     "better-sqlite3": "13.0.3",
     "electron-updater": "6.8.10",
     "node-pty": "1.1.0",
