@@ -170,7 +170,7 @@ export const en: Record<string, string> = {
   'auto.0af003c9': 'Keep recent content',
   'auto.b70c5e93': 'Keep recent content (tokens)',
   'auto.3bd371fc': 'Stop',
-  'auto.ce7ef28b': 'Allow',
+  'auto.ce7ef28b': 'Allow once',
   'auto.7432653c': 'Allows experimental features; turning it off disables every sub-item.',
   'auto.de5209ba':
     'Check the model list first, then search to add; if the service has no list endpoint, type the model ID by hand.',

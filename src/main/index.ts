@@ -57,7 +57,12 @@ import {
 } from './agent';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { setMcpServerRunning } from './agent/mcp-server';
-import { onTaskStatus, startTaskStatusWatch, taskStateLabel } from './agent/task-status';
+import {
+  currentTaskStatus,
+  onTaskStatus,
+  startTaskStatusWatch,
+  taskStateLabel,
+} from './agent/task-status';
 import { systemNotifyToast } from './notifications/system';
 import { startTaskStrip } from './agent/task-strip';
 import { applyPythonEnvironment } from './python';
@@ -612,6 +617,11 @@ function writeInstallShortcuts(kinds: string[]): void {
   purgeForeignShortcuts(shortcutDirs(), APP_USER_MODEL_ID, APP_SHORTCUT_NAME);
 }
 
+/** 托盘提示：有状态就带一句，没状态就还是那句「TI Agent」。 */
+function trayTooltip(label: string | null): string {
+  return label ? `TI Agent · ${label}` : 'TI Agent';
+}
+
 /**
  * 任务状态的两个出口：托盘提示（一直看得见）与等待审批时的单独提醒。
  *
@@ -620,13 +630,22 @@ function writeInstallShortcuts(kinds: string[]): void {
 function watchTaskStatus(): void {
   let previous: string | null = null;
   onTaskStatus((status) => {
-    const label = taskStateLabel(status.state);
-    tray?.setToolTip(label ? `TI Agent · ${label}` : 'TI Agent');
+    tray?.setToolTip(trayTooltip(taskStateLabel(status.state)));
     // 等待审批单独提醒：这是「现在轮到你」，不该只藏在托盘里。
     if (status.state === 'awaiting-approval' && previous !== 'awaiting-approval')
       systemNotifyToast('需要你的确认', status.detail);
     previous = status.state;
   });
+}
+
+/** 状态订阅只做一次：窗口重建（渲染进程崩了再开）不该让提醒翻倍。 */
+let statusWatchStarted = false;
+function startStatusWatchOnce(): void {
+  if (statusWatchStarted) return;
+  statusWatchStarted = true;
+  startTaskStatusWatch();
+  watchTaskStatus();
+  startTaskStrip();
 }
 
 function createTray(window: BrowserWindow): void {
@@ -635,15 +654,9 @@ function createTray(window: BrowserWindow): void {
     .createFromPath(join(app.getAppPath(), 'assets', `TI_Agent_${savedIcon()}_bg.png`))
     .resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip('TI Agent');
-  // 托盘是「用户不在应用前面」时的状态出口：运行中、在等人批、成了还是挂了，都写在这里。
-  startTaskStatusWatch();
-  watchTaskStatus();
-  startTaskStrip();
-  onTaskStatus((status) => {
-    const label = taskStateLabel(status.state);
-    tray?.setToolTip(label ? `TI Agent · ${label}` : 'TI Agent');
-  });
+  // 托盘重建（窗口重建）后提示要接着当前状态，不能退回默认文案。
+  tray.setToolTip(trayTooltip(taskStateLabel(currentTaskStatus().state)));
+  startStatusWatchOnce();
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: '打开主窗口', click: () => showMainWindow(window) },

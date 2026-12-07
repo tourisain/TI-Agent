@@ -78,7 +78,7 @@ export function ApprovalDialog() {
               {t('auto.136de7a8', '拒绝')}
             </Button>
             <Button autoFocus onClick={() => respond(true)}>
-              {t('auto.ce7ef28b', '允许')}
+              {t('auto.ce7ef28b', '允许一次')}
             </Button>
           </div>
         </Dialog.Content>

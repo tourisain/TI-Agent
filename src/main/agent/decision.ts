@@ -96,12 +96,19 @@ export async function decide(input: {
     const total = raw.reduce((sum, value) => sum + value, 0);
     if (total <= 0) return null;
     const probabilities = raw.map((value) => value / total);
-    // 模型自己说的字母优先；它没说（解析不出）就按概率最高的那项。
-    const said = (choice?.message?.content ?? '').trim().toUpperCase()[0];
-    const saidIndex = said ? LETTERS.indexOf(said) : -1;
-    let best = saidIndex >= 0 ? saidIndex : 0;
-    for (let index = 1; index < probabilities.length; index += 1)
-      if (probabilities[index]! > probabilities[best]!) best = index;
+    // 模型自己说的字母优先；它没说（解析不出）才按概率最高的那项。
+    // 取独立字母而不是第一个字符：「Answer: B」的第一个字符是 A，照抄会选反。
+    // shortcut: 模型要是回一整句散文（冠词 a 之类），仍可能读错 —— 概率门槛会挡住大部分。
+    const said = /(?:^|[^A-Z])([A-E])(?![A-Z])/.exec(
+      (choice?.message?.content ?? '').toUpperCase(),
+    );
+    const saidIndex = said ? LETTERS.indexOf(said[1]!) : -1;
+    let best = saidIndex;
+    if (best < 0) {
+      best = 0;
+      for (let index = 1; index < probabilities.length; index += 1)
+        if (probabilities[index]! > probabilities[best]!) best = index;
+    }
     return { choice: input.options[best]!, probability: probabilities[best]!, probabilities };
   } catch {
     // 判断不了就是判断不了：返回 null，调用方照旧。

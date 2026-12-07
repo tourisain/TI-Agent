@@ -92,10 +92,10 @@ it('写文件按类型给标题', async () => {
   expect(dialog().textContent).toContain('E:/repo/notes.md');
 });
 
-it('点「允许」回话同意', async () => {
+it('点「允许一次」回话同意', async () => {
   await render();
   await arrive(request());
-  await act(async () => dialogButton('允许').click());
+  await act(async () => dialogButton('允许一次').click());
   expect(respond).toHaveBeenCalledExactlyOnceWith('a-1', true);
   expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -125,7 +125,7 @@ it('多个请求排队：一次只弹一个，回完才轮到下一个', async (
   expect(dialog().textContent).toContain('第一条');
   expect(dialog().textContent).not.toContain('第二条');
 
-  await act(async () => dialogButton('允许').click());
+  await act(async () => dialogButton('允许一次').click());
   expect(respond).toHaveBeenCalledExactlyOnceWith('a-1', true);
   expect(dialog().textContent).toContain('第二条');
 

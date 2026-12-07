@@ -55,6 +55,58 @@ describe('判断点', () => {
     expect(decision?.probabilities).toHaveLength(2);
   });
 
+  it('模型自己说的字母优先于概率最高项', async () => {
+    reply({
+      choices: [
+        {
+          message: { content: 'B' },
+          logprobs: {
+            content: [
+              {
+                top_logprobs: [
+                  { token: 'A', logprob: -0.1 },
+                  { token: 'B', logprob: -2 },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const decision = await decide({
+      question: '通吗',
+      options: ['能连通', '连不通'],
+      state: 'x',
+    });
+    expect(decision?.choice).toBe('连不通');
+  });
+
+  it('模型多说一句时取独立字母（Answer: B 不是 A）', async () => {
+    reply({
+      choices: [
+        {
+          message: { content: 'Answer: B' },
+          logprobs: {
+            content: [
+              {
+                top_logprobs: [
+                  { token: 'A', logprob: -0.1 },
+                  { token: 'B', logprob: -2 },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const decision = await decide({
+      question: '通吗',
+      options: ['能连通', '连不通'],
+      state: 'x',
+    });
+    expect(decision?.choice).toBe('连不通');
+  });
+
   it('端点报错或没有 logprobs：一律判断不了（返回 null，调用方照旧）', async () => {
     reply({ error: 'boom' }, false);
     expect(await decide({ question: '通吗', options: ['通', '不通'], state: 'x' })).toBeNull();
