@@ -752,3 +752,40 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - **未验收且不再维护**：这份 Dockerfile 没在本机跑过（构建它的机器没有容器运行时），Electron 的 Linux 依赖清单与 AppImage 打包都可能还要调。
 - **搜索工具要自己带**：内核的 `grep` / `find` spawn 外部的 `rg` / `fd`，Pi 自己的兜底是去 GitHub 直连下载（容器里大概率失败）。Dockerfile 按 `vendor/bin/README.md` 的版本下载到 `vendor/bin/linux-amd64`，SHA256 用构建参数传进去 —— 先下载一次核对哈希，再把值填进 README 与构建命令。
 - **Linux 不带 MinGit 与沙箱启动器**：`scripts/prepare-runtime.ts` 在 Linux 上直接跳过（用系统 Bash / Git）。
+
+## 17. 外部生态候选清单（2026-12-08 调研）
+
+口径：GitHub API（未登录，仓库元数据与 README 逐个核实）、npm registry、官方博客。★ 只作当时状态的记录、**不作排序依据**（个别仓库星标异常高）——判断依据是许可与最近推送时间；许可一栏没有明确 SPDX 的，标出来表示只读思路、不抄代码。**清单只记结论与出处，不改代码**；要动手的单独立项。
+
+### 建议动手（三项）
+
+1. **MCP 2026-07-28 规范落到我们自己的 MCP 服务端**（`src/main/agent/mcp-server.ts`）
+   - 官方 2026-07-28 规范：协议核心从有状态改成**无状态请求/响应** —— 去掉 `initialize` 握手与 `Mcp-Session-Id`；每个请求自带 `_meta`（协议版本、客户端身份、能力），HTTP 上镜像成 `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` 三个头；能力发现改为 `server/discover`；**头与体不一致时服务端必须拒绝而不是猜**；列表接口带 `ttlMs` 供客户端缓存；旧的 SSE GET 流移除。官方给了迁移窗口。
+   - 我们的服务只实现 `initialize` / `ping` / `tools/list` / `tools/call`（协议版本 2025-06-18 / 2025-03-26），其余方法一律回 `-32601` —— **只说 2026-07-28、不回退旧版的客户端无法与我们协商**（一端双版本是允许的，Pi 1.8 客户端仍先发 `initialize`，现有客户端照常能用）。范围明确：加 `server/discover`、读 `_meta` 与三个头、头体一致性校验、响应回 `serverInfo`。
+   - **字段名与头名以官方 spec 为准**：动手前核对 blog.modelcontextprotocol.io 的 2026-07-28 那篇与 spec 原文（`_meta` 的键名、三个头名、`ttlMs` 这些细节本文引的是二手整理）。官方博客还预告后续会有异步操作、服务发现与标准化扩展 —— 正是我们这个服务端将来要接的能力。
+   - 顺带：`ttlMs` 可以让我们的 MCP 客户端缓存工具列表（服务器多时省一次握手与拉取）。
+2. **MCP registry 当「一键添加服务器」的来源**
+   - `modelcontextprotocol/registry`（★7543，Go，官方；README 记 API 已进入 v0.1 冻结期），线上目录 `registry.modelcontextprotocol.io`，发布用 `mcp-publisher` CLI。
+   - 我们设置页现在要用户手填 command/args（只有「Context Mode（上下文瘦身）」一个预置）。接上之后可以搜服务器、看描述与安装方式、一键填好。接口形状以 registry.modelcontextprotocol.io 当前的 API 文档为准（README 里的 v0.1 冻结说明是 2025-10 的）。
+3. **裁掉的工具结果落进本机可检索索引**（接着 2.65.0 的 `context-prune.ts`）
+   - `mksglu/context-mode`（★35015，JS，ELv2 source-available，2026-12-07 仍在推）：工具输出进**本机 SQLite 索引**，上下文只留检索到的片段；项目自测 10KB 以上原始输出中位省 99.4% 字节（281KB → 3.2KB）。
+   - **我们已经接了它**（可选 MCP 服务器 + 内置技能 `src/main/agent/skills/context-mode/SKILL.md` + 设置里的预置），但**自带的 `context-prune` 只是把旧结果换成占位、让模型重跑**，没有「找回来」的路。
+   - 可借鉴：裁剪时把原文写进本机 SQLite FTS5（已有 better-sqlite3，`recall_history` 本就是 BM25 检索），模型用检索工具取回原文 —— 占位从「重跑」升级成「查回」。
+
+### 值得记下、暂不接
+
+4. **输出压缩的分工原则**（`headroomlabs-ai/headroom` ★81674 Apache-2.0，2026-12-07 在推）：压工具输出、日志、JSON、文件；项目自测**四个 agent 场景省 21–57% 输入 token，重复 JSON 数组与日志行省 90%+，散文几乎压不动**，关键行（如 FATAL）逐字节保留。对我们的意义：自带裁剪不该整段丢 —— 日志/JSON 类可「去重 + 头尾保留 + 错误行全留」，散文类照旧换占位。它有规则版与模型版（kompress-v2），我们不引它的依赖，只借这条结论。
+5. **记忆的 retain / recall / reflect 三段式**（`hindsightai/hindsight` ★65349 MIT，论文 arXiv 2512.12818）：我们的 `notes.ts` 已有 retain（追加）与 recall（读回），缺 **reflect** —— 从多次记录里归纳出「决策 / 经验」条目。记忆补的是「查清了什么」，再往前一步是「下次该怎么做」。
+6. **评测的打分方式**：`alphadl/AdaRubrics`（★371 Apache-2.0，自适应动态 rubric）、`Valen-Team/Roller`（★246 Apache-2.0，容器化 rollout + 自动评分）、`glo26/stepshield`（NeurIPS 2026，⚠️ 无明确许可，只读论文）。我们的 `eval/score.ts` 四条固定评分项可以换成 rubric 化评分；StepShield 的问题设定（**何时**干预，而不是要不要干预）也能改成「该在哪一步打断」。
+7. **本机 GUI grounding**：`likaixin2000/ScreenSpot-Pro-GUI-Grounding`（★397 MIT，2026-12-04 仍在维护，§16 已列）、`Tinzlu/dsh-grounding`（本地 OCR 把截图变成可点击编号元素）。**应用内建的只有 `screen_capture` 与看屏；桌面点击要用户自备 `cua-driver` 的 element_token**（computer-use 技能写明「坐标点击不归我们管」），所以这不是应用侧的缺口；要补的只是「本地 grounding 模型」这一层，可后置。
+8. **本机推理的新玩法**（面向用户的说明素材，不是代码改动）：`Helldez/BigMoeOnEdge`（★1450 Apache-2.0，llama.cpp 上的自适应流式优化，MoE 跑过内存）、`opensetlabs/openset-llm`（★3562 MIT，纯 CPU、8GB 内存、OpenAI 兼容）。我们设置页已支持任意 OpenAI 兼容本机端点，这两个可以进「怎么接本机模型」。
+
+### 明确不接（附理由）
+
+9. **OpenTelemetry GenAI 语义约定**：规范已搬到独立仓库 `open-telemetry/semantic-conventions-genai`，**至今没有 release 或 tag**，全部条目仍是 Development；`gen_ai.client.token.usage` 2026-09 被删，token 计数改成 per-call 直方图；`gen_ai.system` 改名 `gen_ai.provider.name`。属性名随时会变，现在接就是给自己埋返工。等它有版本化发布再说。
+10. **Pi 自带 `tool_search` 扩展**（维持不启用）：我们工具面本来就小（4 个内置 + 自写几个 + MCP），为「工具多时按需检索」引入全局行为改动不划算；`ComposioHQ/composio`（★31490 MIT）那种 tool search 是为上千工具准备的场景。
+11. **依赖漂移（照旧可做）**：`electron-updater` 6.8.10 → 6.8.11（补丁）、`better-sqlite3` 13.0.3 → 13.2.0、`zod` 4.5.4 → 4.6.7、`electron` 44.12.1 → 45.6.1（跨大版本，另行评估）。
+
+### 与上一轮清单的对照
+
+上轮里的 `mksglu/context-mode` 不是新发现 —— **我们已经接了**（可选 MCP + 内置技能）；`SkillSpector`（扫描思路已借鉴）、`MXC`（遥测冲突，已否决）、`Harbor`（适配器已做）均已定案。本轮新增的是上面第 1–3 项，以及把第 4–8 项记成可查的出处。
