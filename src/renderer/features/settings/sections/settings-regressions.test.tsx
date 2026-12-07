@@ -39,7 +39,7 @@ afterEach(async () => {
  *
  * 这一区还会读路由策略：这些用例只关心提供商，给个默认的「手动」策略即可。
  */
-const renderLlm = async () => {
+const renderLlm = async (settings: Partial<TiAgentApi['settings']> = {}) => {
   window.tiAgent = {
     ...window.tiAgent,
     settings: {
@@ -47,6 +47,12 @@ const renderLlm = async () => {
       setRoutingPolicy: async (policy: 'manual') => policy,
       getSemanticEndpoint: async () => '',
       setSemanticEndpoint: async (url: string) => url,
+      getDecisionModel: async () => ({ endpoint: '', model: '' }),
+      setDecisionModel: async (value: { endpoint?: string; model?: string }) => ({
+        endpoint: value.endpoint ?? '',
+        model: value.model ?? '',
+      }),
+      ...settings,
     },
   } as unknown as TiAgentApi;
   await act(async () => root.render(<LlmSection />));
@@ -180,6 +186,37 @@ it('searches detected models before adding one and saves per-model settings', as
     effortLevels: ['high'],
     effort: 'high',
   });
+});
+
+it('判断模型：初值回填、失焦才存，公网地址被挡下', async () => {
+  const setDecisionModel = vi.fn(async (value: { endpoint?: string; model?: string }) => ({
+    endpoint: value.endpoint ?? '',
+    model: value.model ?? '',
+  }));
+  window.tiAgent = { llm: { list: async () => [] } } as unknown as TiAgentApi;
+  await renderLlm({
+    getDecisionModel: async () => ({ endpoint: 'http://127.0.0.1:8080/v1', model: 'qwen2.5-0.5b' }),
+    setDecisionModel,
+  });
+  const endpoint = container.querySelector<HTMLInputElement>('[aria-label="判断模型服务地址"]')!;
+  const model = container.querySelector<HTMLInputElement>('[aria-label="判断模型 ID"]')!;
+  expect(endpoint.value).toBe('http://127.0.0.1:8080/v1');
+  expect(model.value).toBe('qwen2.5-0.5b');
+  // 输入过程中不写盘：失焦才存。
+  await act(async () => endpoint.focus());
+  await fill(endpoint, 'http://127.0.0.1:9090/v1');
+  expect(setDecisionModel).not.toHaveBeenCalled();
+  await act(async () => endpoint.blur());
+  expect(setDecisionModel).toHaveBeenCalledWith({
+    endpoint: 'http://127.0.0.1:9090/v1',
+    model: 'qwen2.5-0.5b',
+  });
+  // 公网地址不进：判断会把会话内容发过去。
+  await act(async () => endpoint.focus());
+  await fill(endpoint, 'https://example.com/v1');
+  await act(async () => endpoint.blur());
+  expect(setDecisionModel).toHaveBeenCalledTimes(1);
+  expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ variant: 'error' })]);
 });
 
 it('提示词缓存：开关切一下就写回提供商', async () => {

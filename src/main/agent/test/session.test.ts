@@ -67,6 +67,8 @@ vi.mock('../providers', () => ({
   },
   isTransientProviderFailure: (text: string) =>
     /fetch failed|ECONNREFUSED|timed out|timeout|too many requests|\b429\b/i.test(text),
+  // 判断点换端点的逻辑在 providers.test.ts 里验；这里没有判断模型，一律不换。
+  pickReachableProvider: async () => undefined,
 }));
 vi.mock('../../documents/runtime', () => ({
   DOCUMENT_SKILL: 'document-reading',

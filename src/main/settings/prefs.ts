@@ -264,6 +264,40 @@ export function setSemanticEndpoint(url: unknown): string {
   return normalized;
 }
 
+/**
+ * 判断模型（决策点用）：服务地址与模型 id。留空＝不做判断，走原来的行为。
+ *
+ * 只放本机端点（normalizeServiceUrl 会挡掉公网地址）：判断是产品内部的辅助判断，
+ * 不该把内容发到公网。
+ */
+export function savedDecisionEndpoint(): string {
+  return readSetting('decision-endpoint') ?? '';
+}
+
+export function setDecisionEndpoint(url: unknown): string {
+  const normalized = normalizeServiceUrl(url, '判断模型服务地址');
+  if (!normalized) {
+    removeSetting('decision-endpoint');
+    return '';
+  }
+  writeSetting('decision-endpoint', normalized);
+  return normalized;
+}
+
+export function savedDecisionModelId(): string {
+  return readSetting('decision-model-id') ?? '';
+}
+
+export function setDecisionModelId(model: unknown): string {
+  const value = typeof model === 'string' ? model.trim() : '';
+  if (!value) {
+    removeSetting('decision-model-id');
+    return '';
+  }
+  writeSetting('decision-model-id', value);
+  return value;
+}
+
 /** 对外提供本机 MCP 服务：默认关 —— 这个开关打开后别的 Agent 就能在本机调用 TI Agent。 */
 export function savedMcpServerEnabled(): boolean {
   return readSetting('mcp-server-enabled') === '1';

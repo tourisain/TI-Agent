@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';"
+    />
+    <title>TI Agent</title>
+  </head>
+  <body class="h-screen overflow-hidden bg-surface">
+    <div class="flex h-full cursor-pointer items-center gap-3 p-3" id="bar">
+      <span class="size-2.5 shrink-0 rounded-full bg-muted-foreground" id="dot"></span>
+      <div class="grid min-w-0 flex-1 gap-0.5">
+        <strong class="truncate text-13" id="label"></strong>
+        <p class="truncate text-xs text-ink-3" id="detail"></p>
+      </div>
+      <button
+        aria-label="close"
+        class="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+        id="close"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          class="size-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+        >
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <script type="module" src="./task-strip.ts"></script>
+  </body>
+</html>

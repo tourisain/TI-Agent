@@ -31,8 +31,11 @@ import {
   routeCandidates,
   markProviderUnhealthy,
   isTransientProviderFailure,
+  pickReachableProvider,
 } from './providers';
 import { offlineMode } from './offline';
+import { decide, DECISION_THRESHOLD } from './decision';
+import { noteRunFinished, noteRunStarted } from './task-status';
 import { openPiSession, resolveModel, type SessionModel } from './pi';
 import { COMPACTION_INSTRUCTIONS } from './rules';
 import { isLoopbackUrl } from '../../shared/llm';
@@ -423,11 +426,25 @@ function modelView(choice: ModelChoice) {
   };
 }
 
+/**
+ * 自动路由时，判断模型说这个端点大概不通就换下一家。
+ *
+ * 省掉的是「明知端点不通，还要等内核重试三轮」的那十几秒。
+ * 用户手动钉死的端点不换（点过就是钉死的）；判断不了就照旧。
+ */
+async function reachableChoice(choice: ModelChoice): Promise<ModelChoice> {
+  if (choice.kind !== 'ready' || !choice.auto) return choice;
+  const candidates = routeCandidates(savedRoutingPolicy(), usableLlmProviders());
+  const next = await pickReachableProvider(candidates, choice.selection.provider);
+  if (!next) return choice;
+  return readyChoice(next, next.models[0]!, null, false, true);
+}
+
 async function ensureLive(id: string): Promise<Live> {
   const existing = live.get(id);
   if (existing) return existing;
   const meta = row(id);
-  const choice = modelChoice(meta);
+  const choice = await reachableChoice(modelChoice(meta));
   if (choice.kind === 'none') throw new Error('请先在设置中配置模型服务');
   if (choice.kind === 'unavailable')
     throw new Error('这个会话的模型已停用或被移除，请在输入框里另选模型');
@@ -1030,6 +1047,12 @@ function runEvent(
   notice?: string,
 ) {
   const entry = live.get(sessionId);
+  // 任务状态的事实源：运行、心跳、终态都从这里走（托盘、置顶条、锁屏提醒读同一份）。
+  if (status === 'running') noteRunStarted(sessionId);
+  else if (status === 'completed') noteRunFinished(sessionId, 'done', '任务完成');
+  else if (status === 'failed') noteRunFinished(sessionId, 'failed', '任务失败');
+  else if (status === 'interrupted') noteRunFinished(sessionId, 'stale', '上一轮没有跑完');
+  else if (status === 'stopped') noteRunFinished(sessionId, 'idle', '任务已停止');
   send('session:on-run-event', {
     sessionId,
     runId: finishedRunId ?? entry?.run?.id ?? '',
@@ -1381,6 +1404,8 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
   let captureError: string | undefined;
   // 这一轮验证没过：打检查点时标出来，用户一眼知道哪份快照是坏状态。
   let verifyFailed = false;
+  /** 判断模型判定「改了也白改」时给用户的一句话（走 runEvent 的 notice）。 */
+  let verifyNotice: string | undefined;
   try {
     if (meta0.project_id && remoteProjectOf(meta0.project_id))
       captureError = '远程会话暂不记录目录快照';
@@ -1435,6 +1460,19 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
           });
           if (!result || result.passed) break;
           verifyFailed = true;
+          // 最后一轮还不过时先问判断模型「值不值得让模型再改一轮」——
+          // 有些失败是环境问题（依赖没装、网络不通），改了也白改，白等一轮模型与测试。
+          if (round === VERIFY_MAX_ROUNDS - 1) {
+            const worth = await decide({
+              question: '这次验证失败，值得让模型再改一轮吗？',
+              options: ['值得再改一轮', '改了也白改'],
+              state: result.summary,
+            });
+            if (worth && worth.choice === '改了也白改' && worth.probability >= DECISION_THRESHOLD) {
+              verifyNotice = '验证没通过：判断为改了也白改（多半是环境问题），已停止重试。';
+              break;
+            }
+          }
           // 交给模型的是「只给模型看」的消息：不冒充用户发言，界面上也不多一条气泡。
           // 末尾那句把回路接到计划上：验证没过时先改计划（标 blocked 或换做法），别原地重试。
           await entry.session.sendCustomMessage(
@@ -1500,7 +1538,7 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
           .prepare('UPDATE sessions SET file=? WHERE id=?')
           .run(entry.session.sessionFile, id);
       touch(id, entry);
-      runEvent(id, status, undefined, turnId, changesError);
+      runEvent(id, status, undefined, turnId, changesError, verifyNotice);
       publish(id);
       // 试验功能：这一轮结束打一个检查点（独立 ref，不进用户的分支历史）。
       // 不 await：打点慢也不能拖住这一轮结束。

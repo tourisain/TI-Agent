@@ -13,6 +13,8 @@ import {
   iconSchema,
   normalizeFontSize,
   resetKeybindingOverrides,
+  savedDecisionEndpoint,
+  savedDecisionModelId,
   savedDesktopNotifications,
   savedExperiments,
   setExperiment,
@@ -32,6 +34,8 @@ import {
   setSandboxTier,
   savedRoutingPolicy,
   setRoutingPolicy,
+  setDecisionEndpoint,
+  setDecisionModelId,
   setDesktopNotifications,
   setKeybindingOverrides,
   setTaskNotificationPrefs,
@@ -341,6 +345,21 @@ export function registerSettingsIpc(): void {
   ipcMain.handle('settings:set-routing-policy', (event, value) => {
     checkWorkspaceSender(event);
     return setRoutingPolicy(value);
+  });
+  // 判断模型（决策点用）：服务地址与模型 id；留空＝不做判断，走原来的行为。
+  ipcMain.handle('settings:get-decision-model', (event) => {
+    checkWorkspaceSender(event);
+    return { endpoint: savedDecisionEndpoint(), model: savedDecisionModelId() };
+  });
+  ipcMain.handle('settings:set-decision-model', (event, value) => {
+    checkWorkspaceSender(event);
+    const input = z
+      .object({ endpoint: z.string().max(500).optional(), model: z.string().max(200).optional() })
+      .parse(value);
+    return {
+      endpoint: setDecisionEndpoint(input.endpoint ?? ''),
+      model: setDecisionModelId(input.model ?? ''),
+    };
   });
   // 执行审计的保留策略：默认只留最新的 10 条，用户要「保留全部」时就不删。
   ipcMain.handle('settings:get-audit-keep-all', (event) => {

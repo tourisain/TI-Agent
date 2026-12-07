@@ -14,6 +14,7 @@ import type { WebContents } from 'electron';
 import type { ApprovalMode, ApprovalRequest } from '../../shared/permissions';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { readSetting, writeSetting } from '../settings/prefs';
+import { noteApprovalPending, noteApprovalResolved } from './task-status';
 
 export type ApprovalActionKind = 'bash' | 'write' | 'edit' | 'screen';
 
@@ -87,6 +88,7 @@ export function requestApproval(request: Omit<ApprovalRequest, 'id'>): Promise<b
     const timer = setTimeout(() => {
       pending.delete(id);
       resolve(false);
+      noteApprovalResolved();
     }, APPROVAL_TIMEOUT_MS);
     pending.set(id, (approved) => {
       clearTimeout(timer);
@@ -94,6 +96,8 @@ export function requestApproval(request: Omit<ApprovalRequest, 'id'>): Promise<b
     });
     for (const client of clients)
       if (!client.isDestroyed()) client.send('agent:approval-request', { id, ...request });
+    // 有人在等点头：状态要单独标出来（托盘、置顶条、锁屏提醒都靠它）。
+    noteApprovalPending(request.sessionId ?? '', request.summary);
   });
 }
 
@@ -103,6 +107,7 @@ export function resolveApproval(id: string, approved: boolean): void {
   if (!resolve) return;
   pending.delete(id);
   resolve(approved);
+  noteApprovalResolved();
 }
 
 /** 会话被中断时，把还挂着的确认请求一并拒绝，别让工具调用干等。 */
@@ -110,6 +115,7 @@ export function cancelPendingApprovals(): void {
   for (const [id, resolve] of pending) {
     pending.delete(id);
     resolve(false);
+    noteApprovalResolved();
   }
 }
 

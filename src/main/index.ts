@@ -57,6 +57,9 @@ import {
 } from './agent';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { setMcpServerRunning } from './agent/mcp-server';
+import { onTaskStatus, startTaskStatusWatch, taskStateLabel } from './agent/task-status';
+import { systemNotifyToast } from './notifications/system';
+import { startTaskStrip } from './agent/task-strip';
 import { applyPythonEnvironment } from './python';
 import {
   applyTheme,
@@ -609,6 +612,23 @@ function writeInstallShortcuts(kinds: string[]): void {
   purgeForeignShortcuts(shortcutDirs(), APP_USER_MODEL_ID, APP_SHORTCUT_NAME);
 }
 
+/**
+ * 任务状态的两个出口：托盘提示（一直看得见）与等待审批时的单独提醒。
+ *
+ * 只订阅一次：窗口重建（渲染进程崩了再开）不该让提醒翻倍。
+ */
+function watchTaskStatus(): void {
+  let previous: string | null = null;
+  onTaskStatus((status) => {
+    const label = taskStateLabel(status.state);
+    tray?.setToolTip(label ? `TI Agent · ${label}` : 'TI Agent');
+    // 等待审批单独提醒：这是「现在轮到你」，不该只藏在托盘里。
+    if (status.state === 'awaiting-approval' && previous !== 'awaiting-approval')
+      systemNotifyToast('需要你的确认', status.detail);
+    previous = status.state;
+  });
+}
+
 function createTray(window: BrowserWindow): void {
   tray?.destroy();
   const icon = nativeImage
@@ -616,6 +636,14 @@ function createTray(window: BrowserWindow): void {
     .resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   tray.setToolTip('TI Agent');
+  // 托盘是「用户不在应用前面」时的状态出口：运行中、在等人批、成了还是挂了，都写在这里。
+  startTaskStatusWatch();
+  watchTaskStatus();
+  startTaskStrip();
+  onTaskStatus((status) => {
+    const label = taskStateLabel(status.state);
+    tray?.setToolTip(label ? `TI Agent · ${label}` : 'TI Agent');
+  });
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: '打开主窗口', click: () => showMainWindow(window) },

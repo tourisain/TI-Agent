@@ -11,6 +11,7 @@ import {
   markProviderUnhealthy,
   modelListEndpoints,
   parseModelList,
+  pickReachableProvider,
   removeLlmProvider,
   routeCandidates,
   saveLlmProvider,
@@ -22,6 +23,13 @@ import {
 import { MockOpenAiServer, mockFrames } from './mock-openai-server';
 import { isLoopbackUrl } from '../../../shared/llm';
 import type { StoredLlmProvider } from '../../credentials';
+
+import { decide } from '../decision';
+
+vi.mock('../decision', () => ({
+  decide: vi.fn(async () => null),
+  DECISION_THRESHOLD: 0.8,
+}));
 
 vi.mock('../../credentials', () => ({
   CredentialDecryptionError: class extends Error {},
@@ -489,6 +497,49 @@ describe('路由策略与熔断', () => {
     expect(isTransientProviderFailure('HTTP 429 too many requests')).toBe(true);
     expect(isTransientProviderFailure('模型不存在（HTTP 404）')).toBe(false);
     expect(isTransientProviderFailure('模型不支持该参数（HTTP 400）')).toBe(false);
+  });
+});
+
+describe('判断点换端点', () => {
+  const provider = (id: string) =>
+    ({
+      id,
+      name: id,
+      baseUrl: `http://127.0.0.1:1/v1`,
+      apiKey: '',
+      models: ['m'],
+    }) as unknown as StoredLlmProvider;
+
+  it('判断不了就照旧用原来的端点', async () => {
+    vi.mocked(decide).mockResolvedValueOnce(null);
+    expect(
+      await pickReachableProvider([provider('a'), provider('b')], provider('a')),
+    ).toBeUndefined();
+  });
+
+  it('判定不通且把握够：换下一家', async () => {
+    vi.mocked(decide).mockResolvedValueOnce({
+      choice: '连不通',
+      probability: 0.9,
+      probabilities: [0.1, 0.9],
+    });
+    const next = await pickReachableProvider([provider('a'), provider('b')], provider('a'));
+    expect(next?.id).toBe('b');
+  });
+
+  it('把握不够就不换（宁可多试一次）', async () => {
+    vi.mocked(decide).mockResolvedValueOnce({
+      choice: '连不通',
+      probability: 0.5,
+      probabilities: [0.5, 0.5],
+    });
+    expect(
+      await pickReachableProvider([provider('a'), provider('b')], provider('a')),
+    ).toBeUndefined();
+  });
+
+  it('只有一个候选时没什么可换的', async () => {
+    expect(await pickReachableProvider([provider('a')], provider('a'))).toBeUndefined();
   });
 });
 

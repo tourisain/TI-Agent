@@ -1546,6 +1546,20 @@ export const en: Record<string, string> = {
   'settings.semanticEndpointRow':
     'Service address: the inference service must run an embedding model; with a rerank model the most relevant results are also put first.',
   'settings.semanticEndpointPlaceholder': 'http://127.0.0.1:9931',
+  // 判断模型：内部辅助决策用的本机小模型。
+  'settings.decisionGroup': 'Decision model (optional)',
+  'settings.decisionEndpoint': 'Decision model service endpoint',
+  'settings.decisionEndpointRow':
+    'OpenAI-compatible address of the local service, for example http://127.0.0.1:8080/v1.',
+  'settings.decisionEndpointPlaceholder': 'http://127.0.0.1:8080/v1',
+  'settings.decisionEndpointLocalOnly':
+    'The decision model endpoint only supports local endpoints (127.0.0.1 or localhost).',
+  'settings.decisionModel': 'Decision model ID',
+  'settings.decisionModelRow':
+    'The ID of the model the service runs; it only picks an option and reports probabilities, it never writes code or chats.',
+  'settings.decisionModelPlaceholder': 'e.g. qwen2.5-0.5b',
+  'settings.decisionHint':
+    'A small local model used only for internal decisions: it decides which endpoint to try first and whether one more round is worth it after a failed check. Local endpoints only (127.0.0.1 or localhost); public addresses are rejected. Leave both fields empty to keep the current behaviour exactly as it is.',
   // 对外提供本机 MCP 服务：把 TI Agent 当成别的 Agent 的工具源。
   'settings.mcpProviderGroup': 'Expose TI Agent as a local MCP server',
   'settings.mcpProviderHint':

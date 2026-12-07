@@ -303,6 +303,7 @@ export function LlmSection() {
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<RoutingPolicy | null>(null);
   const [semanticEndpoint, setSemanticEndpoint] = useState('');
+  const [decision, setDecision] = useState({ endpoint: '', model: '' });
 
   /** 读取最新列表；selectId 指定刷新后选中的提供商（保存时用，新建的此时才出现在列表里）。 */
   const refresh = (selectId?: string) => {
@@ -310,12 +311,14 @@ export function LlmSection() {
       window.tiAgent?.llm.list(),
       window.tiAgent?.settings.getRoutingPolicy(),
       window.tiAgent?.settings.getSemanticEndpoint(),
+      window.tiAgent?.settings.getDecisionModel(),
     ])
-      .then(([views, routing, semantic]) => {
+      .then(([views, routing, semantic, decisionModel]) => {
         const list = views ?? [];
         setProviders(list);
         setPolicy(routing ?? null);
         setSemanticEndpoint(semantic ?? '');
+        setDecision(decisionModel ?? { endpoint: '', model: '' });
         setDetail((current) => {
           if (selectId && list.some(({ id }) => id === selectId)) {
             return { mode: 'edit', id: selectId };
@@ -368,6 +371,28 @@ export function LlmSection() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** 保存判断模型配置：失焦才存，存回主进程归一后的值。 */
+  const saveDecision = (next: { endpoint: string; model: string }) => {
+    // 只放本机端点：判断会把会话里的内容发给这个地址，公网地址不该收这些东西。
+    if (next.endpoint && !isLoopbackUrl(next.endpoint)) {
+      showToast({
+        variant: 'error',
+        title: errorTitle.save,
+        description: t(
+          'settings.decisionEndpointLocalOnly',
+          '判断模型服务地址只支持本机端点（127.0.0.1 或 localhost）。',
+        ),
+      });
+      return;
+    }
+    void window.tiAgent?.settings
+      .setDecisionModel(next)
+      .then((saved) => setDecision(saved))
+      .catch((cause) =>
+        showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) }),
+      );
   };
 
   if (!window.tiAgent) {
@@ -488,6 +513,54 @@ export function LlmSection() {
             }}
             placeholder={t('settings.semanticEndpointPlaceholder', 'http://127.0.0.1:9931')}
             value={semanticEndpoint}
+          />
+        </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup
+        description={t(
+          'settings.decisionHint',
+          '内部辅助判断用的本机小模型：只在两个决策点被调用 —— 决定「先试哪个端点」「验证没过要不要再来一轮」。只支持本机端点（127.0.0.1 或 localhost），公网地址会被挡下。两个都留空＝不启用，行为与现在完全一样。',
+        )}
+        title={t('settings.decisionGroup', '判断模型（可选）')}
+      >
+        <SettingRow
+          description={t(
+            'settings.decisionEndpointRow',
+            'OpenAI 兼容的本机服务地址，例如 http://127.0.0.1:8080/v1。',
+          )}
+          settingId="decision-endpoint"
+          title={t('settings.decisionEndpoint', '判断模型服务地址')}
+        >
+          <input
+            aria-label={t('settings.decisionEndpoint', '判断模型服务地址')}
+            className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            onChange={(event) =>
+              setDecision((current) => ({ ...current, endpoint: event.target.value }))
+            }
+            // 失焦才存：边打字边写盘会把半截地址也存进去。
+            onBlur={() => saveDecision(decision)}
+            placeholder={t('settings.decisionEndpointPlaceholder', 'http://127.0.0.1:8080/v1')}
+            value={decision.endpoint}
+          />
+        </SettingRow>
+        <SettingRow
+          description={t(
+            'settings.decisionModelRow',
+            '这个服务上跑的模型 id；只用来出选择与概率，不写代码也不聊天。',
+          )}
+          settingId="decision-model"
+          title={t('settings.decisionModel', '判断模型 ID')}
+        >
+          <input
+            aria-label={t('settings.decisionModel', '判断模型 ID')}
+            className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+            onChange={(event) =>
+              setDecision((current) => ({ ...current, model: event.target.value }))
+            }
+            // 失焦才存：模型名同样按回车/失焦整段写入，不逐键落盘。
+            onBlur={() => saveDecision(decision)}
+            placeholder={t('settings.decisionModelPlaceholder', '例如 qwen2.5-0.5b')}
+            value={decision.model}
           />
         </SettingRow>
       </SettingsGroup>

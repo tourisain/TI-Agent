@@ -9,6 +9,7 @@ import {
   reasoningEffortLevels,
 } from '../../shared/llm-presets';
 import { effortFor, effortLevelsFor } from './model-capabilities';
+import { decide, DECISION_THRESHOLD } from './decision';
 import { offlineMode } from './offline';
 import { verifyModel } from './pi';
 import {
@@ -162,6 +163,29 @@ export function routeCandidates(
         : providers;
   const healthy = ordered.filter((provider) => !isProviderUnhealthy(provider.id));
   return healthy.length ? healthy : ordered;
+}
+
+/**
+ * 判断模型说这个端点大概不通时，换下一家。
+ *
+ * 省掉的是「明知端点不通，还要等内核重试三轮」的那十几秒。
+ * 用户手动钉死的端点不换 —— 调用方只对自动路由问这个；判断不了就照旧。
+ */
+export async function pickReachableProvider(
+  candidates: StoredLlmProvider[],
+  current: StoredLlmProvider,
+): Promise<StoredLlmProvider | undefined> {
+  const index = candidates.findIndex((provider) => provider.id === current.id);
+  if (index < 0 || index + 1 >= candidates.length) return undefined;
+  const decision = await decide({
+    question: '这个模型服务地址现在大概能连通吗？',
+    options: ['能连通', '连不通'],
+    state: `地址：${current.baseUrl}`,
+  });
+  if (!decision || decision.choice !== '连不通' || decision.probability < DECISION_THRESHOLD)
+    return undefined;
+  markProviderUnhealthy(current.id);
+  return candidates[index + 1];
 }
 
 /**
