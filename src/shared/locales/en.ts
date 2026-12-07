@@ -1582,6 +1582,7 @@ export const en: Record<string, string> = {
   'settings.mcpRegistryTitle': 'Search the MCP registry',
   'settings.mcpRegistryHint':
     'Servers from the official registry (registry.modelcontextprotocol.io); pressing Add launches that package with npx right away — that runs third-party code on this machine, so add it only when you trust it.',
+  'settings.mcpRegistryEnv': 'Needs environment variables: {{0}} (set them after adding, in Edit)',
   'settings.mcpRegistryPlaceholder': 'Keyword, e.g. filesystem, github, postgres',
   'settings.mcpRegistrySearch': 'Search',
   'settings.mcpRegistrySearching': 'Searching…',

@@ -235,6 +235,18 @@ export function McpTab() {
                         {entry.description}
                       </p>
                     )}
+                    {entry.env && entry.env.length > 0 && (
+                      <p className="truncate text-xs text-ink-3">
+                        {t('settings.mcpRegistryEnv', '需要环境变量：{{0}}（添加后到编辑里补上）', {
+                          0: (entry.env.filter((item) => item.required).length
+                            ? entry.env.filter((item) => item.required)
+                            : entry.env
+                          )
+                            .map((item) => item.name)
+                            .join('、'),
+                        })}
+                      </p>
+                    )}
                   </div>
                   <Button
                     disabled={busy}

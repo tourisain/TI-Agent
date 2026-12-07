@@ -11,7 +11,7 @@
  * 读的是「本机界面结构」，不联网、不写别处 —— 与截图同一性质（都是本机可观测面）。
  */
 import { execFile } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
@@ -127,8 +127,8 @@ export function formatElements(listing: ElementListing, limit = MAX_ELEMENTS): s
 
 /** 跑脚本读前台窗口的元素。 */
 async function readWindowElements(): Promise<ElementListing> {
-  const dir = mkdtempSync(join(tmpdir(), 'ti-agent-uia-'));
-  const script = join(dir, 'list-elements.ps1');
+  // 固定文件名、每次覆盖：每次调用都建临时目录的话，反复调用会在 %TEMP% 攒一堆垃圾。
+  const script = join(tmpdir(), 'ti-agent-list-elements.ps1');
   writeFileSync(script, LIST_SCRIPT, 'utf8');
   const output = await new Promise<string>((resolve, reject) => {
     execFile(
