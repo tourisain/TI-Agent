@@ -850,7 +850,7 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - **`ragtux/Scoria`**（MIT，★82）：新出的 Obsidian clone，明确「**直接打开 Obsidian vault，不用改格式**」—— 说明读原生 vault 是通行做法，不必自己造格式。
 - **`albertoreis86/claude-code-obsidian`**（MIT，★3）：让 Claude Code 读写 Obsidian 原生 Markdown（wikilinks、frontmatter、callouts、tags）—— **正是「Agent 融入 Obsidian」的现成思路**。
 - **`syshin0116/nuartz`**（MIT，★5）：把 vault 发布成 Next.js 站，处理 wikilinks / embeds / callouts / canvas / bases —— 阅读态要处理的语法清单可参考。
-- **渲染与编辑器**：`remarkjs/remark-gfm`（MIT，★1265，GFM 表格与任务列表）、`mdx-js/mdx`（MIT，★19883）、`doocs/md`（WTFPL，★13589，中文 Markdown 编辑器界面）。Milkdown 与 MDXEditor 在 GitHub 上的仓库名与预期不符（查询 404），**而且我们不需要新编辑器**：`src/renderer/content/note/live-preview.ts` 已经是 CodeMirror 6 的 Obsidian 式即时渲染。
+- **渲染与编辑器**：`remarkjs/remark-gfm`（MIT，★1265，GFM 表格与任务列表）、`mdx-js/mdx`（MIT，★19883）、`doocs/md`（WTFPL，★13589，中文 Markdown 编辑器界面）。编辑器界的两个热门货：`Milkdown/milkdown`（MIT，★12122，插件式的所见即所得 Markdown 框架）与 `mdx-editor/editor`（MIT，★3731，React 的富文本 Markdown 编辑器）—— **我们都不引**：`src/renderer/content/note/live-preview.ts` 已经是 CodeMirror 6 的 Obsidian 式即时渲染，Obsidian 接入直接复用它。
 
 ### 19.2 用量与余额
 
@@ -929,7 +929,7 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 
 ### 20.8 Skills 随时可看可改
 
-- 写入：`capabilities:write-skill` 只能改**全局技能目录下的 SKILL.md**（`resolveSkillFile` 挡住目录穿越），写入用原子替换。
+- 写入：`capabilities:write-skill` 只能改**全局技能目录下的 SKILL.md**（`resolveSkillFile` 挡住目录穿越）。写入是整文件覆盖（SKILL.md 很小，写坏了在设置里再改一次即可）。
 - **内置技能改过就不再被盖回去**：`ensureBuiltinSkills` 启动时仍会把应用内的版本写到 `~/.ti-agent/skills`，但**用户改过的那几个跳过**（名单存在设置里）—— 否则「能编辑」是假的，改完下次启动就没了。
 - 「恢复默认」把应用内的版本写回去并撤掉标记。
 
