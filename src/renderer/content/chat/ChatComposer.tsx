@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Mic,
   Paperclip,
+  ScanLine,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -461,6 +462,39 @@ export function ChatComposer({
       .catch((e) => setFileError(errorText(e)));
   };
 
+  // 截图：覆盖层框选并标注后，主进程把 PNG 落成聊天图片，这里把 token 插进输入框。
+  const takeScreenRegion = async () => {
+    if (!window.tiAgent) return;
+    if (matchChatImageTokens(value).length >= INLINE_IMAGE_MAX) {
+      setFileError(t('auto.04fe10b1', '最多插入 {{0}} 张图片', { 0: INLINE_IMAGE_MAX }));
+      return;
+    }
+    const bridge = window.tiAgent?.screenRegion;
+    if (!bridge) {
+      setFileError(t('screenRegion.unavailable', '截图功能暂时不可用'));
+      return;
+    }
+    try {
+      const result = await bridge.start();
+      if (!result.ok) {
+        // 用户自己取消不是错误，不弹提示。
+        if (result.error) setFileError(result.error);
+        return;
+      }
+      if (!result.token) return;
+      // 内联图片 chip 要有缩略图：先取预览再插入，插入后就来不及补了。
+      const id = matchChatImageTokens(result.token)[0]?.[2];
+      if (id) {
+        const preview = await window.tiAgent.chat.readMediaPreview(id).catch(() => null);
+        if (preview) setChatMediaPreview(id, preview);
+      }
+      const caret = editorRef.current?.selectionStart() ?? value.length;
+      editorRef.current?.insertAt(caret, `${result.token} `);
+    } catch (error) {
+      setFileError(errorText(error));
+    }
+  };
+
   // 候选菜单的键盘协议：菜单打开时消费按键并移动高亮，否则交回编辑器默认行为。
   const menuApi = {
     onKey: (key: 'down' | 'up' | 'select' | 'close'): boolean => {
@@ -793,6 +827,13 @@ export function ChatComposer({
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
+          <IconButton
+            aria-label={t('screenRegion.capture', '截图')}
+            onClick={() => void takeScreenRegion()}
+            title={t('screenRegion.capture', '截图')}
+          >
+            <ScanLine />
+          </IconButton>
           <div className="flex-1" />
           {configured && contextUsage && (
             <ContextIndicator

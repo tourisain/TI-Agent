@@ -2,9 +2,9 @@
 // 类型按 §3.2 定义；zod schema 供 layout:* IPC 双侧校验（节点数上限、ratio 边界、组内标签去重）。
 import { z } from 'zod';
 
-const tabKinds = ['chat', 'note', 'preview', 'review', 'terminal'] as const;
+const tabKinds = ['chat', 'note', 'preview', 'review', 'terminal', 'obsidian', 'memory'] as const;
 export type TabKind = (typeof tabKinds)[number];
-/** chat:{sessionId} | note:{entryId} | preview:{sourceKey|entryId} | review:{...} | terminal:{projectId} */
+/** chat:{sessionId} | note:{entryId} | preview:{sourceKey|entryId} | review:{...} | terminal:{projectId} | obsidian:{notePath} */
 export type TabId = `${TabKind}:${string}`;
 
 export type SplitOrientation = 'vertical' | 'horizontal';
@@ -114,4 +114,40 @@ export const workbenchLayoutSchema: z.ZodType<WorkbenchLayout> = z
 export interface LayoutApi {
   get(projectId: string | null): Promise<WorkbenchLayout | null>;
   save(projectId: string | null, state: WorkbenchLayout): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Obsidian Vault：笔记树与读写契约（主进程 ↔ 渲染层）。
+// 放在 shared 是因为两侧都要用：主进程读写文件，渲染层渲染与编辑。
+// ---------------------------------------------------------------------------
+
+/** Vault 里的一篇笔记：相对 Vault 根的路径（/ 分隔）、字节数与修改时间。 */
+export interface VaultNote {
+  path: string;
+  size: number;
+  modified: number;
+}
+
+/** 笔记清单快照：超出上限时 truncated 为 true（清单不完整）。 */
+export interface VaultTree {
+  notes: VaultNote[];
+  truncated: boolean;
+}
+
+/** vault:* IPC 面。 */
+export interface VaultApi {
+  /** 当前 Vault 根目录；用户还没选过时为 null。 */
+  root(): Promise<string | null>;
+  /** 弹目录选择框选定 Vault；用户取消时为 null。 */
+  choose(): Promise<string | null>;
+  /** Vault 下的 Markdown 笔记清单。 */
+  tree(): Promise<VaultTree>;
+  /** 读一篇笔记的原文（相对 Vault 根的路径）。 */
+  read(path: string): Promise<string>;
+  /** 写一篇笔记（原子写，相对 Vault 根的路径）。 */
+  write(path: string, text: string): Promise<void>;
+  /** Agent 最近打开的笔记；没有则 null。 */
+  current(): Promise<string | null>;
+  /** 订阅 Agent 打开笔记的事件（主进程推送）；返回退订函数。 */
+  onOpenNote(listener: (path: string) => void): () => void;
 }

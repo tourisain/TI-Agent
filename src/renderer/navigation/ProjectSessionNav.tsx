@@ -19,6 +19,7 @@ import {
   Archive,
   Trash2,
   List,
+  Brain,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -32,6 +33,7 @@ import { EntryDialogs, type EntryDialogRequest } from '../workspace/entry-dialog
 import { cn } from '../lib/utils';
 import { fileManagerName } from '../lib/platform';
 import type { WorkspaceEntry } from '../../shared/api';
+import type { LayoutNode } from '../../shared/layout';
 import { remoteAccent } from './remote-color';
 import { useExperimental } from '../features/settings/experimental';
 import { GitStatusChip } from './GitStatusChip';
@@ -40,6 +42,7 @@ import { errorText, useWorkspaceStore } from '../workspace/store';
 import { errorTitle, showToast } from '../app/toasts';
 import { SessionRow, type NavSessionSummary, type SessionRunBadge } from './SessionRow';
 import { useNavigationStore, useProjectNavPrefs } from './store';
+import { useWorkbenchLayout } from '../workbench/layout-store';
 import { closeSessionTabs, refreshSessionLists } from '../sessions/store';
 import { dialogOverlay, dialogPanel } from '../components/ui/motion';
 import { Input } from '../components/ui/input';
@@ -62,6 +65,12 @@ export const RECENT_SESSIONS = 3;
 
 /** 侧栏文字随折叠状态淡入/淡出（与 AppShell 壳的宽度过渡同步）。 */
 const labelFade = 'transition-opacity duration-200 ease-out';
+
+/** 布局里有没有预览标签：决定左侧会话列表要不要让位。 */
+function hasPreviewTab(node: LayoutNode): boolean {
+  if (node.type === 'group') return node.tabs.some((tab) => tab.startsWith('preview:'));
+  return node.children.some(hasPreviewTab);
+}
 
 export function ProjectSessionNav({
   /** 按项目 id 注入的近期会话（近期优先排序），来自 sessions/ 镜像。 */
@@ -110,6 +119,10 @@ export function ProjectSessionNav({
     void useExperimental.getState().load();
   }, []);
   const openProjects = useNavigationStore((s) => s.openProjects);
+  // 预览开着时收起会话列表：文件预览是此刻的主角，对话区要留够宽度。
+  // 关掉预览就自动展开回原样 —— 用户的展开状态本来就在 openProjects 里。
+  const layoutRoot = useWorkbenchLayout((s) => s.root);
+  const previewOpen = hasPreviewTab(layoutRoot);
   const toggleProject = useNavigationStore((s) => s.toggleProject);
   const fullSessionLists = useNavigationStore((s) => s.fullSessionLists);
   const toggleFullSessionList = useNavigationStore((s) => s.toggleFullSessionList);
@@ -171,7 +184,7 @@ export function ProjectSessionNav({
     const label = project.name;
     const Icon = project.remoteId ? Cloud : Folder;
     const accent = project.remoteId ? { color: remoteAccent(project.remoteId, 'text') } : undefined;
-    const expanded = openProjects.includes(key);
+    const expanded = openProjects.includes(key) && !previewOpen;
     const full = fullSessionLists.includes(key);
     const unpinned = sessions.filter((session) => !session.pinned);
     const visible = full ? unpinned : unpinned.slice(0, RECENT_SESSIONS);
@@ -266,6 +279,12 @@ export function ProjectSessionNav({
                   <DropdownMenuItem onSelect={() => onOpenProject(key)}>
                     <FolderOpen />
                     {t('auto.c565a6aa', '打开项目')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => useWorkbenchLayout.getState().openTab(`memory:${key}`)}
+                  >
+                    <Brain />
+                    {t('projectMemory.title', '项目记忆')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() =>

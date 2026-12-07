@@ -1,10 +1,12 @@
 // 判断点：一次「只出一个标签」的请求换各候选的概率；判断不了就返回 null。
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const state = vi.hoisted(() => ({ endpoint: '', model: '' }));
+const state = vi.hoisted(() => ({ endpoint: '', model: '', apiKey: '', offline: false }));
 vi.mock('../../settings/prefs', () => ({
   savedDecisionEndpoint: () => state.endpoint,
   savedDecisionModelId: () => state.model,
+  savedDecisionApiKey: () => state.apiKey,
+  savedOfflineMode: () => state.offline,
 }));
 
 import { decide } from '../decision';
@@ -28,6 +30,8 @@ const logprobs = (tokens: { token: string; logprob: number }[]) => ({
 beforeEach(() => {
   state.endpoint = 'http://127.0.0.1:8099/v1';
   state.model = 'judge';
+  state.apiKey = '';
+  state.offline = false;
   vi.unstubAllGlobals();
 });
 
@@ -105,6 +109,29 @@ describe('判断点', () => {
       state: 'x',
     });
     expect(decision?.choice).toBe('连不通');
+  });
+
+  it('填了密钥就带上 Authorization', async () => {
+    state.apiKey = 'sk-test';
+    reply(logprobs([{ token: 'A', logprob: -0.1 }]));
+    await decide({ question: '通吗', options: ['通', '不通'], state: 'x' });
+    const headers = (vi.mocked(fetch).mock.calls[0]?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(headers.authorization).toBe('Bearer sk-test');
+  });
+
+  it('离线模式下不找云端判断服务（判断不了就照旧）', async () => {
+    state.endpoint = 'https://api.example.com/v1';
+    state.offline = true;
+    reply(logprobs([{ token: 'A', logprob: -0.1 }]));
+    expect(await decide({ question: '通吗', options: ['通', '不通'], state: 'x' })).toBeNull();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+
+  it('离线模式下本机判断服务照旧判断', async () => {
+    state.offline = true;
+    reply(logprobs([{ token: 'A', logprob: -0.1 }]));
+    const decision = await decide({ question: '通吗', options: ['通', '不通'], state: 'x' });
+    expect(decision?.choice).toBe('通');
   });
 
   it('端点报错或没有 logprobs：一律判断不了（返回 null，调用方照旧）', async () => {

@@ -1,0 +1,88 @@
+/* Obsidian 笔记的阅读态样式：Properties 属性块、Callout 提示框、双链。 */
+/* 颜色一律走主题变量（浅色/深色两套由 :root / :root.dark 决定），不写死颜色。 */
+
+.obs-properties {
+  display: grid;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  background: var(--inset);
+}
+
+.obs-property {
+  display: grid;
+  grid-template-columns: minmax(5rem, 10rem) 1fr;
+  gap: 0.75rem;
+}
+
+.obs-property-key {
+  color: var(--ink-3);
+}
+
+.obs-property-value {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.obs-callout {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--obs-callout-color, var(--line-strong));
+  border-radius: var(--radius-chip);
+  background: var(--obs-callout-bg, var(--inset));
+}
+
+.obs-callout-title {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+  color: var(--obs-callout-color, var(--ink));
+}
+
+.obs-callout > :last-child {
+  margin-bottom: 0;
+}
+
+.obs-callout-note,
+.obs-callout-info,
+.obs-callout-question,
+.obs-callout-todo {
+  --obs-callout-color: var(--bui-accent);
+  --obs-callout-bg: var(--bui-accent-tint);
+}
+
+.obs-callout-tip,
+.obs-callout-success {
+  --obs-callout-color: var(--green);
+  --obs-callout-bg: var(--green-tint);
+}
+
+.obs-callout-warning,
+.obs-callout-caution {
+  --obs-callout-color: var(--orange);
+  --obs-callout-bg: var(--orange-tint);
+}
+
+.obs-callout-danger,
+.obs-callout-failure,
+.obs-callout-error,
+.obs-callout-bug {
+  --obs-callout-color: var(--red);
+  --obs-callout-bg: var(--red-tint);
+}
+
+.obs-callout-quote,
+.obs-callout-abstract,
+.obs-callout-summary,
+.obs-callout-example {
+  --obs-callout-color: var(--ink-3);
+  --obs-callout-bg: var(--inset);
+}
+
+.obs-wikilink {
+  color: var(--bui-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

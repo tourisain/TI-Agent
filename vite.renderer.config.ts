@@ -90,6 +90,7 @@ export default defineConfig({
         peek: resolve('src/renderer/peek.html'),
         taskStrip: resolve('src/renderer/task-strip.html'),
         browser: resolve('src/renderer/browser.html'),
+        regionOverlay: resolve('src/renderer/features/screen-region/region-overlay.html'),
       },
     },
   },

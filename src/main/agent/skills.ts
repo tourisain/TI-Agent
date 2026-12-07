@@ -3,7 +3,7 @@
 // 设置页按来处分组：内置、本机目录、Pi package、每个本地项目；后两者按 SKILL.md 路径开关。
 import { app, shell } from 'electron';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { SkillOrigin, SkillView } from '../../shared/capabilities';
 import { getDatabase } from '../database';
@@ -89,21 +89,85 @@ export const DOCUMENT_DEPENDENT_SKILLS = [DOCUMENT_SKILL, 'pptx', 'docx'] as con
 const DOCUMENT_DEPENDENT = new Set<string>(DOCUMENT_DEPENDENT_SKILLS);
 
 let builtinEnsured = false;
+const USER_EDITED_KEY = 'skills-user-edited';
+
+/**
+ * 用户改过的内置技能。
+ *
+ * 内置技能本来每次启动都会被应用内的版本覆写 —— 用户改的内容会被还原。
+ * 记下改过的名字，这些就不再覆写；「恢复默认」时再把应用内的版本写回去。
+ */
+export function readUserEditedSkills(): Set<string> {
+  try {
+    const names = z.array(z.string()).parse(JSON.parse(readSetting(USER_EDITED_KEY) ?? '[]'));
+    return new Set(names);
+  } catch {
+    return new Set();
+  }
+}
+
+function setUserEdited(name: string, edited: boolean): void {
+  const names = readUserEditedSkills();
+  if (edited) names.add(name);
+  else names.delete(name);
+  writeSetting(USER_EDITED_KEY, JSON.stringify([...names]));
+}
+
 /**
  * 进程内首次使用时把内置 Skill 覆写到 ~/.ti-agent/skills：正文与 ti 命令面强绑定，
- * 始终以应用内版本为准，用户对内置 Skill 的编辑会被还原（自定义请另建名字不同的 Skill）。
+ * 始终以应用内版本为准 —— **用户改过的那几个除外**（改了就以用户的为准）。
  * 先比后写：无变化不写盘，也避开文件被短暂占用时启动失败。
  */
 export function ensureBuiltinSkills(): void {
   if (builtinEnsured) return;
   builtinEnsured = true;
-  for (const [name, files] of Object.entries(BUILTIN_SKILLS))
+  const userEdited = readUserEditedSkills();
+  for (const [name, files] of Object.entries(BUILTIN_SKILLS)) {
+    if (userEdited.has(name)) continue;
     for (const file of files) {
       const path = join(builtinSkillsDirectory(), name, file.path);
       if (existsSync(path) && readFileSync(path, 'utf8') === file.content) continue;
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, file.content, 'utf8');
     }
+  }
+}
+
+/** 技能文件的路径校验：必须是全局技能目录下的 SKILL.md。 */
+function resolveSkillFile(path: string): string {
+  const resolved = resolve(path);
+  if (basename(resolved) !== SKILL_ENTRY_FILE) throw new Error('只能改 SKILL.md');
+  for (const directory of globalSkillDirectories()) {
+    const root = resolve(directory);
+    if (resolved.startsWith(root + sep)) return resolved;
+  }
+  throw new Error('这个技能不在全局技能目录里，改不了');
+}
+
+/**
+ * 改写一个技能的 SKILL.md。
+ *
+ * 改的是内置技能就记一笔：不然下次启动会被应用内的版本盖回去，用户的编辑就白费了。
+ */
+export async function writeSkillContent(path: string, content: string): Promise<SkillView[]> {
+  const target = resolveSkillFile(path);
+  writeFileSync(target, content, 'utf8');
+  const name = basename(dirname(target));
+  if (name in BUILTIN_SKILLS) setUserEdited(name, true);
+  return listSkills();
+}
+
+/** 内置技能恢复默认：把应用内的版本写回去，并撤掉「用户改过」的标记。 */
+export async function restoreBuiltinSkill(name: string): Promise<SkillView[]> {
+  const files = BUILTIN_SKILLS[name];
+  if (!files) throw new Error('这不是内置技能');
+  for (const file of files) {
+    const path = join(builtinSkillsDirectory(), name, file.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.content, 'utf8');
+  }
+  setUserEdited(name, false);
+  return listSkills();
 }
 
 function description(path: string): string {
@@ -141,6 +205,7 @@ export function readDisabledSkillPaths(): Set<string> {
 
 function globalSkills(): SkillView[] {
   const disabled = readDisabledSkills();
+  const userEdited = readUserEditedSkills();
   const skills: SkillView[] = [];
   const seen = new Set<string>();
   for (const directory of globalSkillDirectories()) {
@@ -160,6 +225,8 @@ function globalSkills(): SkillView[] {
         enabled: !disabled.has(entry.name) && (!dependent || ready),
         path,
         origin,
+        // 用户改过的内置技能：界面标出来，也给一个「恢复默认」。
+        ...(userEdited.has(entry.name) ? { userEdited: true } : {}),
         // 组件只有一个，下载入口也只有一处：依赖它的技能只说明「得先装组件」，
         // 不再各挂一个同样的下载按钮（否则设置里会出现三份一模一样的组件）。
         ...(dependent && !ready

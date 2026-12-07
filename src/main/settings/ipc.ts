@@ -13,6 +13,7 @@ import {
   iconSchema,
   normalizeFontSize,
   resetKeybindingOverrides,
+  savedDecisionApiKey,
   savedDecisionEndpoint,
   savedDecisionModelId,
   savedDesktopNotifications,
@@ -34,6 +35,7 @@ import {
   setSandboxTier,
   savedRoutingPolicy,
   setRoutingPolicy,
+  setDecisionApiKey,
   setDecisionEndpoint,
   setDecisionModelId,
   setDesktopNotifications,
@@ -346,20 +348,30 @@ export function registerSettingsIpc(): void {
     checkWorkspaceSender(event);
     return setRoutingPolicy(value);
   });
-  // 判断模型（决策点用）：服务地址与模型 id；留空＝不做判断，走原来的行为。
+  // 判断模型（决策点用）：服务地址、模型 id 与可选 API Key；留空＝不做判断，走原来的行为。
   ipcMain.handle('settings:get-decision-model', (event) => {
     checkWorkspaceSender(event);
-    return { endpoint: savedDecisionEndpoint(), model: savedDecisionModelId() };
+    return {
+      endpoint: savedDecisionEndpoint(),
+      model: savedDecisionModelId(),
+      // 密钥不读回渲染层：读回就会留在界面内存里。
+      hasKey: Boolean(savedDecisionApiKey()),
+    };
   });
   ipcMain.handle('settings:set-decision-model', (event, value) => {
     checkWorkspaceSender(event);
     const input = z
-      .object({ endpoint: z.string().max(500).optional(), model: z.string().max(200).optional() })
+      .object({
+        endpoint: z.string().max(500).optional(),
+        model: z.string().max(200).optional(),
+        apiKey: z.string().max(500).optional(),
+      })
       .parse(value);
-    return {
-      endpoint: setDecisionEndpoint(input.endpoint ?? ''),
-      model: setDecisionModelId(input.model ?? ''),
-    };
+    const endpoint = setDecisionEndpoint(input.endpoint ?? '');
+    const model = setDecisionModelId(input.model ?? '');
+    const hasKey =
+      input.apiKey === undefined ? Boolean(savedDecisionApiKey()) : setDecisionApiKey(input.apiKey);
+    return { endpoint, model, hasKey };
   });
   // 执行审计的保留策略：默认只留最新的 10 条，用户要「保留全部」时就不删。
   ipcMain.handle('settings:get-audit-keep-all', (event) => {

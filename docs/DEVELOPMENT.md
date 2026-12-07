@@ -828,7 +828,7 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 
 - **只判断，不放行**：能不能写、能不能越界是权限档位的确定性规则，判断模型不参与。
 - **判断不了就照旧**：没配判断模型、端点不支持 logprobs、超时（两秒）或报错，一律当「没有判断」。
-- **只放本机端点**：判断是产品内部的辅助判断，不该把内容发到公网（设置里填公网地址会被挡掉）。
+- **端点可本机可云端**：默认填本机端点（证据不出设备）；也可以填官方的云端判断服务（Jev 这类，或任何 OpenAI 兼容的官方模型）—— 这时证据会发到那家服务商。公网地址必须 https，密钥加密存在本机；离线模式下不找云端判断服务。
 - **阈值要标定**：0.8 只是起步值 —— 该用评测集标定（见 §3 的轨迹打分）。
 
 ### 18.3 2.69.1 的修补
@@ -836,3 +836,103 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - **审批提醒只弹一次**：状态订阅只做一次（`startStatusWatchOnce`），窗口重建不再让「需要你的确认」弹两遍。
 - **托盘提示接着当前状态**：托盘重建时按当前状态初始化提示，不再退回默认文案。
 - **判断点听模型自己说的**：优先用模型回的那个字母（「Answer: B」里的 B，不是第一个字符），概率最高项只作兜底。
+
+## 19. 外部生态候选清单（2026-12-08 第二次调研）
+
+口径：GitHub API（未登录，逐个核实仓库元数据与 README）、厂商公开文档。★ 只作当时状态的记录、**不作排序依据**；许可一栏没有明确 SPDX 的，标出来表示只读思路、不抄代码。**清单只记结论与出处**；要动手的单独立项（落地情况见 §20）。
+
+这次调研对应一批新需求：判断模型改用官方大模型、余额与用量、区域截图标注、Skills 编辑、项目记忆、Obsidian 接入。
+
+### 19.1 Obsidian 生态（Vault 接入与 Markdown 编辑）
+
+- **`silverbulletmd/silverbullet`**（MIT，★6754，2026-12-04 仍在推）：Markdown + Lua 的「可塑」知识库。**许可最友好**，架构思路（Markdown 优先、脚本化扩展）值得借；代码不抄。
+- **`logseq/logseq`**（AGPL-3.0，★45820）、**`TriliumNext/Trilium`**（AGPL-3.0，★39358）：只读思路，不抄代码。
+- **`ragtux/Scoria`**（MIT，★82）：新出的 Obsidian clone，明确「**直接打开 Obsidian vault，不用改格式**」—— 说明读原生 vault 是通行做法，不必自己造格式。
+- **`albertoreis86/claude-code-obsidian`**（MIT，★3）：让 Claude Code 读写 Obsidian 原生 Markdown（wikilinks、frontmatter、callouts、tags）—— **正是「Agent 融入 Obsidian」的现成思路**。
+- **`syshin0116/nuartz`**（MIT，★5）：把 vault 发布成 Next.js 站，处理 wikilinks / embeds / callouts / canvas / bases —— 阅读态要处理的语法清单可参考。
+- **渲染与编辑器**：`remarkjs/remark-gfm`（MIT，★1265，GFM 表格与任务列表）、`mdx-js/mdx`（MIT，★19883）、`doocs/md`（WTFPL，★13589，中文 Markdown 编辑器界面）。Milkdown 与 MDXEditor 在 GitHub 上的仓库名与预期不符（查询 404），**而且我们不需要新编辑器**：`src/renderer/content/note/live-preview.ts` 已经是 CodeMirror 6 的 Obsidian 式即时渲染。
+
+### 19.2 用量与余额
+
+- **`BerriAI/litellm`**（★64683，许可未声明）：LLM 网关 + 成本跟踪 —— 思路是「**本地记账**」，不依赖厂商开放的账单接口。
+- **`kenz1117/dsh-ui-usage-billing`**（MIT，★109）：DeepSeek Harness 的用量账单插件（侧栏成本指标、从会话日志聚合真实用量、多厂商价格表）—— 与我们同源的先例。
+- **`Nitjsefnie/claudit`**（MIT，★18）、**`sshnaidm/spenda`**（Apache-2.0，★7）：自托管的本地用量与成本面板。
+
+### 19.3 区域截图与标注
+
+- **`mg-chao/snow-shot`**（★8383，许可未声明）、**`ksnip/ksnip`**（GPL-3.0，★3398）、**`mrgoonie/winshot`**（BSD-3-Clause，★592，Wails + React）、**`1003129155/jietuba`**（MIT，★632，中文长截图 / 标注 / OCR）：成熟的「框选 + 标注」实现，交互值得参考；**GPL 的不抄代码**。
+
+### 19.4 Skills 与项目记忆
+
+- **`anthropics/skills`**（★205497，许可未声明，2026-12-04 仍在推）：官方 Agent Skills 仓库 —— **SKILL.md 就是事实标准**，内置技能的目录与命名照它。
+- **`Joessst-Dev/faehigkeiten`**（MIT，★3）：TUI 管理 skills（安装与跟踪）—— 说明「随时查看与编辑 skills」是生态里的常见需求。
+- **`mem0ai/mem0`**（Apache-2.0，★70176）、**`RRFRRF/project-memory-skill`**（跨会话项目记忆：bug 队列、ADR、handoff 都放 Markdown 文件）、**`georgeantonopoulos/obsidian-cli-memory-bank-skill`**（MIT，★7，Obsidian 记忆库 CLI）—— 「记忆文件放进 Obsidian 库」正是我们要支持的做法。
+
+### 19.5 合理性与可实现性判断
+
+- **判断模型改用官方大模型：合理且可实现。** 判断点本来就是一次「只出一个标签」的请求，任何 OpenAI 兼容端点都能做；原来的「只放本机」是产品自己的保守选择，不是技术限制。代价要说清：证据（端点地址、验证失败摘要）会发到那家服务商 —— 与把聊天模型放云端是同一件事，所以做成**显式填写 + 可留空 + 离线不连**。
+- **余额与用量：部分可实现，结论是「余额看厂商、用量自己记」。** 厂商开放的余额接口只有少数几家（DeepSeek `/user/balance`、OpenRouter `/api/v1/credits`）；「今日用量 / 累计用量 / 模型明细」没有任何厂商接口能给出，**只能本地记账**（按响应里的 token 落库 + 自己的价格表换算）。我们已有 `usageOf` 与价格表，缺的是落库与聚合。
+- **区域截图 + 标注：合理且可实现。** Electron 的 `desktopCapturer` + 透明置顶覆盖层 + canvas 标注是成熟路径（见 19.3 的四个实现）。要盯紧的是**现场恢复**：覆盖层结束或失败都要把窗口状态还原。
+- **Skills 一键查看与编辑：合理且可实现。** SKILL.md 是纯 Markdown，我们已有 CodeMirror 编辑器。真正的坑是**内置技能每次启动会被覆写** —— 用户改的内容会被还原，必须先解决这件事，否则「能编辑」是假的。
+- **项目记忆（每项目独立、可读可改、一键扫描给建议）：合理且可实现。** 我们的记忆本来就按 `projectId` 分文件（`notes/memory/<safe>.md`），缺的是界面、建议与「每周自动复查」的到期机制。建议的生成**本轮不接模型**，用可解释的规则统计（重复命令、重复报错），不猜。
+- **Obsidian 接入 + 丝滑的 Markdown 编辑器：合理，可实现，但要分期。** 「读原生 vault」没有技术障碍（Scoria 就在这么做），编辑器也不用新依赖（我们已有 Obsidian 式即时渲染）。但「与 Obsidian 观感完全一致」是个无底洞 —— 现实做法是**先对齐阅读态**（Properties、Callout、表格里的双链）+ 复用现有编辑器，Live Preview 级别的编辑体验留到后面。
+- **网页操作收尾截图确认：合理，且是最便宜的一条。** 它是行为规则，不是新机制：完成浏览器任务前必须看最终页面状态并截图确认，弹窗、报错、没走完的流程都要处理完。
+- **预览自动让出空间：合理，可实现。** 左侧会话列表的展开状态本来就在 `openProjects` 里，预览开着时临时收起、关掉后自然恢复，不需要额外的状态机。
+- **记忆支持符号链接：合理，且必须做。** 用户会把记忆放进 Obsidian 库或同步盘，那里面就是符号链接；写入必须落在真实文件上，否则会把链接写坏或写穿权限边界。
+
+## 20. 2.70.0 落点：判断模型上云端、区域截图、Obsidian、项目记忆
+
+一批需求一起做，边界写在各节里；这一节只记「东西在哪、为什么这么放」。
+
+### 20.1 判断模型支持官方云端服务
+
+- 配置：设置 › 模型供应商 › 判断模型（地址 + 模型 id + API Key）。地址本机或公网都行，**公网必须 https**（`src/main/settings/prefs.ts` 的 `setDecisionEndpoint` 挡住明文公网）。
+- 密钥：`src/main/credentials.ts` 里单独一个加密文件 `decision-model.bin`（safeStorage），**不进 SQLite、不回渲染层** —— 设置页只拿到「配没配」。
+- 判断请求：`src/main/agent/decision.ts` 带 `Authorization: Bearer`，**离线模式 + 非回环地址 = 不判断**（判断不了就照旧，不把会话状态发出去）。
+- 判断点仍只管两处决策（路由、验证回路），**不进放行判定**。
+
+### 20.2 区域截图与标注
+
+- 主进程 `src/main/agent/screen-region.ts`：抓整屏 → 置顶透明覆盖层 → 等框选与标注 → 落成聊天图片（复用 `stageChatMedia`）。
+- 覆盖层是独立页面（`src/renderer/features/screen-region/`）+ 独立 preload（`src/preload/screen-region-overlay.ts`）；主窗口那一套 API 不给它。
+- 覆盖层结束或失败都要还原现场（主窗口焦点、覆盖层自己销毁）。
+- shortcut: 只截主显示器、只能改选区大小不能整体平移、标注只有画笔与方框、底图走 JPEG 传输（有损）—— 要多屏、文字标注或无损底图时再升级。
+
+### 20.3 Obsidian 库
+
+- 主进程 `src/main/agent/vault.ts`：读 Vault 树、读写笔记（原子写）、目录穿越与越界防护；`vault_open` 工具把笔记摆到右侧并把正文读回给模型。
+- 渲染层 `src/renderer/content/obsidian/`：文件树 + 阅读/编辑面板；阅读态用 react-markdown + remark-gfm + 自写的 remark 插件（Properties、Callout、双链，含表格单元格里的双链）。
+- 编辑复用现有的 CodeMirror Markdown 编辑器（`src/renderer/content/note/MarkdownEditor.tsx`）—— **不引新的编辑器依赖**。
+- shortcut: 只读 Properties（编辑仍在原始 Markdown 里）、相对图片链接不渲染、没有反向链接与图谱 —— 与 Obsidian 完全对齐是长期工程。
+
+### 20.4 项目记忆、每周复查与符号链接
+
+- 记忆文件：`<userData>/notes/memory/<projectId>.md`（本来就有），新增 `.knowledge.md`（会过时的事实）与 `.suggestions.md`（扫描建议）。
+- 符号链接：`notes.ts` 的 `resolvedMemoryFile` 逐级 realpath —— **写入永远落在真实文件上，链接本身留着**；链接指向记忆目录之外的直接拒绝。
+- 面板：项目菜单 › 项目记忆（工作台新标签 `memory:<projectId>`）。
+- 每周复查：知识文件头记最近核验时间，超过 7 天（`KNOWLEDGE_REVIEW_DAYS`）→ 主进程在 Agent 空闲时推一条提醒，**不自动跑模型**；模型用 `project_knowledge_verify` 工具复核并写回。
+- 扫描建议：`buildSuggestions` 是可解释的规则统计（重复命令、重复报错、重复提问、标题高频词、聊天里的待办），**本轮不接模型**。
+
+### 20.5 网页任务收尾与预览让位
+
+- 收尾截图确认是**行为规则**（`src/main/agent/rules.ts` 的 GLOBAL_RULES），不是新机制：完成浏览器任务前必须看最终页面状态并截图。
+- 预览让位：左侧会话列表的展开状态本来就在 `openProjects` 里，`ProjectSessionNav` 见到有预览标签就临时收起 —— 关掉预览自然恢复，不需要额外状态机。
+
+### 20.7 用量与余额
+
+- 用量**从本机会话记录统计**（`src/main/agent/usage-ledger.ts`）：内核的 JSONL 里每次模型回复都带 usage 与费用，扫一遍就有今天、累计与按模型的明细。
+  - 不在热路径上自己记账：漏记一次就少一截；记录本身就是权威数据，也不用改数据库 schema。
+  - shortcut: 单文件最多读 8 MB 尾段、最多扫 300 个会话文件（新的优先）—— 超大历史会话会被截断，界面会写明。
+- 余额**问服务商**（`src/main/agent/balance.ts`）：只认能确证的两家（DeepSeek 的 `/user/balance`、OpenRouter 的 `/api/v1/credits`），其余明确显示「该服务商未提供余额接口」，不猜字段名。
+  - 密钥只在主进程用一次，不进日志、不回渲染层；离线模式不查余额。
+- 界面挂在 设置 › 模型供应商 底部（没有单独的分区）：余额与用量本来就是按服务商看的。
+
+### 20.8 Skills 随时可看可改
+
+- 写入：`capabilities:write-skill` 只能改**全局技能目录下的 SKILL.md**（`resolveSkillFile` 挡住目录穿越），写入用原子替换。
+- **内置技能改过就不再被盖回去**：`ensureBuiltinSkills` 启动时仍会把应用内的版本写到 `~/.ti-agent/skills`，但**用户改过的那几个跳过**（名单存在设置里）—— 否则「能编辑」是假的，改完下次启动就没了。
+- 「恢复默认」把应用内的版本写回去并撤掉标记。
+
+### 20.6 接线约定（新模块不要在顶层注册 IPC）
+
+主进程的 IPC 一律在函数里注册（`registerXIpc()`），由 `src/main/index.ts` 启动时调一次 —— 模块顶层注册会让只 mock 了部分 electron 的测试全崩。

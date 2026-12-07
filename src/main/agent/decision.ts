@@ -9,7 +9,13 @@
  *
  * 判断本身必须快：慢于两秒就不判断（省时间的事不能被判断拖慢），判断不了就照旧行事。
  */
-import { savedDecisionEndpoint, savedDecisionModelId } from '../settings/prefs';
+import {
+  savedDecisionApiKey,
+  savedDecisionEndpoint,
+  savedDecisionModelId,
+} from '../settings/prefs';
+import { isLoopbackUrl } from '../../shared/llm';
+import { offlineMode } from './offline';
 /** 判断的超时：判断慢于这个就不值得（省时间的事不能被判断拖慢）。 */
 const DEFAULT_TIMEOUT_MS = 2000;
 /** 判定门槛：宁可多试一次，也不要冤枉一个好端点。 */
@@ -28,10 +34,18 @@ export interface Decision {
 }
 
 /** 判断模型的配置；没配就没有判断点。 */
-export function decisionEndpoint(): { baseUrl: string; model: string } | null {
+export function decisionEndpoint(): { baseUrl: string; model: string; apiKey: string } | null {
   const baseUrl = savedDecisionEndpoint().trim();
   const model = savedDecisionModelId().trim();
-  return baseUrl && model ? { baseUrl, model } : null;
+  if (!baseUrl || !model) return null;
+  let apiKey = '';
+  try {
+    apiKey = savedDecisionApiKey();
+  } catch {
+    // 读不到密钥就当没有：判断不了而已，不该把主流程带崩。
+    apiKey = '';
+  }
+  return { baseUrl, model, apiKey };
 }
 
 /**
@@ -47,13 +61,15 @@ export async function decide(input: {
   timeoutMs?: number;
 }): Promise<Decision | null> {
   // 配置读不到（数据库不可用等）也不该影响主流程：判断不了就当没有判断。
-  let endpoint: { baseUrl: string; model: string } | null = null;
+  let endpoint: { baseUrl: string; model: string; apiKey: string } | null = null;
   try {
     endpoint = decisionEndpoint();
   } catch {
     return null;
   }
   if (!endpoint) return null;
+  // 离线模式下不找云端判断服务：判断不了就照旧，别把会话状态发出去。
+  if (offlineMode() && !isLoopbackUrl(endpoint.baseUrl)) return null;
   if (input.options.length < 2 || input.options.length > MAX_OPTIONS) return null;
   const prompt = [
     '你是一个判断器：只回答一个字母，不要解释。',
@@ -64,9 +80,12 @@ export async function decide(input: {
     input.state.slice(0, 4000),
   ].join('\n');
   try {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    // 云端判断服务要带密钥；本机服务一般不要。
+    if (endpoint.apiKey) headers.authorization = `Bearer ${endpoint.apiKey}`;
     const response = await fetch(`${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body: JSON.stringify({
         model: endpoint.model,
         messages: [{ role: 'user', content: prompt }],

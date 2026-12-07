@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:;"
+    />
+    <title>TI Agent</title>
+    <style>
+      /* 覆盖层是透明窗：页面底色必须透明，否则选区外是一块死白。 */
+      html,
+      body {
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./region-overlay.ts"></script>
+  </body>
+</html>

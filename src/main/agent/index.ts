@@ -66,9 +66,11 @@ import {
   listSkills,
   readSkill,
   revealSkill,
+  restoreBuiltinSkill,
   setGlobalSkillEnabled,
   setSkillEnabled,
   skillDirectory,
+  writeSkillContent,
 } from './skills';
 import {
   cancelDocumentInstallation,
@@ -370,6 +372,15 @@ export function registerAgentIpc() {
     invalidating(() => setSkillEnabled(skillId.parse(skill), z.boolean().parse(enabled))),
   );
   handle('capabilities:read-skill', (skill) => readSkill(skillId.parse(skill)));
+  // 改写 SKILL.md：内置技能改过之后不再被应用内的版本盖回去（用户改的算数）。
+  handle('capabilities:write-skill', (skill, content) =>
+    invalidating(() =>
+      writeSkillContent(skillId.parse(skill), z.string().max(200_000).parse(content)),
+    ),
+  );
+  handle('capabilities:restore-skill', (skill) =>
+    invalidating(() => restoreBuiltinSkill(name.parse(skill))),
+  );
   handle('capabilities:reveal-skill', (skill) => revealSkill(skillId.parse(skill)));
   handle('capabilities:upload-skill-to-remote', (skill, remotePath, overwrite) =>
     invalidating(async () => {

@@ -8,6 +8,9 @@ import type { LocalUsage, UsageDisk } from '../shared/usage';
 import { treeBytes } from './cache';
 import { checkWorkspaceSender } from './ipc';
 import { piSessionsDir } from './agent/pi';
+import { scanUsage } from './agent/usage-ledger';
+import { fetchBalances } from './agent/balance';
+import { llmProviders } from './agent/providers';
 import { storageDirectory } from './storage';
 
 /** 量一个目录占多少字节；目录不存在按 0 计。 */
@@ -42,5 +45,14 @@ export function registerUsageIpc(): void {
   ipcMain.handle('usage:local', (event) => {
     checkWorkspaceSender(event);
     return localUsage();
+  });
+  // 用量与余额：用量从本机会话记录里扫，余额问服务商（只有开放接口的才问得到）。
+  ipcMain.handle('usage:summary', (event) => {
+    checkWorkspaceSender(event);
+    return scanUsage(piSessionsDir());
+  });
+  ipcMain.handle('usage:balances', (event) => {
+    checkWorkspaceSender(event);
+    return fetchBalances(llmProviders());
   });
 }

@@ -32,6 +32,7 @@ import {
   type LlmProviderPreset,
 } from '../../../../shared/llm-presets';
 import { SectionHeader } from '../SectionHeader';
+import { UsageSection } from './UsageSection';
 import { SettingsGroup } from '../SettingsGroup';
 import { SettingRow } from '../SettingRow';
 import { SegmentedControl } from '../../../components/ui/beautifului/atoms/SegmentedControl';
@@ -303,7 +304,9 @@ export function LlmSection() {
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<RoutingPolicy | null>(null);
   const [semanticEndpoint, setSemanticEndpoint] = useState('');
-  const [decision, setDecision] = useState({ endpoint: '', model: '' });
+  const [decision, setDecision] = useState({ endpoint: '', model: '', hasKey: false });
+  // 密钥不读回：输入框只装「这次要写什么」，保存后清空。
+  const [decisionKey, setDecisionKey] = useState('');
 
   /** 读取最新列表；selectId 指定刷新后选中的提供商（保存时用，新建的此时才出现在列表里）。 */
   const refresh = (selectId?: string) => {
@@ -318,7 +321,7 @@ export function LlmSection() {
         setProviders(list);
         setPolicy(routing ?? null);
         setSemanticEndpoint(semantic ?? '');
-        setDecision(decisionModel ?? { endpoint: '', model: '' });
+        setDecision(decisionModel ?? { endpoint: '', model: '', hasKey: false });
         setDetail((current) => {
           if (selectId && list.some(({ id }) => id === selectId)) {
             return { mode: 'edit', id: selectId };
@@ -374,15 +377,15 @@ export function LlmSection() {
   };
 
   /** 保存判断模型配置：失焦才存，存回主进程归一后的值。 */
-  const saveDecision = (next: { endpoint: string; model: string }) => {
-    // 只放本机端点：判断会把会话里的内容发给这个地址，公网地址不该收这些东西。
-    if (next.endpoint && !isLoopbackUrl(next.endpoint)) {
+  const saveDecision = (next: { endpoint: string; model: string; apiKey?: string }) => {
+    // 公网地址必须 https：判断要把会话状态发过去，密钥不该走明文。
+    if (next.endpoint && !isLoopbackUrl(next.endpoint) && !next.endpoint.startsWith('https://')) {
       showToast({
         variant: 'error',
         title: errorTitle.save,
         description: t(
-          'settings.decisionEndpointLocalOnly',
-          '判断模型服务地址只支持本机端点（127.0.0.1 或 localhost）。',
+          'settings.decisionEndpointSecure',
+          '判断模型服务地址填公网地址时必须用 https。',
         ),
       });
       return;
@@ -516,17 +519,18 @@ export function LlmSection() {
           />
         </SettingRow>
       </SettingsGroup>
+      <UsageSection />
       <SettingsGroup
         description={t(
           'settings.decisionHint',
-          '内部辅助判断用的本机小模型：只在两个决策点被调用 —— 决定「先试哪个端点」「验证没过要不要再来一轮」。只支持本机端点（127.0.0.1 或 localhost），公网地址会被挡下。两个都留空＝不启用，行为与现在完全一样。',
+          '内部辅助判断用的模型：只在两个决策点被调用 —— 决定「先试哪个端点」「验证没过要不要再来一轮」。可以填本机小模型，也可以填官方的云端判断服务（填公网地址要把会话状态发过去）；两个都留空＝不启用，行为与现在完全一样。',
         )}
         title={t('settings.decisionGroup', '判断模型（可选）')}
       >
         <SettingRow
           description={t(
             'settings.decisionEndpointRow',
-            'OpenAI 兼容的本机服务地址，例如 http://127.0.0.1:8080/v1。',
+            'OpenAI 兼容的服务地址：本机服务例如 http://127.0.0.1:8080/v1，官方云端服务填 https 地址。',
           )}
           settingId="decision-endpoint"
           title={t('settings.decisionEndpoint', '判断模型服务地址')}
@@ -538,8 +542,11 @@ export function LlmSection() {
               setDecision((current) => ({ ...current, endpoint: event.target.value }))
             }
             // 失焦才存：边打字边写盘会把半截地址也存进去。
-            onBlur={() => saveDecision(decision)}
-            placeholder={t('settings.decisionEndpointPlaceholder', 'http://127.0.0.1:8080/v1')}
+            onBlur={() => saveDecision({ endpoint: decision.endpoint, model: decision.model })}
+            placeholder={t(
+              'settings.decisionEndpointPlaceholder',
+              'http://127.0.0.1:8080/v1 或 https://…/v1',
+            )}
             value={decision.endpoint}
           />
         </SettingRow>
@@ -558,10 +565,57 @@ export function LlmSection() {
               setDecision((current) => ({ ...current, model: event.target.value }))
             }
             // 失焦才存：模型名同样按回车/失焦整段写入，不逐键落盘。
-            onBlur={() => saveDecision(decision)}
+            onBlur={() => saveDecision({ endpoint: decision.endpoint, model: decision.model })}
             placeholder={t('settings.decisionModelPlaceholder', '例如 qwen2.5-0.5b')}
             value={decision.model}
           />
+        </SettingRow>
+        <SettingRow
+          description={t(
+            'settings.decisionApiKeyRow',
+            '云端判断服务需要密钥；填了会加密存在本机、不回显。留空＝不改已设的密钥。',
+          )}
+          settingId="decision-api-key"
+          title={t('settings.decisionApiKey', '判断模型 API Key')}
+        >
+          <div className="flex items-center gap-2">
+            <input
+              aria-label={t('settings.decisionApiKey', '判断模型 API Key')}
+              className="w-44 rounded-control bg-field px-2 py-1 text-13 outline-none focus-visible:border-accent"
+              onChange={(event) => setDecisionKey(event.target.value)}
+              onBlur={() => {
+                if (!decisionKey) return;
+                void saveDecision({
+                  endpoint: decision.endpoint,
+                  model: decision.model,
+                  apiKey: decisionKey,
+                });
+                setDecisionKey('');
+              }}
+              placeholder={
+                decision.hasKey
+                  ? t('settings.decisionApiKeySet', '已设置（填新的可替换）')
+                  : t('settings.decisionApiKeyPlaceholder', 'sk-…')
+              }
+              type="password"
+              value={decisionKey}
+            />
+            {decision.hasKey && (
+              <button
+                className="text-12 text-ink-3 underline"
+                onClick={() =>
+                  void saveDecision({
+                    endpoint: decision.endpoint,
+                    model: decision.model,
+                    apiKey: '',
+                  })
+                }
+                type="button"
+              >
+                {t('settings.decisionApiKeyClear', '清除')}
+              </button>
+            )}
+          </div>
         </SettingRow>
       </SettingsGroup>
       {/* 主从两栏：左栏固定 15rem（w-60 档）承载列表，右栏是详情表单；中屏以下改为上下堆叠。 */}

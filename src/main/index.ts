@@ -65,6 +65,9 @@ import {
 } from './agent/task-status';
 import { systemNotifyToast } from './notifications/system';
 import { startTaskStrip } from './agent/task-strip';
+import { registerScreenRegionIpc } from './agent/screen-region';
+import { registerVaultIpc } from './agent/vault';
+import { registerProjectMemoryIpc } from './agent/project-memory';
 import { applyPythonEnvironment } from './python';
 import {
   applyTheme,
@@ -316,6 +319,9 @@ app
     registerNotificationsIpc();
     registerTodoIpc();
     registerUpdateIpc();
+    registerScreenRegionIpc();
+    registerVaultIpc();
+    registerProjectMemoryIpc();
     initializeNotifications();
     // 回收未被任何会话引用的内联图片（上次运行遗留的草稿图片等）。
     // 不 await：这里要把全部历史会话文件读一遍，放在启动关键路径上会把白屏拉长。
@@ -401,6 +407,10 @@ async function createWindow(): Promise<void> {
   // 渲染进程崩了（多半是渲染超大内容时内存爆掉）：应用要活着，托盘里还能重新打开。
   let crashes = 0;
   let lastCrash = 0;
+  // 预加载脚本出错时只有这里能看见：主世界拿不到 tiAgent，界面会像“没接上”一样空白。
+  window.webContents.on('preload-error', (_event, preloadPath, error) => {
+    console.error(`预加载脚本出错（${preloadPath}）`, error);
+  });
   window.webContents.on('render-process-gone', (_event, details) => {
     console.error('[renderer] 渲染进程退出', details.reason);
     if (details.reason === 'clean-exit' || window.isDestroyed()) return;
@@ -499,10 +509,24 @@ async function createWindow(): Promise<void> {
       const row = database.prepare('SELECT value FROM smoke').get() as { value: string };
       if (row.value !== 'ok') throw new Error('SQLite smoke check failed');
       await new Promise((resolve) => setTimeout(resolve, 300));
-      const rendered = await window.webContents.executeJavaScript(
-        `document.querySelector('main') !== null && document.querySelector('aside[aria-label="主导航"]') !== null && window.tiAgent?.version === ${JSON.stringify(app.getVersion())} && typeof window.tiAgent?.settings.getTheme === 'function' && typeof window.tiAgent?.settings.getIcon === 'function' && typeof window.tiAgent?.settings.getZoom === 'function' && typeof window.tiAgent?.settings.getFontSize === 'function' && typeof window.require === 'undefined'`,
+      // 哪一条没过要说清楚：一个笼统的 false 没法定位。
+      const failed = await window.webContents.executeJavaScript(
+        `(() => {
+          const checks = {
+            main: document.querySelector('main') !== null,
+            nav: document.querySelector('aside[aria-label="主导航"]') !== null,
+            version: window.tiAgent?.version === ${JSON.stringify(app.getVersion())},
+            theme: typeof window.tiAgent?.settings.getTheme === 'function',
+            icon: typeof window.tiAgent?.settings.getIcon === 'function',
+            zoom: typeof window.tiAgent?.settings.getZoom === 'function',
+            fontSize: typeof window.tiAgent?.settings.getFontSize === 'function',
+            noRequire: typeof window.require === 'undefined',
+          };
+          return Object.entries(checks).filter(([, ok]) => !ok).map(([key]) => key);
+        })()`,
       );
-      if (!rendered) throw new Error('Renderer or preload smoke check failed');
+      if (failed.length)
+        throw new Error(`Renderer or preload smoke check failed: ${failed.join(', ')}`);
       // Pi 是纯 ESM 包，只能经动态 import 在 CJS 产物中加载（agent/pi.ts）；
       // 冒烟在 dev 与打包产物两条路径都跑，覆盖该加载真实可用。
       const pi = await loadPi();

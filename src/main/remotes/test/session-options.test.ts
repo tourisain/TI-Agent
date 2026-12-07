@@ -171,6 +171,8 @@ describe('本地会话环境', () => {
       'grep',
       'ls',
       'memory',
+      // 项目知识：会过时的事实，超过一周没核验就提醒复核。
+      'project_knowledge_verify',
       'read',
       'screen_capture',
       // 界面元素列举：前台窗口的控件树（本机 UIA）。
@@ -179,6 +181,8 @@ describe('本地会话环境', () => {
       // 裁掉的工具输出能查回：原文在本机索引里。
       'search_output',
       // search_code 不在：测试里的 cwd 是假路径，索引里没有源文件，挂了也查不到东西。
+      // Obsidian 库：把笔记摆到右侧面板，并把正文读回来。
+      'vault_open',
       'web_fetch',
       'web_search',
       'write',

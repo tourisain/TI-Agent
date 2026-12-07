@@ -16,6 +16,7 @@ export class CredentialDecryptionError extends Error {
       (
         {
           'llm-providers.bin': '模型服务配置',
+          'decision-model.bin': '判断模型密钥',
         } as Record<string, string>
       )[basename(path)] ?? '凭据';
     super(`本机无法解密${label}，请在设置中重新配置。原加密文件仍保留，重新保存时会自动备份。`, {
@@ -101,6 +102,39 @@ export function loadLlmConfig(): StoredLlmConfig {
   const payload = readSealed(llmConfigPath());
   if (payload === null) return { providers: [] };
   return parseLlmConfig(payload);
+}
+
+function decisionSecretPath(): string {
+  return join(app.getPath('userData'), 'decision-model.bin');
+}
+
+/**
+ * 判断模型的 API Key：加密存本机文件。
+ *
+ * 不进 SQLite、不回渲染层 —— 密钥只在设置页提交那一刻经过界面。
+ */
+export function loadDecisionApiKey(): string {
+  const payload = readSealed(decisionSecretPath());
+  if (!payload) return '';
+  try {
+    const parsed = JSON.parse(payload) as { apiKey?: unknown };
+    return typeof parsed.apiKey === 'string' ? parsed.apiKey : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveDecisionApiKey(apiKey: string): void {
+  const value = apiKey.trim();
+  if (!value) {
+    try {
+      unlinkSync(decisionSecretPath());
+    } catch {
+      // 本来就没有密钥文件：清除是幂等的。
+    }
+    return;
+  }
+  writeSealed(decisionSecretPath(), JSON.stringify({ apiKey: value }));
 }
 
 function parseLlmConfig(payload: string): StoredLlmConfig {

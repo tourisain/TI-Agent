@@ -36,9 +36,10 @@ import { savedKernelTier, savedSandboxTier } from '../settings/prefs';
 import { createRecallTool } from './memory-recall';
 import { searchOutputTool } from './output-index';
 import { createScreenElementsTool } from './screen-elements';
-import { createMemoryTool, createPlanTool, planSection } from './notes';
+import { createMemoryTool, createPlanTool, createProjectKnowledgeTool, planSection } from './notes';
 import { createEnvProbeTool } from './env-probe';
 import { createScreenCaptureTool } from './screen-capture';
+import { createVaultTool } from './vault';
 import { createScreenWatchTool } from './screen-watch';
 import { createBrowserTool } from './browser';
 import { writeApprovalMode } from './approval';
@@ -113,6 +114,8 @@ export function agentEnvironment() {
       const notesRoot = app.getPath('userData');
       const planTool = createPlanTool(notesRoot, sessionId ?? null);
       const memoryTool = createMemoryTool(notesRoot, projectId ?? 'general');
+      // 项目知识：会过时的事实（结构、常用命令、偏好），复核后写回并记下核验时间。
+      const knowledgeTool = createProjectKnowledgeTool(notesRoot, projectId ?? 'general');
       const sessionState = sessionId ? () => planSection(notesRoot, sessionId) : undefined;
       ensureBuiltinSkills();
       const remote = projectId ? remoteProjectOf(projectId) : null;
@@ -241,9 +244,12 @@ export function agentEnvironment() {
           ...(overview.sources > 0 ? [createCodeSearchTool(cwd, sessionId ?? null)] : []),
           ...(planTool ? [planTool] : []),
           ...(memoryTool ? [memoryTool] : []),
+          ...(knowledgeTool ? [knowledgeTool] : []),
           // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。
           createEnvProbeTool(),
           createScreenCaptureTool(sessionId ?? null),
+          // Obsidian 库：Agent 能把笔记摆到右侧面板，并把正文读回来。
+          createVaultTool(),
           // 界面元素列举：截图看不清时用它定位可点的控件（点仍归 cua-driver）。
           createScreenElementsTool(),
           // 实时看屏：画面变了会主动把模型叫醒（静止画面不花 token）。

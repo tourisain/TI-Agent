@@ -90,8 +90,14 @@ it('缓存占用与清理：主进程注册的通道名与界面发出的完全�
 
 it('本机占用：主进程注册的通道名与界面发出的完全一致', async () => {
   registerUsageIpc();
-  expect([...state.handles.keys()]).toEqual(['usage:local']);
+  expect([...state.handles.keys()]).toEqual(['usage:local', 'usage:summary', 'usage:balances']);
 
   await usage.local();
   expect(state.invoke).toHaveBeenLastCalledWith('usage:local');
+
+  await usage.summary();
+  expect(state.invoke).toHaveBeenLastCalledWith('usage:summary');
+
+  await usage.balances();
+  expect(state.invoke).toHaveBeenLastCalledWith('usage:balances');
 });

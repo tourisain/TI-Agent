@@ -21,6 +21,8 @@ import { CODE_FONTS, DEFAULT_CODE_FONT, DEFAULT_UI_FONT, UI_FONTS } from '../../
 import { getDatabase } from '../database';
 import type { SandboxTier } from '../../shared/permissions';
 import type { RoutingPolicy } from '../../shared/llm';
+import { isLoopbackUrl } from '../../shared/llm';
+import { loadDecisionApiKey, saveDecisionApiKey } from '../credentials';
 import type { VoicePolishMode, VoicePolishSettings } from '../../shared/voice';
 
 export const themeSchema = z.enum(['system', 'light', 'dark']);
@@ -267,8 +269,8 @@ export function setSemanticEndpoint(url: unknown): string {
 /**
  * 判断模型（决策点用）：服务地址与模型 id。留空＝不做判断，走原来的行为。
  *
- * 只放本机端点（normalizeServiceUrl 会挡掉公网地址）：判断是产品内部的辅助判断，
- * 不该把内容发到公网。
+ * 地址可以填官方的云端判断服务（Jev 这类，或任何 OpenAI 兼容的官方模型），
+ * 也可以填本机端点。公网地址必须 https —— 判断要把会话状态发过去，密钥不该走明文。
  */
 export function savedDecisionEndpoint(): string {
   return readSetting('decision-endpoint') ?? '';
@@ -280,8 +282,25 @@ export function setDecisionEndpoint(url: unknown): string {
     removeSetting('decision-endpoint');
     return '';
   }
+  if (!isLoopbackUrl(normalized) && new URL(normalized).protocol !== 'https:')
+    throw new Error('判断模型服务地址填公网地址时必须用 https');
   writeSetting('decision-endpoint', normalized);
   return normalized;
+}
+
+/** 判断模型的 API Key：加密存本机文件（不进 SQLite，也不回渲染层）。 */
+export function savedDecisionApiKey(): string {
+  try {
+    return loadDecisionApiKey();
+  } catch {
+    return '';
+  }
+}
+
+export function setDecisionApiKey(apiKey: unknown): boolean {
+  const value = typeof apiKey === 'string' ? apiKey.trim() : '';
+  saveDecisionApiKey(value);
+  return Boolean(value);
 }
 
 export function savedDecisionModelId(): string {

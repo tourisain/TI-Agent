@@ -43,6 +43,8 @@ export interface SkillView {
   /** 安全扫描标出的可疑措辞：只提示，不拦。 */
   warning?: string;
   dependency?: SkillDependency;
+  /** 内置技能被用户改过：改过就不再被应用内的版本盖回去。 */
+  userEdited?: boolean;
 }
 
 export type McpConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
@@ -219,6 +221,10 @@ export interface CapabilityApi {
   installPythonRuntime(): Promise<PythonRuntimeView>;
   /** 读取 SKILL.md 全文；id 必须在清单里，主进程不读清单外的路径。 */
   readSkill(id: string): Promise<string>;
+  /** 改写 SKILL.md（只能改全局技能目录里的）；返回最新列表。 */
+  writeSkill(id: string, content: string): Promise<SkillView[]>;
+  /** 内置技能恢复默认：把应用内的版本写回去。 */
+  restoreSkill(name: string): Promise<SkillView[]>;
   /** 在系统文件管理器中显示 SKILL.md 所在位置。 */
   revealSkill(id: string): Promise<void>;
   /** 把本地 Skill 目录（含附属文件）上传到远端项目的 .ti-agent/skills/<name>/；

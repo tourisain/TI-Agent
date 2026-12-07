@@ -25,9 +25,17 @@ export const settings = {
   setAuditKeepAll: (enabled: boolean) =>
     invoke('settings:set-audit-keep-all', enabled) as Promise<boolean>,
   getDecisionModel: () =>
-    invoke('settings:get-decision-model') as Promise<{ endpoint: string; model: string }>,
-  setDecisionModel: (value: { endpoint?: string; model?: string }) =>
-    invoke('settings:set-decision-model', value) as Promise<{ endpoint: string; model: string }>,
+    invoke('settings:get-decision-model') as Promise<{
+      endpoint: string;
+      model: string;
+      hasKey: boolean;
+    }>,
+  setDecisionModel: (value: { endpoint?: string; model?: string; apiKey?: string }) =>
+    invoke('settings:set-decision-model', value) as Promise<{
+      endpoint: string;
+      model: string;
+      hasKey: boolean;
+    }>,
   setExperiment: (key: ExperimentKey, enabled: boolean) =>
     invoke('settings:set-experiment', key, enabled),
   getPricing: () => invoke('settings:get-pricing'),

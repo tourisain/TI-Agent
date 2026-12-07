@@ -12,6 +12,9 @@ import { notifications } from './notifications';
 import { packages } from './packages';
 import { remotes } from './remotes';
 import { search } from './search';
+import { screenRegion } from './screen-region-bridge';
+import { vault } from './vault-bridge';
+import { projectMemory } from './project-memory-bridge';
 import { session } from './session';
 import { settings } from './settings';
 import { tasks } from './tasks';
@@ -52,4 +55,7 @@ contextBridge.exposeInMainWorld('tiAgent', {
   capability,
   packages,
   update,
+  screenRegion,
+  vault,
+  projectMemory,
 } satisfies TiAgentApi);

@@ -11,8 +11,17 @@
  * 存储根由调用方传入（应用侧给 userData，测试与评估脚本给临时目录）——
  * 这一层不碰 Electron，才跑得进离线评估。
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  appendFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 
@@ -56,10 +65,80 @@ function planPath(root: string, sessionId: string): string {
   return join(notesRoot(root), 'plan', `${sessionId}.md`);
 }
 
-/** 记忆按项目分：项目会话用项目 id，随聊共用一份。 */
-function memoryPath(root: string, key: string): string {
-  const safe = key.replace(/[^a-zA-Z0-9_-]/g, '_');
-  return join(notesRoot(root), 'memory', `${safe}.md`);
+/**
+ * 逐级解析真实路径：父目录一层层 realpath，最深的不存在就按原样拼回去。
+ *
+ * 记忆目录可能被整体链到 Obsidian 库或同步盘 —— 逐级解析才知道真正落盘在哪，
+ * 不然写入会停在链接那一层。
+ */
+function realpathDeep(path: string): string {
+  let current = resolve(path);
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      const real = realpathSync(current);
+      return tail.length ? join(real, ...tail) : real;
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return current;
+      tail.unshift(basename(current));
+      current = parent;
+    }
+  }
+}
+
+/**
+ * 记忆目录的真实路径。
+ *
+ * 目录本身是链接时按链接后的真实目录算 —— 那是用户自己放的（Obsidian 库、同步盘），
+ * 不是越权；越权是「路径从记忆目录里绕出去」。
+ */
+function memoryDir(root: string): string {
+  const dir = join(notesRoot(root), 'memory');
+  mkdirSync(dir, { recursive: true });
+  return realpathDeep(dir);
+}
+
+/** 记忆键 → 文件名主干：只留字母数字与下划线连字符，目录穿越在这里就没了。 */
+export function safeKey(key: string): string {
+  return key.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+/** 记忆文件名：<safe>.md / <safe>.lessons.md / <safe>.knowledge.md。 */
+function memoryName(key: string, suffix = '.md'): string {
+  return `${safeKey(key)}${suffix}`;
+}
+
+/**
+ * 记忆目录里的文件（真实路径）。
+ *
+ * name 只能是文件名：带路径分隔符或 .. 的直接拒 —— 目录穿越不进门。
+ * 文件本身是链接时按链接指向的真实文件算：写入永远落在真实文件上，链接本身留着
+ * （用户的库靠它同步，把链接换成普通文件链接关系就没了）。但链接指向记忆目录之外的
+ * 不给访问 —— 那可能不是用户自己放的。
+ */
+export function resolvedMemoryFile(root: string, name: string): string {
+  if (!name || name === '.' || name === '..' || name !== basename(name))
+    throw new Error('记忆文件名不能包含路径');
+  const dir = memoryDir(root);
+  const path = join(dir, name);
+  let link = false;
+  try {
+    link = lstatSync(path).isSymbolicLink();
+  } catch {
+    // 文件还不存在。
+  }
+  if (!link) return path;
+  let target: string;
+  try {
+    target = realpathSync(path);
+  } catch {
+    throw new Error('记忆文件是失效的链接，拒绝访问');
+  }
+  const rel = relative(dir, target);
+  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+    throw new Error('记忆文件指向了记忆目录之外，拒绝访问');
+  return target;
 }
 
 /** 计划的文件形态：人能读、模型能改。 */
@@ -136,9 +215,9 @@ export function planSection(root: string, sessionId: string): string | undefined
 
 /** 项目记忆：追加式，一条一行（模型自己写的结论，跨会话复用）。 */
 export function readMemory(root: string, key: string): string {
-  const path = memoryPath(root, key);
-  if (!existsSync(path)) return '';
   try {
+    const path = resolvedMemoryFile(root, memoryName(key));
+    if (!existsSync(path)) return '';
     return readFileSync(path, 'utf8');
   } catch {
     return '';
@@ -146,11 +225,15 @@ export function readMemory(root: string, key: string): string {
 }
 
 export function appendMemory(root: string, key: string, text: string): number {
-  const path = memoryPath(root, key);
-  mkdirSync(join(notesRoot(root), 'memory'), { recursive: true });
+  const path = resolvedMemoryFile(root, memoryName(key));
   const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
   appendFileSync(path, `- [${when}] ${text}\n`, 'utf8');
   return readMemory(root, key).split('\n').filter(Boolean).length;
+}
+
+/** 覆写记忆正文（界面编辑后保存）：原样落盘，不改条目的格式。 */
+export function writeMemoryText(root: string, key: string, content: string): void {
+  writeFileSync(resolvedMemoryFile(root, memoryName(key)), content, 'utf8');
 }
 
 /**
@@ -159,15 +242,10 @@ export function appendMemory(root: string, key: string, text: string): number {
  * 原始记忆是流水（「查清了什么」），教训是结论（「下次该怎么做」）。两份都留着：
  * 流水用来查证，教训用来照做 —— 合并掉就只剩其中一样。
  */
-function lessonsPath(root: string, key: string): string {
-  const safe = key.replace(/[^a-zA-Z0-9_-]/g, '_');
-  return join(notesRoot(root), 'memory', `${safe}.lessons.md`);
-}
-
 export function readLessons(root: string, key: string): string[] {
-  const path = lessonsPath(root, key);
-  if (!existsSync(path)) return [];
   try {
+    const path = resolvedMemoryFile(root, memoryName(key, '.lessons.md'));
+    if (!existsSync(path)) return [];
     return readFileSync(path, 'utf8').split('\n').filter(Boolean);
   } catch {
     return [];
@@ -176,8 +254,7 @@ export function readLessons(root: string, key: string): string[] {
 
 /** 覆写决策与教训：归纳出的是「当前有效的结论」，不是流水账。 */
 export function writeLessons(root: string, key: string, lessons: string[]): void {
-  const path = lessonsPath(root, key);
-  mkdirSync(join(notesRoot(root), 'memory'), { recursive: true });
+  const path = resolvedMemoryFile(root, memoryName(key, '.lessons.md'));
   const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const lines = lessons.map((lesson) => `- [${when}] ${lesson}`);
   writeFileSync(path, lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
@@ -185,8 +262,7 @@ export function writeLessons(root: string, key: string, lessons: string[]): void
 
 /** 覆写项目记忆（删条目时用）。 */
 function writeMemory(root: string, key: string, lines: string[]): void {
-  const path = memoryPath(root, key);
-  mkdirSync(join(notesRoot(root), 'memory'), { recursive: true });
+  const path = resolvedMemoryFile(root, memoryName(key));
   writeFileSync(path, lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
 }
 
@@ -435,4 +511,218 @@ export function createPlanTool(root: string, sessionId: string | null): ToolDefi
 /** 记忆工具（项目级）。 */
 export function createMemoryTool(root: string, key: string | null): ToolDefinition | null {
   return key ? memoryTool(root, key) : null;
+}
+
+// ===== 项目知识：会过时的事实 =====
+
+/** 项目知识文件：项目结构、常用命令、用户偏好 —— 这些会过时，所以要定期核验。 */
+const KNOWLEDGE_TITLE = '# 项目知识';
+/** 头部里的核验时间还没写时的说法。 */
+const NEVER_VERIFIED = '从未核验';
+
+/** 知识多久没核验就算过期：超过 7 天就该复核一次。 */
+export const KNOWLEDGE_REVIEW_DAYS = 7;
+
+export interface KnowledgeFile {
+  /** 正文（不含头部）。 */
+  content: string;
+  /** 最近核验时间（UTC，精确到分钟）；null = 从未核验。 */
+  verifiedAt: string | null;
+}
+
+/** 时间戳：与记忆条目同一口径（UTC，精确到分钟）。 */
+function stamp(date = new Date()): string {
+  return date.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/** 把文件里的时间戳读回毫秒；读不出来就是 null（当成从没核验）。 */
+function parseStamp(value: string | null): number | null {
+  if (!value) return null;
+  const parsed = Date.parse(`${value.replace(' ', 'T')}Z`);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+/** 知识是否该复核：超过 7 天没核验（或者从没核验）就该复核。 */
+export function knowledgeNeedsReview(verifiedAt: string | null, now = Date.now()): boolean {
+  const parsed = parseStamp(verifiedAt);
+  if (parsed === null) return true;
+  return now - parsed > KNOWLEDGE_REVIEW_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** 头部（标题 + 核验时间）与正文分开：正文随便改，头部由程序维护。 */
+function parseKnowledge(text: string): KnowledgeFile {
+  const body: string[] = [];
+  let verifiedAt: string | null = null;
+  let inHeader = true;
+  for (const line of text.split('\n')) {
+    if (inHeader) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (trimmed === KNOWLEDGE_TITLE) continue;
+      const match = /^>\s*最近核验时间[:：]\s*(.*)$/.exec(trimmed);
+      if (match) {
+        const value = match[1]?.trim() ?? '';
+        verifiedAt = !value || value === NEVER_VERIFIED ? null : value;
+        continue;
+      }
+      inHeader = false;
+    }
+    body.push(line);
+  }
+  return { content: body.join('\n').trim(), verifiedAt };
+}
+
+/** 正文里混进头部（模型把整份文件读回来再写回）时，别写两遍头部。 */
+function stripKnowledgeHeader(content: string): string {
+  return content
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim();
+      return trimmed !== KNOWLEDGE_TITLE && !/^>\s*最近核验时间[:：]/.test(trimmed);
+    })
+    .join('\n');
+}
+
+export function readKnowledge(root: string, key: string): KnowledgeFile {
+  try {
+    const path = resolvedMemoryFile(root, memoryName(key, '.knowledge.md'));
+    if (!existsSync(path)) return { content: '', verifiedAt: null };
+    return parseKnowledge(readFileSync(path, 'utf8'));
+  } catch {
+    return { content: '', verifiedAt: null };
+  }
+}
+
+/** 写回项目知识：正文 + 核验时间（null = 从未核验）。 */
+export function writeKnowledge(
+  root: string,
+  key: string,
+  content: string,
+  verifiedAt: string | null,
+): void {
+  const path = resolvedMemoryFile(root, memoryName(key, '.knowledge.md'));
+  const body = stripKnowledgeHeader(content).trim();
+  const head = `${KNOWLEDGE_TITLE}\n\n> 最近核验时间：${verifiedAt ?? NEVER_VERIFIED}`;
+  writeFileSync(path, body ? `${head}\n\n${body}\n` : `${head}\n`, 'utf8');
+}
+
+/**
+ * 复核待办标记：知识过期后记一笔，等复核完成再清掉。
+ *
+ * 标记单独存一个 JSON：它是「程序状态」，不该混进人读的知识正文。
+ */
+function pendingPath(root: string, key: string): string {
+  return resolvedMemoryFile(root, memoryName(key, '.pending.json'));
+}
+
+export function readPendingReview(
+  root: string,
+  key: string,
+): { pending: boolean; since: string | null } {
+  try {
+    const path = pendingPath(root, key);
+    if (!existsSync(path)) return { pending: false, since: null };
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
+      pending?: unknown;
+      since?: unknown;
+    };
+    return {
+      pending: parsed.pending === true,
+      since: typeof parsed.since === 'string' ? parsed.since : null,
+    };
+  } catch {
+    return { pending: false, since: null };
+  }
+}
+
+export function markPendingReview(root: string, key: string, since: string): void {
+  writeFileSync(pendingPath(root, key), JSON.stringify({ pending: true, since }, null, 2), 'utf8');
+}
+
+/** 清掉待办标记：复核完了，提醒就撤。 */
+export function clearPendingReview(root: string, key: string): void {
+  try {
+    rmSync(pendingPath(root, key), { force: true });
+  } catch {
+    // 标记清不掉不影响别的：知识本身已经写好了。
+  }
+}
+
+/** 复核并写回：记下新的核验时间，并清掉待办标记。 */
+export function verifyKnowledge(
+  root: string,
+  key: string,
+  content: string,
+  date = new Date(),
+): string {
+  const verifiedAt = stamp(date);
+  writeKnowledge(root, key, content, verifiedAt);
+  clearPendingReview(root, key);
+  return verifiedAt;
+}
+
+/**
+ * 项目知识工具：模型复核项目知识后写回，并记下新的核验时间。
+ *
+ * 复核不自动发生：主进程只在知识过期时推一条提醒给界面，模型在合适的时候调用这里。
+ */
+export function createProjectKnowledgeTool(
+  root: string,
+  key: string | null,
+): ToolDefinition | null {
+  if (!key) return null;
+  return {
+    name: 'project_knowledge_verify',
+    label: 'project_knowledge_verify',
+    description:
+      '项目知识：项目结构、常用命令、用户偏好这类会过时的事实，存在项目知识文件里。' +
+      '动作 view=读出项目知识与最近核验时间，write=复核后写回并记下新的核验时间。' +
+      `知识超过 ${KNOWLEDGE_REVIEW_DAYS} 天没核验时会被提示复核 —— 确认过就 write 一次，别让它一直挂着。`,
+    parameters: {
+      type: 'object',
+      properties: {
+        command: {
+          type: 'string',
+          enum: ['view', 'write'],
+          description: '读出或写回项目知识',
+        },
+        content: {
+          type: 'string',
+          maxLength: 8000,
+          description: '复核后的项目知识正文（command=write 时必填）',
+        },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    } as unknown as ToolDefinition['parameters'],
+    execute: async (_id, params: { command: string; content?: string }) => {
+      const knowledge = readKnowledge(root, key);
+      if (params.command === 'view') {
+        const when = knowledge.verifiedAt ?? NEVER_VERIFIED;
+        const due = knowledgeNeedsReview(knowledge.verifiedAt)
+          ? `（超过 ${KNOWLEDGE_REVIEW_DAYS} 天没核验，该复核了）`
+          : '';
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `项目知识（最近核验：${when}）${due}：\n${knowledge.content || '（还没有项目知识）'}`,
+            },
+          ],
+          details: undefined,
+        };
+      }
+      const content = (params.content ?? '').trim();
+      if (!content)
+        return {
+          content: [{ type: 'text' as const, text: '要写回的项目知识不能为空。' }],
+          details: undefined,
+        };
+      const verifiedAt = verifyKnowledge(root, key, content);
+      return {
+        content: [{ type: 'text' as const, text: `项目知识已更新（核验时间 ${verifiedAt}）。` }],
+        details: undefined,
+      };
+    },
+  };
 }

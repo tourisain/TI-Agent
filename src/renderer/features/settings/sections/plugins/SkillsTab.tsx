@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
-import { Cloud, CloudUpload, FileText, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
+import {
+  Cloud,
+  CloudUpload,
+  FileText,
+  FolderOpen,
+  LoaderCircle,
+  Pencil,
+  RefreshCw,
+  RotateCcw,
+} from 'lucide-react';
 import type { SkillOrigin, SkillView, WorkspaceEntry } from '../../../../../shared/api';
 import type { PythonRuntimeView, RemoteSkillUpload } from '../../../../../shared/capabilities';
 import { Button } from '../../../../components/ui/button';
+import { Textarea } from '../../../../components/ui/textarea';
 import { DownloadProgressRow } from '../../../../components/download-progress';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { SegmentedControl } from '@/components/ui/beautifului/atoms/SegmentedControl';
@@ -92,6 +102,7 @@ export function SkillsTab() {
   // 按来处过滤：全部 / 内置 / 本机 / Pi Packages / 项目（只列有内容的来处）。
   const [filter, setFilter] = useState<'all' | SkillOrigin>('all');
   const [viewing, setViewing] = useState<SkillView | null>(null);
+  const [editing, setEditing] = useState<SkillView | null>(null);
   const [uploading, setUploading] = useState<SkillView | null>(null);
 
   const refresh = () => {
@@ -137,6 +148,17 @@ export function SkillsTab() {
         });
     } finally {
       setInstalling(false);
+    }
+  };
+
+  // 恢复默认：把应用内的内置版本写回去，撤掉「用户改过」。
+  const restoreDefault = async (skill: SkillView) => {
+    if (!window.tiAgent) return;
+    try {
+      setSkills(await window.tiAgent.capability.restoreSkill(skill.name));
+      showToast({ variant: 'success', title: t('skillsEdit.restored', '已恢复默认') });
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
     }
   };
 
@@ -365,6 +387,28 @@ export function SkillsTab() {
                     <FileText />
                   </Button>
                   <Button
+                    aria-label={t('skillsEdit.edit', '编辑 {{0}}', { 0: skill.name })}
+                    onClick={() => setEditing(skill)}
+                    size="icon-sm"
+                    title={t('skillsEdit.editTitle', '编辑 SKILL.md')}
+                    variant="ghost"
+                  >
+                    <Pencil />
+                  </Button>
+                  {skill.userEdited && (
+                    <Button
+                      aria-label={t('skillsEdit.restore', '恢复 {{0}} 的默认内容', {
+                        0: skill.name,
+                      })}
+                      onClick={() => void restoreDefault(skill)}
+                      size="icon-sm"
+                      title={t('skillsEdit.restoreTitle', '恢复默认')}
+                      variant="ghost"
+                    >
+                      <RotateCcw />
+                    </Button>
+                  )}
+                  <Button
                     aria-label={t('auto.af1dd141', '打开 {{0}} 所在位置', { 0: skill.name })}
                     onClick={() => reveal(skill)}
                     size="icon-sm"
@@ -430,6 +474,13 @@ export function SkillsTab() {
         />
       )}
       {uploading && <SkillUploadDialog onClose={() => setUploading(null)} skill={uploading} />}
+      {editing && (
+        <SkillEditDialog
+          onClose={() => setEditing(null)}
+          onSaved={(next) => setSkills(next)}
+          skill={editing}
+        />
+      )}
     </div>
   );
 }
@@ -620,6 +671,90 @@ function SkillUploadDialog({ onClose, skill }: { onClose: () => void; skill: Ski
               ))}
             <Button disabled={busy} onClick={onClose} size="sm" variant="ghost">
               {t('auto.3fd47edc', '关闭')}
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** SKILL.md 编辑：只改全局技能目录里的 SKILL.md；内置技能改过就不再被内置版本盖回去。 */
+function SkillEditDialog({
+  onClose,
+  onSaved,
+  skill,
+}: {
+  onClose: () => void;
+  onSaved: (skills: SkillView[]) => void;
+  skill: SkillView;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void window.tiAgent?.capability
+      .readSkill(skill.id)
+      .then(setText)
+      .catch((cause) => setError(errorText(cause)));
+  }, [skill.id]);
+
+  const save = async () => {
+    if (!window.tiAgent || text === null || busy) return;
+    setBusy(true);
+    try {
+      onSaved(await window.tiAgent.capability.writeSkill(skill.id, text));
+      showToast({ variant: 'success', title: t('skillsEdit.saved', '已保存') });
+      onClose();
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog.Root
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      open
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className={dialogOverlay} />
+        <Dialog.Content className={cn(dialogPanel, 'max-w-3xl')}>
+          <Dialog.Title className="text-base font-semibold">
+            {t('skillsEdit.title', '编辑 {{0}}', { 0: skill.name })}
+          </Dialog.Title>
+          <Dialog.Description className="mt-2 text-13 leading-relaxed text-ink-3">
+            {skill.origin === 'builtin'
+              ? t(
+                  'skillsEdit.builtinHint',
+                  '改过的内置技能不会再被应用内的版本盖回去；想还原用「恢复默认」。',
+                )
+              : t('skillsEdit.userHint', '保存后立刻生效，下一轮对话就用这一份。')}
+          </Dialog.Description>
+          {text === null ? (
+            <p className="mt-3 text-13 text-ink-3">{t('skillsEdit.loading', '正在读取…')}</p>
+          ) : (
+            <Textarea
+              className="mt-3 min-h-96 font-mono text-xs"
+              onChange={(event) => setText(event.target.value)}
+              value={text}
+            />
+          )}
+          {error && (
+            <p className="mt-2 text-xs text-red" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button onClick={onClose} variant="secondary">
+              {t('skillsEdit.cancel', '取消')}
+            </Button>
+            <Button disabled={busy || text === null} onClick={() => void save()}>
+              {t('skillsEdit.save', '保存')}
             </Button>
           </div>
         </Dialog.Content>

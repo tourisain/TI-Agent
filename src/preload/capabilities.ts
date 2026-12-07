@@ -12,6 +12,8 @@ export const capabilityApi: CapabilityApi = {
   pythonRuntime: () => invoke('capabilities:python-runtime'),
   installPythonRuntime: () => invoke('capabilities:install-python-runtime'),
   readSkill: (name) => invoke('capabilities:read-skill', name),
+  writeSkill: (name, content) => invoke('capabilities:write-skill', name, content),
+  restoreSkill: (name) => invoke('capabilities:restore-skill', name),
   revealSkill: (name) => invoke('capabilities:reveal-skill', name),
   uploadSkillToRemote: (name, remotePath, overwrite) =>
     invoke('capabilities:upload-skill-to-remote', name, remotePath, overwrite),

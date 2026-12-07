@@ -40,6 +40,9 @@ import type { TodoApi } from './todo';
 import type { MediaApi } from './media';
 import type { TerminalApi } from './terminal';
 import type { UpdateApi } from './update';
+import type { ScreenRegionApi } from './screen-region';
+import type { VaultApi } from './layout';
+import type { ProjectMemoryApi } from './project-memory';
 import type { VoiceApi } from './voice';
 import type { WindowApi } from './window';
 import type { WorkspaceApi } from './workspace';
@@ -76,6 +79,12 @@ export interface TiAgentApi {
   readonly search: SearchApi;
   readonly notifications: NotificationsApi;
   readonly update: UpdateApi;
+  /** 区域截图：框选屏幕一块、标注后插进对话。 */
+  readonly screenRegion: ScreenRegionApi;
+  /** Obsidian 库：笔记树、读写与「Agent 打开某篇笔记」的事件。 */
+  readonly vault: VaultApi;
+  /** 项目记忆：每个项目一份，可读可改，外加会话扫描给出的建议。 */
+  readonly projectMemory: ProjectMemoryApi;
 }
 
 export type { WindowState, TrayAction, WindowApi } from './window';
@@ -99,6 +108,14 @@ export type {
 export { calendarEventColors } from './timetable';
 
 export type { MediaItem, MediaApi } from './media';
+export type {
+  ScreenRegionApi,
+  ScreenRegionResult,
+  ScreenRegionOverlayBridge,
+  ScreenRegionOverlayState,
+  ScreenRegionOverlayPayload,
+  ScreenRegionRect,
+} from './screen-region';
 
 export type { TaskItem, TaskSaveInput, TaskSchedule, TasksApi } from './tasks';
 export { advanceAfterRun, nextRunAt, scheduleIntervalMinutes } from './tasks';
