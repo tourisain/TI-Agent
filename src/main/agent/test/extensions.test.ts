@@ -23,6 +23,8 @@ import {
   shutdownSession,
 } from '../extensions';
 import { extensionSessionState, replyExtensionUi, setExtensionUiSender } from '../extension-ui';
+import { IDENTITY } from '../identity';
+import { GLOBAL_RULES } from '../rules';
 import { projectMessages } from '../session';
 import type { ExtensionUiEvent, ExtensionUiRequest } from '../../../shared/packages';
 
@@ -213,6 +215,25 @@ describe('扩展运行时', () => {
     await session.prompt('use mcp');
     const result = session.messages.findLast((message) => message.role === 'toolResult');
     expect(JSON.stringify(result)).toContain('echo:hi');
+  });
+
+  // 内核 1.2 起扩展触发的运行也走 before_agent_start：看屏唤醒与验证回路（sendCustomMessage + triggerTurn）
+  // 因此带着我们的行为规则与身份句。内核若再改回去，这条会红。
+  it('扩展触发的运行（sendCustomMessage + triggerTurn）也带着规则与身份', async () => {
+    const seen: unknown[] = [];
+    const stop = server.onRequest((request) => seen.push(request.body));
+    server.enqueue({
+      kind: 'sse',
+      frames: [mockFrames.textDelta('ok'), mockFrames.finishFrame('stop')],
+    });
+    await session.sendCustomMessage(
+      { customType: 'wakeup', content: 'look at the screen', display: false },
+      { triggerTurn: true },
+    );
+    stop();
+    const body = JSON.stringify(seen.at(-1));
+    expect(body).toContain(IDENTITY);
+    expect(body).toContain(GLOBAL_RULES[0]);
   });
 
   it('命令抛错推给界面，带命令名', async () => {
