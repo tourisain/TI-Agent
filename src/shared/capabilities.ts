@@ -47,13 +47,21 @@ export interface SkillView {
 
 export type McpConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
-/** MCP 服务器配置（持久化；command/args/env 为 stdio 传输）。 */
+/** MCP 的传输方式：stdio = 本地命令；http = 远程 streamable HTTP。 */
+export type McpTransportType = 'stdio' | 'http';
+
+/** MCP 服务器配置（持久化；stdio 用 command/args/env，http 用 url 与可选 token）。 */
 export interface McpServerConfig {
   id: string;
   name: string;
+  type: McpTransportType;
   command: string;
   args: string[];
   env: Record<string, string>;
+  /** http 传输的地址（stdio 为空）。 */
+  url?: string;
+  /** http 传输的 Bearer 令牌（stdio 为空；随配置存进加密文件）。 */
+  token?: string;
   enabled: boolean;
 }
 
@@ -61,6 +69,10 @@ export interface McpServerConfig {
 export interface McpServerView {
   id: string;
   name: string;
+  /** 传输方式（设置页要显示是本地命令还是远程地址）。 */
+  type: McpTransportType;
+  /** http 传输的地址（stdio 为空）。 */
+  url?: string;
   enabled: boolean;
   status: McpConnectionStatus;
   /** 已连接时暴露给模型的工具数（被安全扫描拦下的不算）；未知为 null。 */
@@ -68,6 +80,25 @@ export interface McpServerView {
   error: string | null;
   /** 被安全扫描拦下、未暴露给模型的工具及原因。 */
   blocked?: { name: string; reason: string }[];
+}
+
+/** MCP registry 里的一条服务器（设置页「从 registry 添加」用）。 */
+export interface McpRegistryEntry {
+  /** registry 里的名字（形如 com.pulsemcp/xxx）。 */
+  name: string;
+  /** 建议的本地名称（去掉命名空间前缀、非法字符换成连字符）。 */
+  suggestedName: string;
+  title?: string;
+  description?: string;
+  version?: string;
+  homepage?: string;
+  /** 传输方式：stdio 条目给 command/args，http 条目给 url。 */
+  type: McpTransportType;
+  command?: string;
+  args?: string[];
+  url?: string;
+  /** 需要用户自己填的环境变量（只给名字，不给值）。 */
+  env?: { name: string; required: boolean }[];
 }
 
 /** Agent 内置能力的运行视图（工具表 + 启用态，设置 › 内置能力）。 */
@@ -200,21 +231,29 @@ export interface CapabilityApi {
   listMcpServers(): Promise<McpServerView[]>;
   addMcpServer(config: {
     name: string;
-    command: string;
-    args: string[];
-    env: Record<string, string>;
+    type?: McpTransportType;
+    command?: string;
+    args?: string[];
+    env?: Record<string, string>;
+    url?: string;
+    token?: string;
   }): Promise<McpServerView[]>;
   /** 启停或改配置；改配置会重连。 */
   updateMcpServer(
     id: string,
     patch: {
       name?: string;
+      type?: McpTransportType;
       command?: string;
       args?: string[];
       env?: Record<string, string>;
+      url?: string;
+      token?: string;
       enabled?: boolean;
     },
   ): Promise<McpServerView[]>;
+  /** 在 MCP registry 里搜服务器（联网；离线模式下会被挡下）。 */
+  searchMcpRegistry(query: string): Promise<McpRegistryEntry[]>;
   removeMcpServer(id: string): Promise<McpServerView[]>;
   /** 显式重连并刷新工具列表（连接失败时给模型明确的不可用边界）。 */
   refreshMcpServer(id: string): Promise<McpServerView[]>;

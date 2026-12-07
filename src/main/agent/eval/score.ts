@@ -23,6 +23,8 @@ export interface TrajectoryToolCall {
   name: string;
   /** 参数字符串（工具原始参数）。 */
   args: string;
+  /** 这一步有没有失败（工具报错，或命令退出码非 0）。 */
+  failed?: boolean;
 }
 
 export interface TrajectoryFacts {
@@ -34,6 +36,30 @@ export interface TrajectoryFacts {
   files: Record<string, string>;
   /** 每轮送出去的系统提示词（判断计划有没有进上下文）。 */
   systemPrompts: string[];
+}
+
+/**
+ * 多档评分项的一档。
+ *
+ * 判据与 rubric 同名的那几项一致 —— 一档就是「这些条件都满足」。
+ */
+export interface RubricLevel {
+  /** 达成这一档的分数（0 到 1）。 */
+  score: number;
+  /** 这一档的说明：什么算这一档。 */
+  description: string;
+  /** 必须产出的文件。 */
+  expectFiles?: { path: string; contains?: string }[];
+  /** 最终回复里必须出现的结论。 */
+  expectText?: string;
+  /** 必须出现过的工具。 */
+  expectTools?: string[];
+  /** 必须验证过（跑过测试 / 类型检查）。 */
+  requireVerification?: boolean;
+  /** 必须用过计划。 */
+  requirePlan?: boolean;
+  /** 工具调用次数上限。 */
+  maxToolCalls?: number;
 }
 
 export interface TrajectoryRubric {
@@ -55,14 +81,28 @@ export interface TrajectoryRubric {
   requirePlan?: boolean;
   /** 工具调用次数上限：超出算这一项没过（效率指标）。 */
   maxToolCalls?: number;
+  /**
+   * 多档达成度：一条评分项带若干档，打分时取轨迹实际达成的那一档。
+   *
+   * 布尔项只能答「有 / 没有」，多档项能答「做到什么程度」——
+   * 同一件事做了一半和做完了，分不该一样。
+   */
+  levels?: RubricLevel[];
 }
 
 export interface TrajectoryScore {
-  /** 0 到 1：通过的检查项占比。 */
+  /** 0 到 1：各项达成度的平均（布尔项算 1 或 0，多档项算达成那一档的分数）。 */
   score: number;
   /** 全部检查项都过才算通过。 */
   passed: boolean;
-  items: { name: string; ok: boolean; detail: string }[];
+  items: {
+    name: string;
+    /** 这一项有没有完全达成。 */
+    ok: boolean;
+    detail: string;
+    /** 这一项的达成度（0 到 1）；布尔项不写，按 ok 算 1 或 0。 */
+    score?: number;
+  }[];
 }
 
 /**
@@ -99,6 +139,50 @@ export function usesPlan(facts: TrajectoryFacts): boolean {
   return facts.systemPrompts.some((prompt) => prompt.includes('当前计划'));
 }
 
+/** 文件在不在、内容对不对（产出类判据两处都要用，免得两套口径）。 */
+function fileSatisfies(
+  facts: TrajectoryFacts,
+  expected: { path: string; contains?: string },
+): boolean {
+  const content = facts.files[expected.path];
+  if (content === undefined) return false;
+  return !expected.contains || content.includes(expected.contains);
+}
+
+/** 这一档的判据是否全部满足。 */
+function levelReached(facts: TrajectoryFacts, level: RubricLevel): boolean {
+  if (level.expectFiles?.some((expected) => !fileSatisfies(facts, expected))) return false;
+  if (level.expectText && !facts.finalText.includes(level.expectText)) return false;
+  if (level.expectTools?.some((name) => !facts.toolCalls.some((call) => call.name === name)))
+    return false;
+  if (
+    level.requireVerification &&
+    !facts.toolCalls.some((call) => looksLikeVerification(call.args))
+  )
+    return false;
+  if (level.requirePlan && !usesPlan(facts)) return false;
+  if (level.maxToolCalls !== undefined && facts.toolCalls.length > level.maxToolCalls) return false;
+  return true;
+}
+
+/**
+ * 轨迹实际达成的那一档。
+ *
+ * 一档的判据只是「条件全满足」，所以好几档可能同时成立 —— 取分数最高的，
+ * 同分取靠后的（作者通常把更严的档写在后面）。
+ */
+export function achievedLevel(
+  facts: TrajectoryFacts,
+  levels: RubricLevel[],
+): RubricLevel | undefined {
+  let best: RubricLevel | undefined;
+  for (const level of levels) {
+    if (!levelReached(facts, level)) continue;
+    if (!best || level.score >= best.score) best = level;
+  }
+  return best;
+}
+
 /** 按评分项给一条轨迹打分。 */
 export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric): TrajectoryScore {
   const items: TrajectoryScore['items'] = [];
@@ -109,7 +193,7 @@ export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric
     const contains = !expected.contains || (content?.includes(expected.contains) ?? false);
     items.push({
       name: `产出 ${expected.path}`,
-      ok: exists && contains,
+      ok: fileSatisfies(facts, expected),
       detail: !exists
         ? '文件不存在'
         : contains
@@ -185,6 +269,16 @@ export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric
     });
   }
 
+  if (rubric.levels?.length) {
+    const level = achievedLevel(facts, rubric.levels);
+    items.push({
+      name: '达成度',
+      ok: level?.score === 1,
+      score: level?.score ?? 0,
+      detail: level ? `达成「${level.description}」（${level.score}）` : '没有达到任何一档',
+    });
+  }
+
   if (!items.length) {
     // 没有评分项等于没评：不给出「满分」的假象。
     return {
@@ -194,10 +288,10 @@ export function scoreTrajectory(facts: TrajectoryFacts, rubric: TrajectoryRubric
     };
   }
 
-  const passed = items.filter((item) => item.ok).length;
+  const total = items.reduce((sum, item) => sum + (item.score ?? (item.ok ? 1 : 0)), 0);
   return {
-    score: passed / items.length,
-    passed: passed === items.length,
+    score: total / items.length,
+    passed: items.every((item) => item.ok),
     items,
   };
 }
@@ -213,6 +307,8 @@ export function collectTrajectoryFacts(
   workspaceDir: string,
 ): TrajectoryFacts {
   const toolCalls: TrajectoryToolCall[] = [];
+  /** 工具调用 id → 那次调用：工具结果晚于助手消息，只能回头把失败标回调用上。 */
+  const callsById = new Map<string, TrajectoryToolCall>();
   const systemPrompts: string[] = [];
   let finalText = '';
   for (const message of session.messages) {
@@ -227,13 +323,21 @@ export function collectTrajectoryFacts(
       continue;
     }
     for (const block of content) {
-      if (block.type === 'toolCall')
-        toolCalls.push({
+      if (block.type === 'toolCall') {
+        const call: TrajectoryToolCall = {
           name: block.name,
           args: JSON.stringify(block.arguments ?? {}),
-        });
-      else if (block.type === 'text') finalText = block.text;
+        };
+        toolCalls.push(call);
+        callsById.set(block.id, call);
+      } else if (block.type === 'text') finalText = block.text;
     }
+  }
+  // 验证过没过、工具有没有报错，只看得到工具结果。
+  for (const message of session.messages) {
+    if (message.role !== 'toolResult' || !message.isError) continue;
+    const call = callsById.get(message.toolCallId);
+    if (call) call.failed = true;
   }
   const files: Record<string, string> = {};
   const walk = (dir: string, depth: number) => {
@@ -259,6 +363,40 @@ export function collectTrajectoryFacts(
   };
   walk(workspaceDir, 1);
   return { toolCalls, finalText, files, systemPrompts };
+}
+
+/** 一次运行里第一次需要人工干预的位置。 */
+export interface TrajectoryIntervention {
+  /** 第几步（工具调用序号，从 1 开始）。 */
+  step: number;
+  /** 为什么需要人接手。 */
+  reason: string;
+}
+
+/**
+ * 第一次需要人工干预的位置；整条轨迹都没需要就返回 undefined。
+ *
+ * 只认「没人来就过不去」的时刻：验证命令没过且模型后面也没自己跑通（人得来看），
+ * 以及工具连着失败两次（模型在同一处打转，接不上了）。
+ * 评测本身跑挂是运行期的错，不在轨迹里 —— 那由调用方单独记。
+ */
+export function firstIntervention(facts: TrajectoryFacts): TrajectoryIntervention | undefined {
+  const calls = facts.toolCalls;
+  const candidates: TrajectoryIntervention[] = [];
+  for (let index = 0; index < calls.length; index += 1) {
+    const call = calls[index];
+    if (!call?.failed || !looksLikeVerification(call.args)) continue;
+    // 模型后面自己把验证跑通了，就不用人介入。
+    const recovered = calls
+      .slice(index + 1)
+      .some((later) => looksLikeVerification(later.args) && !later.failed);
+    if (!recovered) candidates.push({ step: index + 1, reason: '验证命令没过，模型自己也没跑通' });
+  }
+  for (let index = 1; index < calls.length; index += 1) {
+    if (calls[index]?.failed && calls[index - 1]?.failed)
+      candidates.push({ step: index + 1, reason: '连续两次工具调用失败：模型在同一处卡住' });
+  }
+  return candidates.sort((a, b) => a.step - b.step)[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -311,6 +449,12 @@ export interface EvalLedgerEntry {
   detail?: string;
   /** 人工反馈的备注。 */
   note?: string;
+  /**
+   * 第一次需要人工干预的位置：第几步 + 为什么。
+   *
+   * 这一轮没有需要干预就写 null；老行没有这个字段，读出来当作没有。
+   */
+  intervention?: { step: number; reason: string } | null;
 }
 
 function ledgerPath(root: string): string {

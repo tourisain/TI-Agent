@@ -23,6 +23,10 @@ export const GLOBAL_RULES: readonly string[] = [
   'Keep the plan current with plan_update: when a step fails, the approach changes, or you get blocked, update the plan instead of continuing on the old track',
   // 别把上轮查清的东西再探测一遍：先读项目记忆。
   'Before repeating an investigation that may already have been done, read the project memory with the memory tool first',
+  // 查清了就把结论归纳成教训：下次照着做，而不是从头再查一遍。
+  'After a non-trivial task, use memory reflect to write down the decisions and pitfalls worth remembering next time',
+  // 被上下文瘦身裁掉的工具输出，原文在本机索引里：查回来，别重跑。
+  'When a tool output was trimmed for context, its full text is in the local index: find it with search_output instead of rerunning the command (rerunning may have side effects)',
   // 区分「证据支持的」与「你推断的」：单点证据不要写成结论。
   'Separate what the evidence shows from what you infer; when a conclusion rests on one observation, say so and name the check that would confirm it',
   // 多步任务先要一份计划（规划器会先查清现状再拆）。

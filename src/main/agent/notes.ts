@@ -153,6 +153,36 @@ export function appendMemory(root: string, key: string, text: string): number {
   return readMemory(root, key).split('\n').filter(Boolean).length;
 }
 
+/**
+ * 决策与教训：模型从记忆里归纳出来的结论，单独一个文件。
+ *
+ * 原始记忆是流水（「查清了什么」），教训是结论（「下次该怎么做」）。两份都留着：
+ * 流水用来查证，教训用来照做 —— 合并掉就只剩其中一样。
+ */
+function lessonsPath(root: string, key: string): string {
+  const safe = key.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return join(notesRoot(root), 'memory', `${safe}.lessons.md`);
+}
+
+export function readLessons(root: string, key: string): string[] {
+  const path = lessonsPath(root, key);
+  if (!existsSync(path)) return [];
+  try {
+    return readFileSync(path, 'utf8').split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** 覆写决策与教训：归纳出的是「当前有效的结论」，不是流水账。 */
+export function writeLessons(root: string, key: string, lessons: string[]): void {
+  const path = lessonsPath(root, key);
+  mkdirSync(join(notesRoot(root), 'memory'), { recursive: true });
+  const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const lines = lessons.map((lesson) => `- [${when}] ${lesson}`);
+  writeFileSync(path, lines.length ? `${lines.join('\n')}\n` : '', 'utf8');
+}
+
 /** 覆写项目记忆（删条目时用）。 */
 function writeMemory(root: string, key: string, lines: string[]): void {
   const path = memoryPath(root, key);
@@ -176,7 +206,7 @@ function memoryTool(root: string, key: string): ToolDefinition {
     label: 'memory',
     description:
       '项目记忆：一条条记下「已经查清的事实」，跨会话可用。' +
-      '动作 view=读出已有记忆（可带 q 按关键词筛、offset 翻页），append=追加一条，remove=删掉与关键词有关的旧条目。' +
+      '动作 view=读出已有记忆（可带 q 按关键词筛、offset 翻页），append=追加一条，remove=删掉与关键词有关的旧条目，reflect=把已查清的事实归纳成几条决策与教训。' +
       '接着做别的事之前先 view 一次，别把上轮已经查清的东西再探测一遍；' +
       '查清了结论、定位了文件、确认了约束，就 append 一条。',
     parameters: {
@@ -184,8 +214,8 @@ function memoryTool(root: string, key: string): ToolDefinition {
       properties: {
         command: {
           type: 'string',
-          enum: ['view', 'append', 'remove'],
-          description: '读出、追加或删除',
+          enum: ['view', 'append', 'remove', 'reflect'],
+          description: '读出、追加、删除或归纳教训',
         },
         text: {
           type: 'string',
@@ -202,17 +232,54 @@ function memoryTool(root: string, key: string): ToolDefinition {
           minimum: 0,
           description: '从第几条开始读（view 时翻页用）',
         },
+        lessons: {
+          type: 'array',
+          items: { type: 'string', maxLength: 300 },
+          maxItems: 20,
+          description: '归纳出来的决策与教训（command=reflect 时必填）：下次照着做的结论',
+        },
       },
       required: ['command'],
       additionalProperties: false,
     } as unknown as ToolDefinition['parameters'],
     execute: async (
       _id,
-      params: { command: string; text?: string; q?: string; offset?: number },
+      params: {
+        command: string;
+        text?: string;
+        q?: string;
+        offset?: number;
+        lessons?: string[];
+      },
     ) => {
       const lines = readMemory(root, key).split('\n').filter(Boolean);
       const keyword = (params.q ?? '').trim().toLowerCase();
+      if (params.command === 'reflect') {
+        const lessons = (params.lessons ?? []).map((item) => item.trim()).filter(Boolean);
+        if (!lessons.length)
+          return {
+            content: [
+              { type: 'text' as const, text: '要归纳的教训不能为空（lessons 至少给一条）。' },
+            ],
+            details: undefined,
+          };
+        const previous = readLessons(root, key).length;
+        writeLessons(root, key, lessons);
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `已归纳 ${lessons.length} 条决策与教训（替换了原来的 ${previous} 条；原始记忆条目保留）。`,
+            },
+          ],
+          details: undefined,
+        };
+      }
       if (params.command === 'view') {
+        const lessons = readLessons(root, key);
+        const lessonBlock = lessons.length
+          ? `决策与教训（下次照着做）：\n${lessons.join('\n')}\n\n`
+          : '';
         const matched = keyword
           ? lines.filter((line) => line.toLowerCase().includes(keyword))
           : lines;
@@ -226,9 +293,11 @@ function memoryTool(root: string, key: string): ToolDefinition {
             content: [
               {
                 type: 'text' as const,
-                text: keyword
-                  ? `项目记忆里没有与「${params.q}」有关的条目（现有 ${lines.length} 条）。`
-                  : '项目记忆还是空的：查清了结论、定位了文件、确认了约束，就 append 一条。',
+                text:
+                  (keyword
+                    ? `项目记忆里没有与「${params.q}」有关的条目（现有 ${lines.length} 条）。`
+                    : '项目记忆还是空的：查清了结论、定位了文件、确认了约束，就 append 一条。') +
+                  (lessonBlock ? `\n\n${lessonBlock}` : ''),
               },
             ],
             details: undefined,
@@ -237,7 +306,7 @@ function memoryTool(root: string, key: string): ToolDefinition {
           content: [
             {
               type: 'text' as const,
-              text: `项目记忆（${scope}，这里给出第 ${offset + 1}–${offset + page.length} 条）：\n${page.join('\n')}`,
+              text: `${lessonBlock}项目记忆（${scope}，这里给出第 ${offset + 1}–${offset + page.length} 条）：\n${page.join('\n')}`,
             },
           ],
           details: undefined,

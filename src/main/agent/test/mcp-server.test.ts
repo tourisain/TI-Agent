@@ -128,6 +128,64 @@ describe('本机 MCP 服务', () => {
     expect(JSON.stringify(body.result)).toContain('缺少 prompt');
   });
 
+  it('server/discover：说清支持哪些版本与能力（无状态协议下客户端不问 initialize）', async () => {
+    const body = result(await handleMcpRequest({ id: 1, method: 'server/discover' }));
+    expect(body.result?.protocolVersions).toContain('2026-07-28');
+    expect(body.result?.capabilities).toBeDefined();
+    expect((body.result?.serverInfo as { name?: string })?.name).toBe('ti-agent');
+  });
+
+  it('每个结果都带 serverInfo，客户端不用再问一次', async () => {
+    const body = result(await handleMcpRequest({ id: 1, method: 'ping' }));
+    const meta = (body.result?._meta ?? {}) as Record<string, { name?: string }>;
+    expect(meta['io.modelcontextprotocol/serverInfo']?.name).toBe('ti-agent');
+  });
+
+  it('头与体不一致就拒绝：协议版本、方法名、工具名', async () => {
+    const version = result(
+      await handleMcpRequest(
+        {
+          id: 1,
+          method: 'ping',
+          params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } },
+        },
+        { 'mcp-protocol-version': '2025-06-18' },
+      ),
+    );
+    expect(version.error?.code).toBe(-32602);
+    const method = result(
+      await handleMcpRequest({ id: 2, method: 'ping' }, { 'mcp-method': 'tools/list' }),
+    );
+    expect(method.error?.code).toBe(-32602);
+    const name = result(
+      await handleMcpRequest(
+        {
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'ti_agent_ask', arguments: { prompt: 'x' } },
+        },
+        { 'mcp-name': 'ti_agent_search_code' },
+      ),
+    );
+    expect(name.error?.code).toBe(-32602);
+  });
+
+  it('tools/list 带 ttlMs：清单在本进程内不变，客户端可以缓存', async () => {
+    const body = result(await handleMcpRequest({ id: 1, method: 'tools/list' }));
+    expect(typeof body.result?.ttlMs).toBe('number');
+  });
+
+  it('initialize 报 2026-07-28 就照回它；报不认识的版本仍回旧版', async () => {
+    const body = result(
+      await handleMcpRequest({
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2026-07-28' },
+      }),
+    );
+    expect(body.result?.protocolVersion).toBe('2026-07-28');
+  });
+
   it('不支持的方法与通知：前者回错误码，后者不回', async () => {
     const unknown = result(await handleMcpRequest({ id: 1, method: 'resources/list' }));
     expect(unknown.error?.code).toBe(-32601);
@@ -149,7 +207,10 @@ describe('本机 MCP 服务', () => {
         body,
       });
       expect(ok.status).toBe(200);
-      expect(result(await ok.json()).result).toEqual({});
+      // ping 的结果里也带 serverInfo（每个响应都带）。
+      expect(result(await ok.json()).result).toEqual({
+        _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'ti-agent', version: '2.59.0' } },
+      });
       const wrongPath = await fetch(handle.url.replace('/mcp', '/other'), {
         method: 'POST',
         headers: { authorization: `Bearer ${handle.token}` },

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { candidateCommits, taskOf, verifyTask, withWorktree } from '../eval/history';
+import { candidateCommits, taskOf, verifyTask, withWorktree } from './history';
 
 const repo = mkdtempSync(join(tmpdir(), 'tiAgent-eval-history-'));
 const verifyFor = () => ({ command: 'node', args: ['--test'] });

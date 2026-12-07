@@ -88,6 +88,7 @@ import {
   removeMcpServer,
   updateMcpServer,
 } from './mcp';
+import { searchMcpRegistry } from './mcp-registry';
 import { domainTools, listBuiltinCapabilities, setBuiltinCapabilities } from './tools';
 import { runMigration, scanMigrationSources } from './migrate';
 import { resolveApproval } from './approval';
@@ -401,6 +402,10 @@ export function registerAgentIpc() {
   );
   handle('capabilities:refresh-mcp-server', (id) =>
     invalidating(() => refreshMcpServer(uuid.parse(id))),
+  );
+  // registry 搜索走公网：离线模式下由 mcp-registry 自己拒绝。
+  handle('capabilities:search-mcp-registry', (query) =>
+    searchMcpRegistry(z.string().trim().max(120).parse(query)),
   );
   handle('capabilities:list-builtin-capabilities', () => listBuiltinCapabilities());
   handle('capabilities:set-builtin-capability', (tool, enabled) =>

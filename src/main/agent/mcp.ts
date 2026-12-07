@@ -40,29 +40,66 @@ const STDERR_TAIL_CHARS = 500;
 /** MCP 客户端在 initialize 握手中自报的身份。 */
 const CLIENT_INFO = { name: 'TI Agent', version: '0.0.0' };
 
+// 老配置没有 type：按 stdio 读；command 允许为空（http 的正常形态）。
 const mcpConfigSchema = z.object({
   id: z.string().uuid(),
   name: z.string().trim().min(1).max(60),
-  command: z.string().trim().min(1).max(500),
-  args: z.array(z.string().max(2000)).max(100),
-  env: z.record(z.string().max(200), z.string().max(4000)),
+  type: z.enum(['stdio', 'http']).default('stdio'),
+  command: z.string().max(500).default(''),
+  args: z.array(z.string().max(2000)).max(100).default([]),
+  env: z.record(z.string().max(200), z.string().max(4000)).default({}),
+  url: z.string().max(500).optional(),
+  token: z.string().max(2000).optional(),
   enabled: z.boolean(),
 });
 
 export const mcpServerInputSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  command: z.string().trim().min(1).max(500),
+  type: z.enum(['stdio', 'http']).default('stdio'),
+  command: z.string().max(500).default(''),
   args: z.array(z.string().max(2000)).max(100).default([]),
   env: z.record(z.string().max(200), z.string().max(4000)).default({}),
+  url: z.string().max(500).optional(),
+  token: z.string().max(2000).optional(),
 });
+
+/**
+ * 按传输方式校验连接配置：stdio 要有命令，http 要有地址。
+ *
+ * 远程地址一律要 https，只有本机回环能用 http —— 自签的本地服务常见，明文发到公网不行。
+ */
+function assertTransportConfig(config: {
+  type: 'stdio' | 'http';
+  command: string;
+  url?: string;
+}): void {
+  if (config.type === 'http') {
+    const url = (config.url ?? '').trim();
+    if (!url) throw new Error('远程 MCP 服务器要填地址');
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('地址格式不对');
+    }
+    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname);
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback))
+      throw new Error('远程 MCP 服务器必须用 https 地址（本机回环可以用 http）');
+    return;
+  }
+  if (!config.command.trim()) throw new Error('command 不能为空');
+}
 
 // 不用 .partial()：zod 4 对带 default 的字段做 partial 时仍会填默认值，
 // 会把仅启停的 patch 变成「清空 args/env」。
 export const mcpServerPatchSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
-  command: z.string().trim().min(1).max(500).optional(),
+  type: z.enum(['stdio', 'http']).optional(),
+  command: z.string().max(500).optional(),
   args: z.array(z.string().max(2000)).max(100).optional(),
   env: z.record(z.string().max(200), z.string().max(4000)).optional(),
+  url: z.string().max(500).optional(),
+  token: z.string().max(2000).optional(),
   enabled: z.boolean().optional(),
 });
 
@@ -122,8 +159,16 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function stderrTail(transport: { stderr: string }): string {
-  const tail = transport.stderr.trim();
+/** 传输里有没有 stderr：只有 stdio 有子进程。 */
+function stderrOf(transport: object): string | undefined {
+  return 'stderr' in transport && typeof transport.stderr === 'string'
+    ? transport.stderr
+    : undefined;
+}
+
+function stderrTail(stderr: string | undefined): string {
+  // HTTP 传输没有子进程、也就没有 stderr，只有本地命令服务器才有。
+  const tail = (stderr ?? '').trim();
   return tail ? `（服务器输出：${tail.slice(-STDERR_TAIL_CHARS)}）` : '';
 }
 
@@ -226,12 +271,22 @@ function connectServer(entry: ManagedServer): Promise<void> {
     const sdk = await loadMcpSdk();
     // 惰性连接只发生在 disconnected（首次被询问）；error 态需显式 refresh/update 重连。
     const client = new sdk.McpClient(CLIENT_INFO);
-    const transport = new sdk.StdioTransport({
-      command: entry.config.command,
-      args: entry.config.args,
-      // inheritEnv 默认 true：继承宿主环境再叠加服务器专属变量。
-      env: { ...entry.config.env },
-    });
+    // 两种传输：本地命令走 stdio，远程地址走 streamable HTTP（registry 上的服务器多是远程的）。
+    const transport =
+      entry.config.type === 'http'
+        ? new sdk.StreamableHttpTransport({
+            url: entry.config.url ?? '',
+            // 远程服务器大多要鉴权；没有令牌就不带这个头。
+            headers: entry.config.token
+              ? { authorization: `Bearer ${entry.config.token}` }
+              : undefined,
+          })
+        : new sdk.StdioTransport({
+            command: entry.config.command,
+            args: entry.config.args,
+            // inheritEnv 默认 true：继承宿主环境再叠加服务器专属变量。
+            env: { ...entry.config.env },
+          });
     try {
       await withTimeout(
         client.connect(transport),
@@ -263,8 +318,8 @@ function connectServer(entry: ManagedServer): Promise<void> {
       entry.status = 'error';
       entry.error =
         error instanceof sdk.McpTimeoutError
-          ? `连接超时（${CONNECT_TIMEOUT_MS / 1000}s）${stderrTail(transport)}`
-          : `${errorMessage(error)}${stderrTail(transport)}`;
+          ? `连接超时（${CONNECT_TIMEOUT_MS / 1000}s）${stderrTail(stderrOf(transport))}`
+          : `${errorMessage(error)}${stderrTail(stderrOf(transport))}`;
     } finally {
       entry.connecting = null;
     }
@@ -294,6 +349,8 @@ function serverView(entry: ManagedServer): McpServerView {
   return {
     id: entry.config.id,
     name: entry.config.name,
+    type: entry.config.type,
+    ...(entry.config.url ? { url: entry.config.url } : {}),
     enabled: entry.config.enabled,
     status: entry.config.enabled ? entry.status : 'disconnected',
     toolCount: connected ? exposedTools(entry).length : null,
@@ -656,11 +713,25 @@ export function listMcpServers(): McpServerView[] {
 /** 新增（默认启用）并立即连接验证：失败即以 error 视图呈现，不静默。 */
 export async function addMcpServer(input: {
   name: string;
-  command: string;
-  args: string[];
-  env: Record<string, string>;
+  type?: 'stdio' | 'http';
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  token?: string;
 }): Promise<McpServerView[]> {
-  const config = { id: randomUUID(), enabled: true, ...input };
+  const config = {
+    id: randomUUID(),
+    name: input.name,
+    enabled: true,
+    type: input.type ?? 'stdio',
+    command: input.command ?? '',
+    args: input.args ?? [],
+    env: input.env ?? {},
+    ...(input.url ? { url: input.url } : {}),
+    ...(input.token ? { token: input.token } : {}),
+  };
+  assertTransportConfig(config);
   const configs = readMcpConfigs();
   if (configs.some((existing) => existing.name === config.name))
     throw new Error(`已有同名服务器：${config.name}`);
@@ -675,9 +746,12 @@ export async function updateMcpServer(
   id: string,
   patch: {
     name?: string;
+    type?: 'stdio' | 'http';
     command?: string;
     args?: string[];
     env?: Record<string, string>;
+    url?: string;
+    token?: string;
     enabled?: boolean;
   },
 ): Promise<McpServerView[]> {
@@ -687,12 +761,14 @@ export async function updateMcpServer(
   if (patch.name && configs.some((config, i) => i !== index && config.name === patch.name))
     throw new Error(`已有同名服务器：${patch.name}`);
   const previous = configs[index]!;
-  const configChanged = (['name', 'command', 'args', 'env'] as const).some(
+  const configChanged = (['name', 'type', 'command', 'args', 'env', 'url', 'token'] as const).some(
     (field) =>
       patch[field] !== undefined &&
       JSON.stringify(patch[field]) !== JSON.stringify(previous[field]),
   );
-  configs[index] = mcpConfigSchema.parse({ ...previous, ...patch });
+  const merged = mcpConfigSchema.parse({ ...previous, ...patch });
+  assertTransportConfig(merged);
+  configs[index] = merged;
   writeMcpConfigs(configs);
   syncFromConfigs();
   const entry = findServer(id);

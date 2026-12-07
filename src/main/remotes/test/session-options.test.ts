@@ -112,6 +112,8 @@ describe('远程会话环境', () => {
         'ls',
         'memory',
         'read',
+        // 裁掉的工具输出存进本机索引，远程会话的输出也一样能查回。
+        'search_output',
         'web_fetch',
         'web_search',
         'write',
@@ -171,7 +173,11 @@ describe('本地会话环境', () => {
       'memory',
       'read',
       'screen_capture',
+      // 界面元素列举：前台窗口的控件树（本机 UIA）。
+      'screen_elements',
       'screen_watch',
+      // 裁掉的工具输出能查回：原文在本机索引里。
+      'search_output',
       // search_code 不在：测试里的 cwd 是假路径，索引里没有源文件，挂了也查不到东西。
       'web_fetch',
       'web_search',

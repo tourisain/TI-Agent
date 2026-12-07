@@ -27,9 +27,11 @@ import {
   aggregateScore,
   appendEvalEntry,
   collectTrajectoryFacts,
+  firstIntervention,
   latestEvalEntry,
   medianScore,
   scoreTrajectory,
+  type TrajectoryIntervention,
 } from '../eval/score';
 import { EVAL_SCENARIOS, type EvalScenario } from '../eval/scenarios';
 import { loadEvalPack } from '../eval/pack';
@@ -55,7 +57,9 @@ afterAll(() => {
 });
 
 /** 跑一个场景一次，返回这次的分数与明细。 */
-async function runOnce(scenario: EvalScenario): Promise<{ score: number; detail: string }> {
+async function runOnce(
+  scenario: EvalScenario,
+): Promise<{ score: number; detail: string; intervention: TrajectoryIntervention | null }> {
   // 每个场景每次一个干净工作区。
   const workspace = mkdtempSync(join(root, `${scenario.id}-`));
   for (const [path, content] of Object.entries(scenario.workspace)) {
@@ -90,6 +94,8 @@ async function runOnce(scenario: EvalScenario): Promise<{ score: number; detail:
     await worker.prompt(scenario.task, { timeoutMs: 300_000 } as never);
   } catch (error) {
     // 跑挂了也算一次结果：记下来，别让评估悄悄消失。
+    const message = error instanceof Error ? error.message : String(error);
+    const facts = collectTrajectoryFacts(worker, workspace);
     appendEvalEntry(ledgerRoot, {
       ts: new Date().toISOString(),
       scenario: scenario.id,
@@ -97,7 +103,9 @@ async function runOnce(scenario: EvalScenario): Promise<{ score: number; detail:
       version,
       score: 0,
       passed: false,
-      detail: `运行出错：${error instanceof Error ? error.message : String(error)}`,
+      detail: `运行出错：${message}`,
+      // 崩在第几步：跑挂前用掉的工具调用数 + 1。
+      intervention: { step: facts.toolCalls.length + 1, reason: `运行出错：${message}` },
     });
     throw error;
   } finally {
@@ -110,6 +118,7 @@ async function runOnce(scenario: EvalScenario): Promise<{ score: number; detail:
     detail: result.items
       .map((item) => `${item.ok ? '✓' : '✗'} ${item.name}（${item.detail}）`)
       .join('；'),
+    intervention: firstIntervention(facts) ?? null,
   };
 }
 
@@ -122,10 +131,13 @@ describe.skipIf(!baseUrl || !apiKey)('真模型评估', () => {
     it(`${scenario.id}：真的做出来了吗`, async () => {
       const scores: number[] = [];
       const details: string[] = [];
+      let intervention: TrajectoryIntervention | null = null;
       for (let attempt = 0; attempt < EVAL_REPEATS; attempt += 1) {
         const run = await runOnce(scenario);
         scores.push(run.score);
         details.push(run.detail);
+        // 第一次需要人工干预：按跑的顺序取头一个，别让后面的重跑盖掉。
+        intervention ??= run.intervention;
       }
       const median = medianScore(scores);
       // 上一次的成绩要在写台账**之前**取：写完再取，拿到的就是自己这一条，
@@ -139,6 +151,7 @@ describe.skipIf(!baseUrl || !apiKey)('真模型评估', () => {
         score: median,
         passed: median >= 0.5,
         detail: `${EVAL_REPEATS} 次得分 ${scores.join(' / ')}（中位数 ${median.toFixed(2)}）；${details.join(' ｜ ')}`,
+        intervention,
       });
       medians.push({ scenario: scenario.id, score: median });
       // 至少得做出一半来（全对是模型的事，门槛别定死）。

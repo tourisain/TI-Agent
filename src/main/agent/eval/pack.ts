@@ -21,7 +21,11 @@
  *         "title": "找到了答案",
  *         "expectFiles": [],
  *         "requirePlan": false,
- *         "maxToolCalls": 8
+ *         "maxToolCalls": 8,
+ *         "levels": [
+ *           { "score": 0.5, "description": "只找到了文件名", "expectTools": ["grep"] },
+ *           { "score": 1, "description": "给出了秒数", "expectText": "30 秒" }
+ *         ]
  *       }
  *     }
  *   ]
@@ -30,6 +34,22 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { TrajectoryRubric } from './score';
+
+const rubricLevelSchema = z.object({
+  score: z.number().min(0).max(1),
+  description: z.string().min(1).max(300),
+  expectFiles: z
+    .array(
+      z.object({ path: z.string().min(1).max(300), contains: z.string().max(2000).optional() }),
+    )
+    .max(20)
+    .optional(),
+  expectText: z.string().max(2000).optional(),
+  expectTools: z.array(z.string().min(1).max(80)).max(20).optional(),
+  requireVerification: z.boolean().optional(),
+  requirePlan: z.boolean().optional(),
+  maxToolCalls: z.number().int().min(1).max(500).optional(),
+});
 
 const rubricSchema = z.object({
   id: z.string().min(1).max(120),
@@ -45,6 +65,7 @@ const rubricSchema = z.object({
   requireVerification: z.boolean().optional(),
   requirePlan: z.boolean().optional(),
   maxToolCalls: z.number().int().min(1).max(500).optional(),
+  levels: z.array(rubricLevelSchema).max(10).optional(),
 });
 
 const scenarioSchema = z.object({

@@ -87,6 +87,58 @@ describe('项目记忆', () => {
     expect(readMemory(root, 'p2')).toBe('');
   });
 
+  it('reflect 把结论归纳成决策与教训，view 时一并给出，原始条目仍在', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    appendMemory(root, 'p1', '端口是 8080');
+    const reflected = await tool.execute(
+      'call-1',
+      { command: 'reflect', lessons: ['本地服务端口固定 8080', '改配置前先读 README'] },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((reflected.content[0] as { text: string }).text).toContain('已归纳 2 条');
+    const viewed = await tool.execute(
+      'call-2',
+      { command: 'view' },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    const text = (viewed.content[0] as { text: string }).text;
+    expect(text).toContain('决策与教训');
+    expect(text).toContain('本地服务端口固定 8080');
+    // 原始条目不因为归纳而消失。
+    expect(text).toContain('端口是 8080');
+  });
+
+  it('reflect 覆盖旧的一份教训，lessons 为空时如实报错', async () => {
+    const tool = createMemoryTool(root, 'p1')!;
+    await tool.execute(
+      'call-1',
+      { command: 'reflect', lessons: ['第一条'] },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    const again = await tool.execute(
+      'call-2',
+      { command: 'reflect', lessons: ['第二条'] },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((again.content[0] as { text: string }).text).toContain('替换了原来的 1 条');
+    const empty = await tool.execute(
+      'call-3',
+      { command: 'reflect', lessons: [] },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    expect((empty.content[0] as { text: string }).text).toContain('不能为空');
+  });
+
   it('工具可以写入并读出（跨会话复用同一个项目键）', async () => {
     const tool = createMemoryTool(root, 'p1')!;
     const written = await tool.execute(

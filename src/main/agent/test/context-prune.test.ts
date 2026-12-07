@@ -25,7 +25,7 @@ function pruner() {
     type: 'context';
     messages: AgentMessage[];
   }) => { messages?: AgentMessage[] } | undefined;
-  contextPruneExtension().factory({
+  contextPruneExtension({ project: 'p', session: 's' }).factory({
     on: (event: string, fn: unknown) => {
       if (event === 'context') handler = fn as typeof handler;
     },

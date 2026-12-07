@@ -371,7 +371,8 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
         compressionSummaryBudget(model.contextWindow),
       ),
       // 上下文瘦身：旧的可重新获得的工具结果换成占位（厂商无关，会话记录不动）。
-      contextPruneExtension(),
+      // 裁掉的原文进本机索引，模型能用 search_output 找回来。
+      contextPruneExtension({ project: input.cwd, session: input.file ?? '' }),
       ...(input.packages?.length ? packageRuntimeExtensions(pi, agentDir) : []),
     ],
     skillsOverride: (base) => ({

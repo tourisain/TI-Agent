@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertDialog } from 'radix-ui';
 import { LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import type { McpServerView } from '../../../../../shared/api';
+import type { McpRegistryEntry, McpServerView } from '../../../../../shared/api';
 import { Button } from '../../../../components/ui/button';
+import { Input } from '../../../../components/ui/input';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
 import { cn } from '../../../../lib/utils';
 import { errorText } from '../../../../workspace/store';
 import { errorTitle, showToast } from '../../../../app/toasts';
 import { SectionHeader } from '../../SectionHeader';
 import { SettingsGroup } from '../../SettingsGroup';
-import { mcpStatusBadge } from './mcp-logic';
+import { mcpStatusBadge, registryEntryConfig } from './mcp-logic';
 import { McpFormDialog, type McpEditState } from './McpFormDialog';
 import { dialogOverlay, dialogPanel } from '../../../../components/ui/motion';
 import { PackageMcpGroups } from '../PackageResourceGroups';
@@ -24,6 +25,11 @@ export function McpTab() {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<McpEditState>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [entries, setEntries] = useState<McpRegistryEntry[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [addingName, setAddingName] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
   // 写入列表；connecting 是中间态：500ms 后自动再拉一次（至多 followUps 次），
@@ -104,6 +110,37 @@ export function McpTab() {
     }
   };
 
+  // registry 搜索：官方目录只读，联网与否由主进程把关（离线模式会直接抛错）。
+  const searchRegistry = async () => {
+    if (!window.tiAgent || searching) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      setEntries(await window.tiAgent.capability.searchMcpRegistry(query.trim()));
+    } catch (cause) {
+      setEntries(null);
+      setSearchError(
+        t('settings.mcpRegistrySearchFailed', '搜索失败：{{0}}', { 0: errorText(cause) }),
+      );
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const addFromRegistry = async (entry: McpRegistryEntry) => {
+    if (!window.tiAgent || busy) return;
+    setBusy(true);
+    setAddingName(entry.name);
+    try {
+      settle(await window.tiAgent.capability.addMcpServer(registryEntryConfig(entry)));
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.create, description: errorText(cause) });
+    } finally {
+      setBusy(false);
+      setAddingName(null);
+    }
+  };
+
   if (!window.tiAgent) {
     return (
       <div className="grid gap-10">
@@ -124,6 +161,97 @@ export function McpTab() {
         }
         title="MCP Server"
       />
+      <SettingsGroup
+        description={t(
+          'settings.mcpRegistryHint',
+          '官方目录（registry.modelcontextprotocol.io）里的服务器，搜到后点「添加」直接装上。',
+        )}
+        title={t('settings.mcpRegistryTitle', '从 MCP registry 搜索')}
+      >
+        <div className="grid gap-3 py-3.5">
+          <div className="flex items-center gap-2">
+            <Input
+              autoComplete="off"
+              className="flex-1"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                void searchRegistry();
+              }}
+              placeholder={t(
+                'settings.mcpRegistryPlaceholder',
+                '关键词，如 filesystem、github、postgres',
+              )}
+              value={query}
+            />
+            <Button
+              disabled={searching || busy || !query.trim()}
+              onClick={() => void searchRegistry()}
+              size="sm"
+              variant="secondary"
+            >
+              {searching
+                ? t('settings.mcpRegistrySearching', '搜索中…')
+                : t('settings.mcpRegistrySearch', '搜索')}
+            </Button>
+          </div>
+          {searchError && (
+            <p className="text-xs text-red" role="alert">
+              {searchError}
+            </p>
+          )}
+          {entries !== null && entries.length === 0 && (
+            <p className="text-xs text-ink-3">
+              {t('settings.mcpRegistryEmpty', '没找到匹配的服务器，换个关键词试试。')}
+            </p>
+          )}
+          {entries !== null && entries.length > 0 && (
+            <ul className="grid">
+              {entries.map((entry) => (
+                <li
+                  className="flex items-center justify-between gap-4 border-b py-3 last:border-0"
+                  key={entry.name}
+                >
+                  <div className="grid min-w-0 gap-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <strong className="truncate text-13">{entry.name}</strong>
+                      {entry.title && (
+                        <span className="truncate text-xs text-ink-2">{entry.title}</span>
+                      )}
+                      <span className="text-xs text-ink-3">
+                        {entry.type === 'stdio'
+                          ? t('settings.mcpTransportStdio', '本地命令')
+                          : t('settings.mcpTransportHttp', '远程地址')}
+                      </span>
+                      {entry.version && (
+                        <span className="text-xs text-ink-3">
+                          {t('settings.mcpRegistryVersion', '版本 {{0}}', { 0: entry.version })}
+                        </span>
+                      )}
+                    </div>
+                    {entry.description && (
+                      <p className="truncate text-xs text-ink-3" title={entry.description}>
+                        {entry.description}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    disabled={busy}
+                    onClick={() => void addFromRegistry(entry)}
+                    size="sm"
+                    variant="outline"
+                  >
+                    {addingName === entry.name
+                      ? t('settings.mcpRegistryAdding', '添加中…')
+                      : t('settings.mcpRegistryAdd', '添加')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </SettingsGroup>
       {servers !== null && servers.length === 0 && (
         <SettingsGroup>
           <div className="grid gap-1 py-3.5">

@@ -34,6 +34,8 @@ import { projectOverview } from './project-overview';
 import { documentPython } from '../documents/runtime';
 import { savedKernelTier, savedSandboxTier } from '../settings/prefs';
 import { createRecallTool } from './memory-recall';
+import { searchOutputTool } from './output-index';
+import { createScreenElementsTool } from './screen-elements';
 import { createMemoryTool, createPlanTool, planSection } from './notes';
 import { createEnvProbeTool } from './env-probe';
 import { createScreenCaptureTool } from './screen-capture';
@@ -181,6 +183,8 @@ export function agentEnvironment() {
           // 远端会话没有本地工作区，MCP 工具不判路径边界（仍走授权闸门与审计）。
           customTools: [
             ...webTools,
+            // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里。
+            searchOutputTool(),
             ...mcpTools({ cwd: null, tier, sessionId: sessionId ?? null }),
             ...(await remoteTools(cwd, target)),
             ...(planTool ? [planTool] : []),
@@ -229,6 +233,8 @@ export function agentEnvironment() {
         // 远端会话不加：那里的工具走远端 helper，本地权限管不着。
         customTools: [
           ...webTools,
+          // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里。
+          searchOutputTool(),
           // MCP 工具与内核自带工具同一套判定：路径要过 checkPath，写盘与执行要过授权闸门。
           ...mcpTools({ cwd, tier, sessionId: sessionId ?? null }),
           // 没有可索引的源文件时不挂：它只会返回空结果，白占工具面。
@@ -238,6 +244,8 @@ export function agentEnvironment() {
           // 环境探针与截图：可观测面 —— 看不到就只能猜，猜错的代价是改错东西。
           createEnvProbeTool(),
           createScreenCaptureTool(sessionId ?? null),
+          // 界面元素列举：截图看不清时用它定位可点的控件（点仍归 cua-driver）。
+          createScreenElementsTool(),
           // 实时看屏：画面变了会主动把模型叫醒（静止画面不花 token）。
           createScreenWatchTool(sessionId ?? null),
           // 内置浏览器：模型自己看页面、点按钮、填字。

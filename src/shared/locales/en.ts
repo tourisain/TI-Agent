@@ -1064,8 +1064,6 @@ export const en: Record<string, string> = {
     'Remove the project from TI Agent and delete all its chat history; the folder and its files are kept.',
   'auto.86798e0d':
     'Remove the project from TI Agent and delete all its chat history; the remote folder and its files are kept.',
-  'auto.7059f16a':
-    'Starts a local command process over stdio, giving the Agent external tools and resources; it connects on save.',
   'auto.a3bc45a4':
     'Compress the context right inside a chat; the repo index refreshes first. The context budget is adjustable, and recall tools are attached to the model so compressed history is always retrievable.',
   'auto.9ec4b723': 'Chat history',
@@ -1073,8 +1071,6 @@ export const en: Record<string, string> = {
   'auto.cdf90239': 'Failed to save the todo',
   'auto.2ad83d66': 'Failed to save the shortcut',
   'auto.a1693387': 'Change the shortcut for "{{0}}"',
-  'auto.c0f3f3e1':
-    'Change the name or the connection settings; empty command / args / env fields keep their current values (saving reconnects).',
   'auto.b2c73991': 'Disable {{0}}',
   'auto.11423aad': 'View fullscreen',
   'auto.5c55a679': 'All',
@@ -1565,6 +1561,35 @@ export const en: Record<string, string> = {
     'Paste this into the MCP configuration of your client: the client starts the bridge script, which forwards the requests to this address.',
   'settings.mcpProviderCopy': 'Copy configuration',
   'settings.mcpProviderCopied': 'Copied',
+  // MCP 服务器：两种传输方式（本地命令 / 远程地址）与官方目录搜索。
+  'settings.mcpTransport': 'Transport',
+  'settings.mcpTransportStdio': 'Local command',
+  'settings.mcpTransportHttp': 'Remote address',
+  'settings.mcpFormCreateHint':
+    'Connect an MCP server over a local command or a remote address to give the Agent external tools and resources; it connects on save.',
+  'settings.mcpFormEditHint':
+    'Change the name or the connection settings; empty fields (command, args, environment variables, address, token) keep their current values (saving reconnects).',
+  'settings.mcpUrl': 'Address (https://…)',
+  'settings.mcpUrlHint':
+    'Remote addresses must use https; loopback addresses (127.0.0.1, localhost) may use http.',
+  'settings.mcpUrlRequired': 'A remote MCP server needs an address',
+  'settings.mcpUrlInvalid': 'The address is malformed',
+  'settings.mcpUrlNotHttps':
+    'A remote MCP server must use an https address (loopback may use http)',
+  'settings.mcpToken': 'Token (optional, Bearer)',
+  'settings.mcpTokenHint':
+    'The token is stored encrypted on this machine and is never shown again; leave it empty to keep the current one.',
+  'settings.mcpRegistryTitle': 'Search the MCP registry',
+  'settings.mcpRegistryHint':
+    'Servers from the official registry (registry.modelcontextprotocol.io); search, then press Add to install one.',
+  'settings.mcpRegistryPlaceholder': 'Keyword, e.g. filesystem, github, postgres',
+  'settings.mcpRegistrySearch': 'Search',
+  'settings.mcpRegistrySearching': 'Searching…',
+  'settings.mcpRegistrySearchFailed': 'Search failed: {{0}}',
+  'settings.mcpRegistryEmpty': 'No matching server was found; try another keyword.',
+  'settings.mcpRegistryAdd': 'Add',
+  'settings.mcpRegistryAdding': 'Adding…',
+  'settings.mcpRegistryVersion': 'Version {{0}}',
   // 离线模式：Agent 不再与公网上的服务通信。
   'settings.offlineModeGroup': 'Offline mode',
   'settings.offlineModeEnabled': 'Enable offline mode',

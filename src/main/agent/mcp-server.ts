@@ -23,6 +23,29 @@ import { getDatabase } from '../database';
 /** MCP 协议版本：客户端在 initialize 里报自己的版本，我们回同一个（认得的版本）。 */
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26'];
 
+/**
+ * 无状态协议版本（2026-07-28）：不再有 initialize 握手，每个请求自己带身份。
+ *
+ * 旧客户端照旧能用 —— 一端两版是规范允许的，协商发生在连接开始时。
+ */
+const STATELESS_PROTOCOL = '2026-07-28';
+
+/** 认得的全部版本（initialize 里报这些就照回）。 */
+const KNOWN_PROTOCOLS = [STATELESS_PROTOCOL, ...SUPPORTED_PROTOCOLS];
+
+/** 列表结果可缓存多久（毫秒）：工具清单在本进程内不变，给客户端一个明确的缓存期。 */
+const LIST_TTL_MS = 300_000;
+
+/** 协议版本在 _meta 里的键名（键带命名空间，别人的键不归我们管）。 */
+const META_PROTOCOL_VERSION = 'io.modelcontextprotocol/protocolVersion';
+/** 服务端身份在 _meta 里的键名：客户端身份在 io.modelcontextprotocol/clientInfo 下。 */
+const META_SERVER_INFO = 'io.modelcontextprotocol/serverInfo';
+
+/** 我们是谁：写进每个响应的 _meta，客户端不用额外问一次。 */
+function serverInfo() {
+  return { name: 'ti-agent', version: app.getVersion() };
+}
+
 /** 桥接脚本：stdio 上的 JSON-RPC 逐条转发给本机的 TI Agent。 */
 const BRIDGE_SCRIPT = `// TI Agent 本机 MCP 桥接：把 stdio 上的 JSON-RPC 转发给本机的 TI Agent。
 // 由 TI Agent 自动生成，请勿手改（改了下次启动会被覆盖）。
@@ -204,16 +227,86 @@ function rpcError(id: unknown, code: number, message: string) {
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
 }
 
-/** 处理一次 JSON-RPC 请求，返回要回给客户端的结果（通知类没有 id，返回 null）。 */
-export async function handleMcpRequest(body: unknown): Promise<unknown> {
+/** HTTP 头（IncomingMessage.headers 的形状：小写键，值可能是数组）。 */
+type McpHeaders = Record<string, string | string[] | undefined>;
+
+function headerValue(headers: McpHeaders | undefined, name: string): string | undefined {
+  const raw = headers?.[name];
+  return Array.isArray(raw) ? raw[0] : raw;
+}
+
+/**
+ * 处理一次 JSON-RPC 请求，返回要回给客户端的结果（通知类没有 id，返回 null）。
+ *
+ * headers 是 HTTP 头：2026-07-28 起客户端把协议版本、方法名、工具名也放在头上
+ * （MCP-Protocol-Version / Mcp-Method / Mcp-Name）。头与体不一致时拒绝 —— 猜错会
+ * 静默地用错协议版本，比当场报错难查得多。规范要求这几个头必带，我们允许缺：
+ * 少带只是没拿到头这份信息，不影响按体里的方法处理。
+ */
+export async function handleMcpRequest(body: unknown, headers?: McpHeaders): Promise<unknown> {
+  const response = await dispatchMcpRequest(body, headers);
+  if (!response || typeof response !== 'object') return response;
+  const record = response as { result?: unknown };
+  if (!record.result || typeof record.result !== 'object') return response;
+  // 每个结果都带上 serverInfo：客户端不用为了知道我们是谁再问一次。
+  return {
+    ...record,
+    result: {
+      ...(record.result as Record<string, unknown>),
+      _meta: { [META_SERVER_INFO]: serverInfo() },
+    },
+  };
+}
+
+async function dispatchMcpRequest(body: unknown, headers?: McpHeaders): Promise<unknown> {
   const request = body as {
     id?: unknown;
     method?: string;
-    params?: { protocolVersion?: string } & Record<string, unknown>;
+    params?: { protocolVersion?: string; name?: string; _meta?: Record<string, unknown> } & Record<
+      string,
+      unknown
+    >;
   };
   const id = request?.id;
   const method = request?.method ?? '';
   if (id === undefined) return null; // 通知：不用回。
+
+  // 2026-07-28：协议版本写在头里，也可以在 params._meta 里再写一次。两处都写了却不一样，
+  // 说明中间有人改过请求 —— 拒绝，别猜。
+  const meta = request.params?._meta ?? {};
+  const metaVersionRaw = meta[META_PROTOCOL_VERSION];
+  const metaVersion = typeof metaVersionRaw === 'string' ? metaVersionRaw : undefined;
+  const headerVersion = headerValue(headers, 'mcp-protocol-version');
+  if (headerVersion && metaVersion && headerVersion !== metaVersion)
+    return rpcError(
+      id,
+      -32602,
+      `协议版本不一致：头里是 ${headerVersion}，_meta 里是 ${metaVersion}`,
+    );
+  const headerMethod = headerValue(headers, 'mcp-method');
+  if (headerMethod && headerMethod !== method)
+    return rpcError(id, -32602, `方法不一致：头里是 ${headerMethod}，请求体里是 ${method}`);
+  const headerName = headerValue(headers, 'mcp-name');
+  if (headerName && method === 'tools/call' && headerName !== request.params?.name)
+    return rpcError(
+      id,
+      -32602,
+      `工具名不一致：头里是 ${headerName}，请求体里是 ${request.params?.name}`,
+    );
+
+  // 无状态协议下客户端不会先发 initialize：它可以直接问我们支持什么。
+  if (method === 'server/discover') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersions: KNOWN_PROTOCOLS,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: serverInfo(),
+      },
+    };
+  }
+
   if (method === 'initialize') {
     const asked = request.params?.protocolVersion;
     return {
@@ -221,16 +314,18 @@ export async function handleMcpRequest(body: unknown): Promise<unknown> {
       id,
       result: {
         protocolVersion:
-          typeof asked === 'string' && SUPPORTED_PROTOCOLS.includes(asked)
+          typeof asked === 'string' && KNOWN_PROTOCOLS.includes(asked)
             ? asked
             : SUPPORTED_PROTOCOLS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'ti-agent', version: app.getVersion() },
+        serverInfo: serverInfo(),
       },
     };
   }
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+  // ttlMs：告诉客户端这份清单能缓存多久（SEP-2549）。工具清单在本进程内不变，给五分钟。
+  if (method === 'tools/list')
+    return { jsonrpc: '2.0', id, result: { tools: TOOLS, ttlMs: LIST_TTL_MS } };
   if (method === 'tools/call') {
     const params = (request.params ?? {}) as { name?: string; arguments?: Record<string, unknown> };
     try {
@@ -357,7 +452,7 @@ async function handleHttp(
     send(400, { error: '请求体不是 JSON' });
     return;
   }
-  const result = await handleMcpRequest(body);
+  const result = await handleMcpRequest(body, request.headers);
   if (result === null) {
     response.writeHead(202);
     response.end();

@@ -1,5 +1,5 @@
 // 轨迹打分与台账：真做出来才算过、说做完了但没产出照样判不过。
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,13 +7,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   aggregateScore,
   appendEvalEntry,
+  firstIntervention,
   latestEvalEntry,
   medianScore,
   readEvalLedger,
   scoreTrajectory,
   type TrajectoryFacts,
-} from '../eval/score';
-import { EVAL_SCENARIOS } from '../eval/scenarios';
+} from './score';
+import { EVAL_SCENARIOS } from './scenarios';
 
 let root: string;
 
@@ -138,6 +139,139 @@ describe('轨迹打分', () => {
   });
 });
 
+describe('多档达成度', () => {
+  const levels = [
+    { score: 0.5, description: '只改了文件', expectFiles: [{ path: 'src/calc.ts' }] },
+    {
+      score: 1,
+      description: '改对并验证过',
+      expectFiles: [{ path: 'src/calc.ts' }],
+      requireVerification: true,
+    },
+  ];
+
+  it('旧评分项照旧工作：没有档位的包还是按布尔项打分', () => {
+    const result = scoreTrajectory(
+      {
+        toolCalls: [{ name: 'bash', args: '{"command":"pnpm test"}' }],
+        finalText: '',
+        files: { 'src/calc.ts': 'a + b' },
+        systemPrompts: [],
+      },
+      { id: 'old', title: '旧的', expectFiles: [{ path: 'src/calc.ts' }] },
+    );
+    expect(result.score).toBe(1);
+    expect(result.passed).toBe(true);
+    expect(result.items).toHaveLength(1);
+  });
+
+  it('取实际达成的那一档：分数与说明都来自那一档', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [{ name: 'bash', args: '{"command":"pnpm typecheck"}' }],
+      finalText: '',
+      files: { 'src/calc.ts': 'a + b' },
+      systemPrompts: [],
+    };
+    const result = scoreTrajectory(facts, { id: 'lv', title: '多档', levels });
+    const item = result.items.find((entry) => entry.name === '达成度');
+    expect(item?.score).toBe(1);
+    expect(item?.ok).toBe(true);
+    expect(item?.detail).toContain('改对并验证过');
+  });
+
+  it('只达成低档：记那一档的分数，没完全达成', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [],
+      finalText: '',
+      files: { 'src/calc.ts': 'a + b' },
+      systemPrompts: [],
+    };
+    const result = scoreTrajectory(facts, { id: 'lv', title: '多档', levels });
+    const item = result.items.find((entry) => entry.name === '达成度');
+    expect(item?.score).toBe(0.5);
+    expect(item?.ok).toBe(false);
+    expect(result.passed).toBe(false);
+  });
+
+  it('一档都没达成：这一项记 0', () => {
+    const result = scoreTrajectory(
+      { toolCalls: [], finalText: '', files: {}, systemPrompts: [] },
+      { id: 'lv', title: '多档', levels },
+    );
+    const item = result.items.find((entry) => entry.name === '达成度');
+    expect(item?.score).toBe(0);
+    expect(item?.detail).toBe('没有达到任何一档');
+  });
+
+  it('多档项与布尔项一起：总分按各项达成度平均', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [],
+      finalText: '',
+      files: { 'src/calc.ts': 'a + b' },
+      systemPrompts: [],
+    };
+    const result = scoreTrajectory(facts, {
+      id: 'lv',
+      title: '多档',
+      expectFiles: [{ path: 'src/calc.ts' }],
+      levels,
+    });
+    // 一项布尔（1）+ 一项多档（0.5）。
+    expect(result.score).toBe(0.75);
+  });
+});
+
+describe('干预时机', () => {
+  it('验证命令没过、模型也没再跑通：记第一次需要干预的那一步', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [
+        { name: 'write', args: '{"path":"src/calc.ts"}' },
+        { name: 'bash', args: '{"command":"pnpm test"}', failed: true },
+      ],
+      finalText: '',
+      files: {},
+      systemPrompts: [],
+    };
+    expect(firstIntervention(facts)?.step).toBe(2);
+  });
+
+  it('模型后来自己跑通了验证：不用人介入', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [
+        { name: 'bash', args: '{"command":"pnpm test"}', failed: true },
+        { name: 'bash', args: '{"command":"pnpm test"}' },
+      ],
+      finalText: '',
+      files: {},
+      systemPrompts: [],
+    };
+    expect(firstIntervention(facts)).toBeUndefined();
+  });
+
+  it('工具连着失败两次：记第二次失败那一步（模型在同一处卡住）', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [
+        { name: 'read', args: '{"path":"a.ts"}', failed: true },
+        { name: 'read', args: '{"path":"a.ts"}', failed: true },
+      ],
+      finalText: '',
+      files: {},
+      systemPrompts: [],
+    };
+    expect(firstIntervention(facts)?.step).toBe(2);
+  });
+
+  it('一路顺利：没有干预', () => {
+    const facts: TrajectoryFacts = {
+      toolCalls: [{ name: 'read', args: '{"path":"a.ts"}' }],
+      finalText: '',
+      files: {},
+      systemPrompts: [],
+    };
+    expect(firstIntervention(facts)).toBeUndefined();
+  });
+});
+
 describe('多次与跨场景聚合', () => {
   it('中位数不受一次异常值影响', () => {
     expect(medianScore([1, 1, 0])).toBe(1);
@@ -201,5 +335,54 @@ describe('评估台账', () => {
     });
     expect(readEvalLedger(root)).toHaveLength(2);
     expect(latestEvalEntry(root, 'fix')?.mode).toBe('live');
+  });
+
+  it('旧台账行没有 intervention 字段：读得出来，当作没有', () => {
+    mkdirSync(join(root, 'eval'), { recursive: true });
+    writeFileSync(
+      join(root, 'eval', 'history.jsonl'),
+      `${JSON.stringify({
+        ts: '2026-11-01T10:00:00.000Z',
+        scenario: 'fix',
+        mode: 'live',
+        version: '2.35.0',
+        score: 1,
+        passed: true,
+      })}\n`,
+      'utf8',
+    );
+    const entries = readEvalLedger(root);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.score).toBe(1);
+    expect(entries[0]?.intervention).toBeUndefined();
+  });
+
+  it('记了干预的行：读回来还是那一步', () => {
+    appendEvalEntry(root, {
+      ts: '2026-11-01T10:00:00.000Z',
+      scenario: 'fix',
+      mode: 'live',
+      version: '2.35.0',
+      score: 0,
+      passed: false,
+      intervention: { step: 3, reason: '验证命令没过，模型自己也没跑通' },
+    });
+    expect(readEvalLedger(root)[0]?.intervention).toEqual({
+      step: 3,
+      reason: '验证命令没过，模型自己也没跑通',
+    });
+  });
+
+  it('没有干预就记 null', () => {
+    appendEvalEntry(root, {
+      ts: '2026-11-01T10:00:00.000Z',
+      scenario: 'fix',
+      mode: 'live',
+      version: '2.35.0',
+      score: 1,
+      passed: true,
+      intervention: null,
+    });
+    expect(readEvalLedger(root)[0]?.intervention).toBeNull();
   });
 });

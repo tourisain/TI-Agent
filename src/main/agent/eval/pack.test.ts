@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { loadEvalPack } from '../eval/pack';
+import { loadEvalPack } from './pack';
 
 let dir: string;
 
@@ -49,6 +49,30 @@ describe('数据集包', () => {
     expect(pack.scenarios).toHaveLength(1);
     expect(pack.scenarios[0]?.workspace['docs/manual.md']).toContain('30 秒');
     expect(pack.scenarios[0]?.rubric.maxToolCalls).toBe(8);
+    // 旧包没有档位这一项。
+    expect(pack.scenarios[0]?.rubric.levels).toBeUndefined();
+  });
+
+  it('带档位的包读得出档位', () => {
+    const scenario = valid.scenarios[0]!;
+    const withLevels = {
+      ...valid,
+      scenarios: [
+        {
+          ...scenario,
+          rubric: {
+            ...scenario.rubric,
+            levels: [
+              { score: 0.5, description: '只找到了文件名', expectTools: ['grep'] },
+              { score: 1, description: '给出了秒数', expectText: '30 秒' },
+            ],
+          },
+        },
+      ],
+    };
+    const pack = loadEvalPack(write('levels.json', JSON.stringify(withLevels)));
+    expect(pack.scenarios[0]?.rubric.levels).toHaveLength(2);
+    expect(pack.scenarios[0]?.rubric.levels?.[1]?.description).toBe('给出了秒数');
   });
 
   it('不是 JSON 就说清', () => {

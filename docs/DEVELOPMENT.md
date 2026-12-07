@@ -211,6 +211,14 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **默认关**：开关落在 `workspace_settings['mcp-server-enabled']`，启动时按它自动起服务。令牌每次启动都换，令牌与桥接配置在用户自己的文件里 —— 同机器的其它用户与网页都拿不到。
 - **已知边界**：每次 `ti_agent_ask` 新建一条会话（会话会出现在用户的会话列表里 —— 这是给外部调用留的可见痕迹）；令牌持有方可以让 TI Agent 在它点名的目录里动手，这是「对外提供能力」的固有代价，所以默认关闭。
 
+### 2.6.1 MCP 客户端（设置 › MCP Server）
+
+`src/main/agent/mcp.ts`。配置存加密文件（`mcp-servers.bin`），惰性连接 + 显式重连；工具按 `mcp_<服务器>_<工具>` 命名空间化，描述带投毒指令的**不暴露给模型**（扫描见 §7）。
+
+- **两种传输**：stdio（本地命令：command / args / env）与 http（远程 streamable：url + 可选 Bearer 令牌）。远程地址必须 https，只有本机回环能用 http —— 自签的本地服务常见，明文发到公网不行。
+- **官方 registry 一键添加**（`mcp-registry.ts`）：搜 registry.modelcontextprotocol.io，把 npm / pypi / docker 的启动方式翻译成命令与参数，或直接给出远程地址。**联网动作**，离线模式下直接拒绝（`offline.ts` 的闸门）。
+- **协议跟着上游走**（2.68.0）：内核 1.8 的 pi-mcp 已支持 2026-07-28 的无状态修订（`server/discover`、三个头、`ttlMs`）；我们自家那台服务端也一并支持（§2.6）。
+
 ### 2.7 离线模式（2.60.0，Agent 不联网）
 
 设置 › 通用 的「离线模式」。开关落在 `workspace_settings['offline-mode']`，判定与闸门在 `src/main/agent/offline.ts`。
@@ -278,6 +286,8 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
   - **为什么是「粘性」推进**：提示词缓存按前缀逐字节匹配（2.62.0），每轮都改中间消息会把缓存打穿（缓存读只要原价一成，未命中要全额加重写）。所以只在未裁尾巴里的工具结果超过 4.8 万字符时推进一次，保留最近 12 条消息原样；裁过的永远裁、占位文本只取决于工具名与原长度 —— 两次推进之间前缀逐字节不变。
   - **工具面按场景收敛**：仓库索引里没有源文件（空目录、纯文档工作区）时不挂 `search_code`，也不给仓库地图（`projectOverview` 同时返回 `sources`）。有源文件的项目照常。
   - **已知边界**：只看得到「工具名 + 结果大小」，判不了结果是否还重要；bash 的占位会提醒重跑前先确认无副作用。Pi 自带 `tool_search` 扩展（按需检索工具）没有启用 —— 那是全局行为改动，要等第 4 条的评测闭环。
+  - **裁掉的原文进本机索引**（2.68.0，`src/main/agent/output-index.ts`）：原文写进应用数据目录下的 SQLite（FTS5；词元切法与 `recall_history` 同一套，中文按二元组），模型用 `search_output` 按关键字找回来 —— 重跑既有副作用、也可能拿不到同样结果。索引存不进去时占位符改口说「用 recall_history 找回」，不骗模型说存了。
+  - **日志与 JSON 这类先压一压**（`compressToolOutput`）：重复行折叠、头尾与错误行逐字留着；压不出收益（散文）就照旧换成占位符。
 - **压缩摘要就是冷恢复的唯一凭据**：摘要里丢了什么，恢复后就得重新找一遍（重新 grep、重新读文件），延迟全花在这上面。所以 `COMPACTION_INSTRUCTIONS` 要求摘要像一份交接单：改过的文件路径、函数名、还没做完的事、已跑过的检查与结果。
   - 手动 `/compact` 由 TI Agent 把这份清单交给内核（`session.compact(交接单)`），用户自己写的重点也一并带上。
   - **自动压缩的提示词是内核自己的，扩展改不了**（`session_before_compact` 的结果类型只允许取消或自带摘要，没有注入指令的口子）。所以那条规则要求模型**每次改动都写清文件与函数名** —— 自动摘要读到的就是这些内容，状态照样能带过去。
@@ -334,12 +344,13 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
   - **计划状态与项目记忆（长程任务不丢目标、跨会话不丢结论）**：`src/main/agent/notes.ts`。计划是会话级文件（`userData/notes/plan/<会话 id>.md`，人可读），模型用 `plan_update` 写；每轮由 `before_agent_start` 钩子现取一次注入 `session_state` 节（**节名必须是小写 ASCII** —— 内核对自定义节名校验 `^[a-z][a-z0-9_-]*$`，中文名会被丢掉；内容可以是中文）。记忆是项目级文件（`userData/notes/memory/<项目>.md`），模型用 `memory` 工具追加与读出。两样都是「状态存在上下文之外，需要时读回来」——照 Anthropic 的文件化记忆（memory tool）做的，跨会话复用同一份项目记忆。
     - 计划与记忆这一层不碰 Electron（存储根由调用方传入），所以评估脚本与单测能离线跑。
     - 记忆补的是「查清了什么」，不是「发生过什么」：前者跨会话有用，后者会把上下文灌满。
+    - **决策与教训（2.68.0）**：记忆工具多一个 `reflect` 动作 —— 模型把已查清的事实归纳成几条结论，单独存一份（`notes/memory/<项目>.lessons.md`），原始条目保留。流水用来查证，教训用来照做；`view` 时一并给出。
   - **工具被拦要给可走的路**（`sandbox.ts`）：路径或命令被权限拦下时，报错带上允许的目录与下一步。只说「被拦截了」的话模型只能猜着绕，多一个来回就多花一轮 token —— 画字写到工作区外被卡住就是这么拖出来的。bash 侧早有「同一个错不犯第二次」的机制，read/write/access 这次补齐。
   - **轨迹级评估**（`src/main/agent/test/agent-eval.test.ts`，`pnpm eval`）：用脚本化的模型跑真实会话，断言模型**实际看到**的提示词与**实际走出的**工具调用序列。与单元测试的分工：单元测试问「某个函数算得对不对」，评估问「把模型放进真实会话跑一遍，它看到什么、做了什么」。参考 GitHub 上的 `xy9iao/trajectory-eval-harness`（给中间推理步打分而不只看最终输出）、`zky001/agent-eval-platform`（参数化 mock 环境 + 确定性状态打分）、`K-Divyasri/agent-trajectory-eval-harness`（tool-call / recovery / efficiency 指标）与 `kdmbhushan/agentic-eval-harness`（规格驱动的轨迹断言）。
   - **独立规划器**（`src/main/agent/planner.ts`）：`plan_task` 工具把规划交给一个**干净上下文**的只读子代理 —— 主会话的对话历史会把规划带偏（聊得越多越顺着刚才的话往下写），子代理查清现状后交回结构化计划（目标/约束/可验证的步骤）。三种用法：首次规划、执行中重规划（带上一版与已完成）、失败后回溯（带失败信息，先分清是计划错了还是执行错了）。计划写进会话的计划文件，下一轮就在提示词里。子代理那层（干净上下文、只读、同权限、防递归）是现成的，规划器只是换一个系统提示。
   - **外部数据集按「包」接进来**（`src/main/agent/eval/pack.ts`）：包是用户自己导出的 JSON（任务 + 初始工作区 + 评分项），跑法 `TI_AGENT_EVAL_PACK=<包文件> pnpm eval:live`。**不把别人的数据集塞进仓库** —— SWE-bench 这类每条任务都带着上游仓库的代码与许可（各仓库不同），数据集本身也常标注「仅供评测」，塞进来等于替用户做了许可决定。
   - **数据集与运行器的调研（2026-11）**：真正该接的是 **Harbor**（`harbor-framework/harbor`，Apache-2.0，Terminal-Bench 2.0 的官方 harness）：20+ 数据集适配器（SWE-bench / SWE-bench Pro / SWE-Smith / SWT-Bench / Aider Polyglot / LiveCodeBench / CompileBench / GAIA / τ²-bench / LongBench…）、Docker 与云端环境（Daytona/Modal/E2B）、**轨迹按 ATIF 导出**（`harbor traces export`）—— 这就是「在线学习」的 rollout 来源。Pi 已有官方适配器（`badlogic/pi-terminal-bench`），但它跑的是 pi CLI，不是我们的桌面应用；要让 Harbor 跑 TI Agent，得先给应用加无头模式（另说）。其他值得知道的：`THUDM/LongBench`（★1252 MIT，长上下文）、`xiaowu0162/LongMemEval`（★1186 MIT，ICLR'25）与 V2、`snap-research/locomo`（★1255，长期对话记忆）、`likaixin2000/ScreenSpot-Pro-GUI-Grounding`（★398 MIT，高分辨率 GUI grounding）、`OSU-NLP-Group/UGround`（★321 MIT，ICLR'25 Oral）、`sierra-research/tau2-bench`（★2367 MIT）与 `amazon-agi/tau2-bench-verified`、`aymeric-roucher/GAIA`（★153）、`NirDiamant/Agent_Memory_Techniques`（★1130 Apache-2.0，30 个可跑的 notebook）、`qiqihezh/agentic-grpo-longhorizon`（★265，长程多工具的 GRPO 坍塌修复）、`relai-ai/Continual-Learning-Terminal-Bench`（★8，持续学习评测）、`hallieren/substack-data`（judge 校准）、`FreakyAdy/EvalGuard`（★4 Apache-2.0，不改基准就包一层）。
-  - **轨迹打分与台账**（`src/main/agent/eval/`）：`score.ts` 按评分项给一条轨迹打分 —— **产出在不在**（读工作区里真实存在的文件，不信模型的自述）、**验证过没有**（有没有跑过检查命令）、**用没用计划**、**绕了多少步**；`ledger.ts` 把每次结果追加到 `~/.ti-agent-eval/history.jsonl`，跨版本可比。`pnpm eval:live` 用真实模型跑真实任务并与上一次比（退步超过 0.2 就红），`pnpm eval:feedback` 记人工反馈（自动分看「做出来没有」，人看「做得对不对」—— 差值就是模型学不到的那部分）。
+  - **轨迹打分与台账**（`src/main/agent/eval/`）：`score.ts` 按评分项给一条轨迹打分 —— **产出在不在**（读工作区里真实存在的文件，不信模型的自述）、**验证过没有**（有没有跑过检查命令）、**用没用计划**、**绕了多少步**；布尔项之外还能写**多档达成度**（`levels`：每档有分数与说明，取轨迹实际达成的那一档 —— 做了一半和做完了，分不该一样）；台账（同一个 `score.ts` 里）把每次结果追加到 `~/.ti-agent-eval/history.jsonl`，跨版本可比，并记下**第一次需要人工干预落在第几步**（验证命令没过且模型自己没救回来、工具连着失败、评测跑挂；这一轮没有就写 null，老行没这个字段当没有）。`pnpm eval:live` 用真实模型跑真实任务并与上一次比（退步超过 0.2 就红），`pnpm eval:feedback` 记人工反馈（自动分看「做出来没有」，人看「做得对不对」—— 差值就是模型学不到的那部分）。
   - **环境探针与截图**（`env-probe.ts` / `screen-capture.ts`）：沙箱管得住的是**写与执行**，读的面本来就该放开 —— 模型看不到系统路径、装了什么字体、网络通不通，就只能靠猜，猜错的代价是改错文件。`env_probe` 只报事实（版本用固定参数的子进程查，网络只做 DNS 与 TCP 探测，不发内容）。`screen_capture` 把画面**直接放进工具结果**（内核的工具结果支持图片块），不落盘、不抢焦点；控件树读不出元素时（画布、自绘控件）先看屏幕，认不准就用 `region` 截那一小块放大复核 —— 这是 UI grounding 的常规做法（先粗定位、再放大）。
   - **自动检查点**（`src/main/agent/checkpoint.ts`）：每轮结束在独立 ref（`refs/ti-agent/checkpoints/<会话 id>`）上留一份工作区快照。三条底线：**不进用户的分支历史**（`git log` 里看不到）、**不动用户的工作区与暂存区**（快照用临时 `GIT_INDEX_FILE` 造）、**不动用户的 HEAD**（检查点是自己的提交链）。恢复只改工作区文件（`git restore --worktree`，不带 `--staged`），恢复前列出会动的文件让用户确认；**检查点之后新建的文件不会被删**（删用户文件的风险高于留着）。未跟踪文件超过 3000 个就跳过打点（多半是没忽略 `node_modules`，整体打包会拖死主进程）。
     - **验证没过的检查点会被标出来**：标签后缀「（验证未通过）」—— 用户一眼知道哪份快照是坏状态，回退到上一份即可（检查点与执行-验证-迭代因此合到一处）。
@@ -397,6 +408,7 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **后台唤醒模型**：画面变了以后主进程用 Pi 的 `sendCustomMessage(..., { triggerTurn: true })` 把拼图递给会话，模型自己醒过来接着回话。消息不冒充用户发言（`display: false`，界面上不多一条气泡）。
 - **看屏结果窗**：模型这一轮说完后，弹一个置顶小窗（`src/renderer/peek.html`）显示它看到的那张图与结论，20 秒后自己收起、不抢焦点。设置 › 通用 › 看屏里可以关。朗读用系统自带的 TTS（Windows 是 PowerShell 的 `System.Speech`，macOS 是 `say`，Linux 是 `spd-say`），文本走子进程环境变量，不拼进命令行；默认关。
 - **授权闸门**：画面会随请求发给模型服务商，所以开看屏与 peek 都要过一次 `screen` 授权（智能授权下也问）。
+- **界面元素列举**（2.68.0，`src/main/agent/screen-elements.ts`）：读前台窗口的 UI Automation 元素（名称、控件类型、屏幕坐标），模型在截图里看不清时先定位，再让 cua-driver 去点。借系统自带的 PowerShell 调 UIA（Node 侧没有现成绑定），**不引新依赖**；**只读不点** —— 点击仍归 cua-driver，我们不注入鼠标。读的是本机界面结构，与截图同一性质。
 - **已知边界**：没给桌面捕获权限时 Electron 可能静默给纯黑帧 —— 采集页会探第一帧是不是全黑并如实报出来；Windows 上一般是被遮挡、显示器在休眠或显卡驱动不给权限。
 
 ## 5.2 语音输入
@@ -756,6 +768,8 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 ## 17. 外部生态候选清单（2026-12-08 调研）
 
 口径：GitHub API（未登录，仓库元数据与 README 逐个核实）、npm registry、官方博客。★ 只作当时状态的记录、**不作排序依据**（个别仓库星标异常高）——判断依据是许可与最近推送时间；许可一栏没有明确 SPDX 的，标出来表示只读思路、不抄代码。**清单只记结论与出处，不改代码**；要动手的单独立项。
+
+**2026-12-08 落地情况（2.68.0）**：第 1–3 项都做了 —— 自家 MCP 服务支持 2026-07-28（§2.6）、registry 一键添加与 HTTP 传输（§2.6.1）、裁掉的工具输出进本机索引可查回（§3）。第 4 项的压缩规则与第 5 项的 reflect 一并做了（§3）。第 6 项做了评测的多档 rubric 与干预时机（§3）；第 7 项做的是「用 Windows UI Automation 列前台窗口元素」，**没有接本地 grounding 模型**（§5.1）；第 8 项写进了产品文档与官网提示词。第 9–11 项维持原判：OTel GenAI 不接、`tool_search` 不启用、依赖漂移照旧可做。
 
 ### 建议动手（三项）
 

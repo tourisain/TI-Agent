@@ -1,6 +1,10 @@
-// MCP 页签的可测纯逻辑：args/env 文本解析、表单校验、编辑补丁与状态徽标映射。
-// 视图契约（McpServerView）不携带 command/args/env，编辑表单因此采用"留空保持原值"的部分补丁。
-import type { McpConnectionStatus } from '../../../../../shared/capabilities';
+// MCP 页签的可测纯逻辑：args/env 文本解析、表单校验（两种传输）、编辑补丁与状态徽标映射。
+// 视图契约（McpServerView）不携带 command/args/env/token，编辑表单因此采用"留空保持原值"的部分补丁。
+import type {
+  McpConnectionStatus,
+  McpRegistryEntry,
+  McpTransportType,
+} from '../../../../../shared/capabilities';
 import { t } from '../../../../app/i18n';
 
 export function parseArgsText(text: string): string[] {
@@ -31,52 +35,96 @@ export function parseEnvText(text: string): { env: Record<string, string>; error
 
 export interface McpFormInput {
   name: string;
+  /** 传输方式：stdio 走本地命令，http 走远程地址。 */
+  type: McpTransportType;
   command: string;
   argsText: string;
   envText: string;
+  url: string;
+  token: string;
 }
 
-export type McpFormParsed =
-  | { ok: true; name: string; command: string; args: string[]; env: Record<string, string> }
-  | { ok: false; error: string };
+/** 校验通过后的表单结果：按传输方式只带该方式用得上的字段。 */
+export type McpFormOk =
+  | {
+      ok: true;
+      name: string;
+      type: 'stdio';
+      command: string;
+      args: string[];
+      env: Record<string, string>;
+    }
+  | { ok: true; name: string; type: 'http'; url: string; token: string };
+
+export type McpFormParsed = McpFormOk | { ok: false; error: string };
 
 /**
- * 解析并校验表单：名称非空且不含空白字符；新建时 command 必填（编辑留空 = 保持原值）；
- * env 行必须为 KEY=VALUE。出错时返回可直接展示的错误文案。
+ * 远程地址：必须 https；本机回环允许 http（自签的本地服务常见，明文发到公网不行）。
+ * 规则与主进程一致，界面先拦一道，少一次 IPC 往返。地址没问题返回 null，有问题返回错误文案。
  */
-export function parseMcpForm(
-  input: McpFormInput,
-  options: { commandRequired: boolean },
-): McpFormParsed {
+function parseMcpUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return t('settings.mcpUrlInvalid', '地址格式不对');
+  }
+  const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname);
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback))
+    return t('settings.mcpUrlNotHttps', '远程 MCP 服务器必须用 https 地址（本机回环可以用 http）');
+  return null;
+}
+
+/**
+ * 解析并校验表单：名称非空且不含空白字符；按传输方式校验连接配置
+ * （stdio 要 command，http 要 https 地址）；env 行必须为 KEY=VALUE。
+ * 新建时必填项不能留空，编辑留空 = 保持原值。出错时返回可直接展示的错误文案。
+ */
+export function parseMcpForm(input: McpFormInput, options: { create: boolean }): McpFormParsed {
   const name = input.name.trim();
   if (!name) return { ok: false, error: t('auto.e8365416', '名称不能为空') };
   if (/\s/.test(name)) return { ok: false, error: t('auto.01c1d7ac', '名称不能包含空格') };
+  if (input.type === 'http') {
+    const url = input.url.trim();
+    if (!url) {
+      // 编辑时地址已回填，留空 = 保持原值；新建时地址必填。
+      if (options.create)
+        return { ok: false, error: t('settings.mcpUrlRequired', '远程 MCP 服务器要填地址') };
+      return { ok: true, name, type: 'http', url: '', token: input.token.trim() };
+    }
+    const invalid = parseMcpUrl(url);
+    if (invalid) return { ok: false, error: invalid };
+    return { ok: true, name, type: 'http', url, token: input.token.trim() };
+  }
   const command = input.command.trim();
-  if (!command && options.commandRequired)
+  if (!command && options.create)
     return { ok: false, error: t('auto.b3e03ae6', 'command 不能为空') };
   const { env, error } = parseEnvText(input.envText);
   if (error) return { ok: false, error };
-  return { ok: true, name, command, args: parseArgsText(input.argsText), env };
+  return { ok: true, name, type: 'stdio', command, args: parseArgsText(input.argsText), env };
 }
 
 export interface McpUpdatePatch {
   name: string;
+  type?: McpTransportType;
   command?: string;
   args?: string[];
   env?: Record<string, string>;
+  url?: string;
+  token?: string;
 }
 
-/** 编辑表单 → updateMcpServer 补丁：command/args/env 留空即不发送（保持原值）。 */
-export function mcpUpdatePatch(parsed: {
-  name: string;
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-}): McpUpdatePatch {
-  const patch: McpUpdatePatch = { name: parsed.name };
-  if (parsed.command) patch.command = parsed.command;
-  if (parsed.args.length > 0) patch.args = parsed.args;
-  if (Object.keys(parsed.env).length > 0) patch.env = parsed.env;
+/** 编辑表单 → updateMcpServer 补丁：留空的字段不进补丁（保持原值）；传输方式是二选一，总要带上。 */
+export function mcpUpdatePatch(parsed: McpFormOk): McpUpdatePatch {
+  const patch: McpUpdatePatch = { name: parsed.name, type: parsed.type };
+  if (parsed.type === 'stdio') {
+    if (parsed.command) patch.command = parsed.command;
+    if (parsed.args.length > 0) patch.args = parsed.args;
+    if (Object.keys(parsed.env).length > 0) patch.env = parsed.env;
+  } else {
+    if (parsed.url) patch.url = parsed.url;
+    if (parsed.token) patch.token = parsed.token;
+  }
   return patch;
 }
 
@@ -139,19 +187,42 @@ export const MCP_PRESETS = (): McpPreset[] => [
 ];
 
 /** 预置 → 表单文本：参数每行一个，环境变量每行 KEY=VALUE。 */
-export function presetToForm(preset: McpPreset): {
-  name: string;
-  command: string;
-  argsText: string;
-  envText: string;
-} {
+export function presetToForm(preset: McpPreset): McpFormInput {
   return {
     name: preset.name,
+    type: 'stdio',
     command: preset.command,
     argsText: preset.args.join('\n'),
     envText: Object.entries(preset.env)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n'),
+    url: '',
+    token: '',
+  };
+}
+
+/**
+ * registry 条目 → addMcpServer 配置：required 的环境变量给空串占位（值要用户自己填），
+ * 非 required 的不给 —— 目录里列的可选变量填错了反而起不来。
+ */
+export function registryEntryConfig(entry: McpRegistryEntry): {
+  name: string;
+  type: McpTransportType;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+} {
+  if (entry.type === 'http')
+    return { name: entry.suggestedName, type: 'http', url: entry.url ?? '' };
+  const env: Record<string, string> = {};
+  for (const item of entry.env ?? []) if (item.required) env[item.name] = '';
+  return {
+    name: entry.suggestedName,
+    type: 'stdio',
+    command: entry.command ?? '',
+    args: entry.args ?? [],
+    env,
   };
 }
 
