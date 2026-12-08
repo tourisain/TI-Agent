@@ -146,7 +146,6 @@ async function getJson(url: string): Promise<unknown> {
   return response.json();
 }
 
-
 /**
  * 取一个文件的正文：走 contents API（base64），不走 raw.githubusercontent.com。
  *
@@ -154,9 +153,10 @@ async function getJson(url: string): Promise<unknown> {
  * 而 api.github.com 通 —— 同一套域名策略下只有 API 可用，所以别把 raw 当默认。
  */
 async function getFileText(repo: string, path: string): Promise<string> {
-  const body = (await getJson(
-    'https://api.github.com/repos/' + repo + '/contents/' + path,
-  )) as { content?: string; encoding?: string };
+  const body = (await getJson('https://api.github.com/repos/' + repo + '/contents/' + path)) as {
+    content?: string;
+    encoding?: string;
+  };
   if (!body.content || body.encoding !== 'base64') throw new Error('返回内容不是 base64');
   const text = Buffer.from(body.content, 'base64').toString('utf8');
   if (text.length > MAX_FILE_BYTES) throw new Error('文件过大');
