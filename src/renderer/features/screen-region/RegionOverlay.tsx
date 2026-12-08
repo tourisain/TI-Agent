@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Brush, Check, Eraser, RectangleHorizontal, RotateCcw, Undo2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { LOUPE_SIZE, LOUPE_ZOOM, loupeBox, loupeSource, pixelAt, toHex } from './loupe';
 import { useI18n } from '../../app/i18n';
 
 type MarkColor = 'red' | 'yellow' | 'blue';
@@ -157,6 +158,32 @@ export function RegionOverlay() {
   const imageRef = useRef<HTMLImageElement | null>(null);
   const regionRef = useRef<Rect | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  // 取样画布只建一次：每次截图换一张图时按 image 内容判断是否要重建。
+  const sampleRef = useRef<HTMLCanvasElement | null>(null);
+  const sampleKeyRef = useRef<string | null>(null);
+  const [hover, setHover] = useState<Point | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+
+  /** 光标那一像素的颜色；图还没 decode 完就返回 null（下次移动再试）。 */
+  const sampleImageAt = (point: Point): string | null => {
+    const image = imageRef.current;
+    if (!shot || !image || !image.complete) return null;
+    if (!sampleRef.current || sampleKeyRef.current !== shot.image) {
+      const canvas = document.createElement('canvas');
+      canvas.width = shot.imageWidth;
+      canvas.height = shot.imageHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) return null;
+      context.drawImage(image, 0, 0);
+      sampleRef.current = canvas;
+      sampleKeyRef.current = shot.image;
+    }
+    const context = sampleRef.current.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    const pixel = pixelAt(point, shot.scale, shot.imageWidth, shot.imageHeight);
+    const data = context.getImageData(pixel.x, pixel.y, 1, 1).data;
+    return toHex(data[0] ?? 0, data[1] ?? 0, data[2] ?? 0);
+  };
 
   const updateRegion = (next: Rect | null) => {
     regionRef.current = next;
@@ -196,12 +223,45 @@ export function RegionOverlay() {
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    // 放大镜画在最后，压在所有内容之上：光标处放大，同时给出准星下的颜色。
+    const drawLoupe = () => {
+      const sample = sampleRef.current;
+      if (!hover || !shot || !sample) return;
+      const box = loupeBox(hover, LOUPE_SIZE, width, height);
+      const source = loupeSource(hover, shot.scale, LOUPE_ZOOM, LOUPE_SIZE);
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillRect(box.x - 2, box.y - 2, box.size + 4, box.size + 4);
+      ctx.drawImage(
+        sample,
+        source.sx,
+        source.sy,
+        source.sw,
+        source.sh,
+        box.x,
+        box.y,
+        box.size,
+        box.size,
+      );
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.size - 1, box.size - 1);
+      // 十字准星落在正被放大的那个像素上。
+      ctx.beginPath();
+      ctx.moveTo(box.x + box.size / 2, box.y);
+      ctx.lineTo(box.x + box.size / 2, box.y + box.size);
+      ctx.moveTo(box.x, box.y + box.size / 2);
+      ctx.lineTo(box.x + box.size, box.y + box.size / 2);
+      ctx.stroke();
+      ctx.imageSmoothingEnabled = true;
+    };
     const current = region;
     // 还没框选时也要压一层淡暗色：否则覆盖层显示的画面和真实屏幕一模一样，
     // 用户点完截图按钮看不出任何变化，会以为功能没反应。
     if (!current) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
       ctx.fillRect(0, 0, width, height);
+      drawLoupe();
       return;
     }
     // 选区外压暗：框住的地方一眼就清楚。
@@ -234,7 +294,8 @@ export function RegionOverlay() {
     drawMarks(ctx, marks);
     if (draft) drawMarks(ctx, [draft]);
     ctx.restore();
-  }, [region, marks, draft]);
+    drawLoupe();
+  }, [region, marks, draft, hover, shot]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const point = { x: event.clientX, y: event.clientY };
@@ -262,9 +323,13 @@ export function RegionOverlay() {
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const point = { x: event.clientX, y: event.clientY };
+    // 没在拖拽时也跟一下光标：放大镜与取色就靠这条路径。
+    setHover(point);
+    const hex = sampleImageAt(point);
+    if (hex) setPicked(hex);
     const drag = dragRef.current;
     if (!drag) return;
-    const point = { x: event.clientX, y: event.clientY };
     drag.last = point;
     if (drag.kind === 'select') {
       updateRegion(normalize(drag.start, point));
@@ -355,6 +420,22 @@ export function RegionOverlay() {
         ref={canvasRef}
         style={{ touchAction: 'none' }}
       />
+      {picked ? (
+        <div className="absolute right-4 top-6">
+          <button
+            className="pointer-events-auto flex items-center gap-1.5 rounded-card bg-surface/95 px-2 py-1 text-ink shadow-raised"
+            onClick={() => void navigator.clipboard.writeText(picked)}
+            title={t('screenRegion.copyColor', '复制颜色 {{0}}', { 0: picked })}
+            type="button"
+          >
+            <span
+              className="size-3.5 rounded-full border border-line"
+              style={{ background: picked }}
+            />
+            <span className="font-mono text-2xs">{picked}</span>
+          </button>
+        </div>
+      ) : null}
       <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center px-4">
         <p className="rounded-card bg-surface/95 px-3 py-1.5 text-13 text-ink shadow-raised">
           {region
