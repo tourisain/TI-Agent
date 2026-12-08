@@ -102,7 +102,9 @@ export const EXTRACT_SCRIPT = `(() => {
 export function clickScript(index: number): string {
   return `(() => {
   // 先按注册表取：阴影里的元素 document.querySelector 看不到。
-  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
+  // 注册表是上一轮 read 的快照：节点被框架换掉（isConnected 为假）就回落到 querySelector。
+  const cached = (window.__tiAgentEls || [])[${index}];
+  const el = cached && cached.isConnected ? cached : document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   el.scrollIntoView?.({ block: 'center' });
   el.click();
@@ -119,7 +121,9 @@ export type FillStatus = 'filled' | 'not-found' | 'not-editable' | 'no-option' |
 export function fillScript(index: number, text: string): string {
   return `(() => {
   // 先按注册表取：阴影里的元素 document.querySelector 看不到。
-  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
+  // 注册表是上一轮 read 的快照：节点被框架换掉（isConnected 为假）就回落到 querySelector。
+  const cached = (window.__tiAgentEls || [])[${index}];
+  const el = cached && cached.isConnected ? cached : document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   const value = ${literal(text)};
   const tag = el.tagName.toLowerCase();
@@ -147,7 +151,9 @@ export function fillScript(index: number, text: string): string {
 export function focusScript(index: number): string {
   return `(() => {
   // 先按注册表取：阴影里的元素 document.querySelector 看不到。
-  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
+  // 注册表是上一轮 read 的快照：节点被框架换掉（isConnected 为假）就回落到 querySelector。
+  const cached = (window.__tiAgentEls || [])[${index}];
+  const el = cached && cached.isConnected ? cached : document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   el.focus();
   // 阴影里的元素是 shadowRoot 的 activeElement，不是 document 的。
@@ -194,12 +200,9 @@ export function waitScript(condition: WaitCondition, timeoutMs: number): string 
   };
   // 开放 shadow root 里也要找：组件库把内容藏在里面，document.querySelector 看不进去。
   const deepFind = (root, sel) => {
-    try {
-      const hit = root.querySelector(sel);
-      if (hit) return hit;
-    } catch {
-      return null;
-    }
+    // 选择器写错要当场抛出去（调用方会报「选择器要写合法 CSS」），不能吞成「没等到」。
+    const hit = root.querySelector(sel);
+    if (hit) return hit;
     for (const el of root.querySelectorAll('*'))
       if (el.shadowRoot) {
         const found = deepFind(el.shadowRoot, sel);
@@ -239,11 +242,18 @@ export function waitScript(condition: WaitCondition, timeoutMs: number): string 
 export function settleScript(timeoutMs: number): string {
   return `(async () => {
   const deadline = Date.now() + ${timeoutMs};
+  const shadowTextLength = () => {
+    let length = 0;
+    for (const el of document.querySelectorAll('*'))
+      if (el.shadowRoot) length += (el.shadowRoot.textContent || '').length;
+    return length;
+  };
   const signature = () => [
     location.href,
     document.readyState,
     document.querySelectorAll('[data-ti-agent]').length,
     (document.body && (document.body.innerText || document.body.textContent || '').length) || 0,
+    shadowTextLength(),
   ].join('|');
   let last = signature();
   while (Date.now() < deadline) {

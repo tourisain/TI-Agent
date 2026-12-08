@@ -242,6 +242,41 @@ describe('阴影 DOM（开放的 shadow root）', () => {
     );
   });
 
+  it('注册表里的节点被框架换掉时如实说找不到，不去点已脱离的旧节点', () => {
+    setup('<button id="b">按钮</button>');
+    const page = run<{ elements: { index: number }[] }>(EXTRACT_SCRIPT);
+    const old = document.querySelector('#b')!;
+    old.remove();
+    let clicked = false;
+    old.addEventListener('click', () => {
+      clicked = true;
+    });
+    expect(run<string>(clickScript(page.elements[0]!.index))).toBe('not-found');
+    expect(clicked).toBe(false);
+  });
+
+  it('只改阴影里的内容也算「页面还在动」', async () => {
+    setup('');
+    const root = shadowHost('open', '<p id="t">x</p>');
+    let size = 1;
+    const timer = setInterval(() => {
+      size += 4;
+      root.querySelector('#t')!.textContent = 'x'.repeat(size);
+    }, 30);
+    try {
+      expect(await run<Promise<string>>(settleScript(400))).toBe('timeout');
+    } finally {
+      clearInterval(timer);
+    }
+  });
+
+  it('选择器写错要报错，不能等到超时再说没出现', async () => {
+    setup('<div></div>');
+    await expect(
+      run<Promise<string>>(waitScript({ kind: 'selector', value: '##bad' }, 300)),
+    ).rejects.toThrow();
+  });
+
   it('闭合的 shadow root 拿不到：如实说找不到（已知上限）', () => {
     setup('');
     shadowHost('closed', '<button>闭合里</button>');
