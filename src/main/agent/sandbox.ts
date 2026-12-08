@@ -20,6 +20,7 @@ import { editFailureHints } from './edit-hints';
 import { createPatchTool } from './patch-tool';
 import { checkCommand, checkCommandUrls, checkPath, type PathDecision } from './permissions';
 import { confirmAction } from './approval';
+import { COMMAND_HARD_LIMIT_SECONDS, createCommandJobsTool, runWithHandoff } from './command-jobs';
 import type { SandboxTier } from '../../shared/permissions';
 import { describePathProblems, precheck as precheckFile } from './syntax-check';
 import { countGap } from './session-stats';
@@ -177,16 +178,37 @@ export function sandboxBashOperations(
       }
       const timeout = effectiveTimeout(options.timeout);
       try {
-        const result = await runCommand(base, context, command, cwd, options, timeout);
+        // 前台最多等 timeout 秒：到点不再杀进程，而是转后台接着跑，跑完把结果发回会话。
+        // 进程寿命另有硬上限（内核要在启动时就知道这个数）。
+        const result = await runWithHandoff({
+          sessionId: context.sessionId ?? null,
+          command: target,
+          cwd,
+          timeoutSeconds: timeout,
+          signal: options.signal,
+          forward: options.onData,
+          exec: ({ onData, signal }) =>
+            runCommand(
+              base,
+              context,
+              command,
+              cwd,
+              { ...options, onData, signal },
+              COMMAND_HARD_LIMIT_SECONDS,
+            ),
+        });
         auditWrite({
           sessionId: context.sessionId ?? null,
           tool: 'bash',
           target,
           allowed: true,
           exitCode: result.exitCode ?? undefined,
+          reason: result.jobId
+            ? `超过 ${timeout} 秒未结束，已转后台任务 #${result.jobId}`
+            : undefined,
           durationMs: Date.now() - started,
         });
-        return result;
+        return { exitCode: result.exitCode };
       } catch (error) {
         auditWrite({
           sessionId: context.sessionId ?? null,
@@ -555,5 +577,7 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
     pi.createLsToolDefinition(context.cwd) as unknown as ToolDefinition,
     context,
   );
-  return [bash, read, write, edit, patch, grep, find, ls] as unknown as ToolDefinition[];
+  // 长命令转后台之后要能查、能停：任务表本身在主进程里，工具只做读写。
+  const jobs = createCommandJobsTool(context.sessionId ?? null);
+  return [bash, read, write, edit, patch, grep, find, ls, jobs] as unknown as ToolDefinition[];
 }

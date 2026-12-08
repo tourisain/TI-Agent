@@ -169,6 +169,8 @@ describe('本地会话环境', () => {
       'apply_patch',
       'bash',
       'browser_use',
+      // 长命令转后台之后的任务表。
+      'command_jobs',
       'edit',
       'env_probe',
       'find',
