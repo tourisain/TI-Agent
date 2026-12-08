@@ -1130,3 +1130,19 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 ### 28.3 界面（`src/renderer/features/tasks/TasksView.tsx`）
 
 卡片新增「立即运行」「查看结果」两个图标按钮；点任务名就地改名（Enter 提交、Esc 取消）；底部显示最近 3 次执行的 ✓/✗。查看结果走既有的 `useNavigationStore.openChat(sessionId, projectId)`，不新造导航通道。
+
+## 29. 待做：分叉会话的现成 API（已核实，未接线）
+
+Pi 的 `SessionManager` 已经提供分叉能力，不需要自己搬 JSONL：
+
+- `createBranchedSession(leafId): string | undefined` —— 「只保留从根到指定 leaf 的那条链」，写成一个**新的会话文件**并返回路径。原文件不动，所以分叉天然安全。
+- `branch(id)` / `resetLeaf()` —— 只移动 leaf 指针，不删条目；在同一个文件里改分支时用这两个。
+- `getEntries()` / `getTree()` / `getLeafId()` —— 列条目与当前 leaf，分叉点（任意历史轮次）就是某个 entry 的 id。
+
+接线还差三步，都在我们这侧：
+
+1. 会话索引里按新文件路径插一行（对照 `newSession()` 的插入逻辑，cwd/projectId 与原会话一致）。
+2. IPC + 界面入口：消息列表支持「从这里分叉」，运行中分叉要先确认（运行中的 manager 正在追加条目）。
+3. 分叉后不能复用原会话的内联图片暂存：附件按新 sessionId 重新引用。
+
+**为什么这轮没接线**：改的是会话历史（最贵的数据），在没跑通「分叉后能继续对话且原会话完好」之前不落地。
