@@ -4,7 +4,16 @@
 // 纯字符串/字节实现：renderer 也要用，不能引 node:path / Buffer。
 
 export type FileFormat =
-  'markdown' | 'text' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'pptx' | 'excalidraw' | 'binary';
+  | 'markdown'
+  | 'text'
+  | 'pdf'
+  | 'image'
+  | 'video'
+  | 'docx'
+  | 'xlsx'
+  | 'pptx'
+  | 'excalidraw'
+  | 'binary';
 
 /** 编辑上限（与 GitHub 网页端不再渲染的阈值同量级）：再大的文本交给外部编辑器更合适。 */
 export const TEXT_EDIT_MAX_BYTES = 1024 * 1024;
@@ -23,6 +32,12 @@ const imageMime: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
+// 能直接播的视频容器：Electron 的 <video> 认这两家，其余（mkv/avi）交给外部播放器。
+const videoMime: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
 const byExtension: Record<string, FileFormat> = {
   '.md': 'markdown',
   '.markdown': 'markdown',
@@ -34,6 +49,7 @@ const byExtension: Record<string, FileFormat> = {
   '.excalidraw': 'excalidraw',
   // svg 是文本，但用户打开它几乎总是想看图；图片插入与资源协议也按图片处理。
   ...Object.fromEntries(Object.keys(imageMime).map((ext) => [ext, 'image' as const])),
+  ...Object.fromEntries(Object.keys(videoMime).map((ext) => [ext, 'video' as const])),
 };
 
 /** 取扩展名（小写，含点）；`.env` 这类点开头的文件名没有扩展名。 */
@@ -45,6 +61,11 @@ export function extensionOf(name: string): string {
 
 export function imageMimeOf(name: string): string | undefined {
   return imageMime[extensionOf(name)];
+}
+
+/** 视频容器对应的 MIME；不是能直接播的容器就返回 undefined。 */
+export function videoMimeOf(name: string): string | undefined {
+  return videoMime[extensionOf(name)];
 }
 
 /** 只凭名字能确定的专用格式；返回 null 表示要看内容才知道是文本还是二进制。 */

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import hljs from 'highlight.js/lib/common';
 import { LoaderCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { videoMimeOf } from '../../../shared/files';
 
 /**
  * Markdown 渲染的体积闸门（按字符数算，够用且不必在渲染层算字节）。
@@ -41,6 +42,7 @@ export type PreviewBranch =
   | 'html'
   | 'pdf'
   | 'image'
+  | 'video'
   | 'docx'
   | 'xlsx'
   | 'pptx'
@@ -55,6 +57,7 @@ export function previewBranchOf(doc: LoadedDocument): PreviewBranch {
     format === 'html' ||
     format === 'pdf' ||
     format === 'image' ||
+    format === 'video' ||
     format === 'docx' ||
     format === 'xlsx' ||
     format === 'pptx' ||
@@ -158,7 +161,10 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       return;
     }
     const url = URL.createObjectURL(
-      new Blob([new Uint8Array(content.bytes)], { type: content.mime }),
+      // 视频的 MIME 由扩展名补上：主进程给不出时，没有 type 的 blob 是放不出来的。
+      new Blob([new Uint8Array(content.bytes)], {
+        type: content.mime ?? videoMimeOf(content.title) ?? '',
+      }),
     );
     setBlobUrl(url);
     return () => URL.revokeObjectURL(url);
@@ -279,6 +285,15 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       {branch === 'image' && (
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {blobUrl && <img src={blobUrl} alt={content.title} className="max-w-full" />}
+        </div>
+      )}
+      {branch === 'video' && (
+        <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-black p-4">
+          {blobUrl ? (
+            <video className="max-h-full max-w-full" controls src={blobUrl} />
+          ) : (
+            <p className="text-13 text-ink-3">{t('preview.preparing', '正在准备预览…')}</p>
+          )}
         </div>
       )}
       {branch === 'excalidraw' && (
