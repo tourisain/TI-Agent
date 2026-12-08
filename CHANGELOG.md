@@ -15,6 +15,7 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 ## Unreleased
 
+- **Computer Use 首装带上哈希与签名校验了**：不再让用户把远程脚本直接喂给 PowerShell。新增 `computer_use_setup` 工具（status / install / uninstall）：安装前先弹授权卡片，写明下载地址、钉死的版本与 SHA-256、要验的发布者；下载后先比哈希、再验可执行文件签名（Windows 要求 Authenticode 主体是 `Cua AI, Inc.`，macOS 走 `codesign`），两道都对得上才装进 `userData/cua-driver/<版本>`，对不上就丢弃并说清是哪一步没过。装好返回可执行文件路径，用它加一个 `cua-driver mcp` 的本地命令服务器即可；卸载只删应用自己装的那一份。没有钉死产物的平台（例如 32 位 Windows）不自动装，如实说不支持。
 - **可以接上本机 Chrome 了**：`browser_use` 新增 `external` 动作 —— 用专用配置目录（`userData/chrome-profile`）启动本机 Chrome 并通过 CDP 驱动它，之后读页面、点击、填字、上传、按键、截图都作用在那个真实窗口上（WebSocket 用运行时自带能力，不引新依赖）；`close` 只断开连接、不关用户的浏览器。第一次用得在那个窗口里登录一次，登录态与装的扩展都留在专用配置里 —— Chrome 136 起不允许在默认配置上开调试端口，所以没有碰用户平时的 Chrome。没装 Chrome 时会说清怎么装，也可以用 `TI_AGENT_CHROME` 指定路径。
 - **长命令不再被杀在超时上**：bash 命令在前台等满超时（默认 120 秒）还没结束时，不再把整棵进程树杀掉，而是转到后台继续跑 —— 工具结果里给出任务号与已经收到的输出，并说明退出码不再代表这条命令。跑完自动把退出码与最后一段输出发回会话（与看屏唤醒同一条路：不冒充用户发言，但会真的开一轮接着干）。新增 `command_jobs` 工具：列出本会话的后台任务、取某个任务的输出、停掉它。转后台的进程寿命另有 1 小时硬上限，退出应用时一并清理。
 - **浏览器能上传文件、能按组合键了**：新增 `upload` 动作，把本机文件挂到页面的上传框（走 `DOM.setFileInputFiles`，挂完读回文件名确认，隐藏的 `input type=file`——自定义上传按钮背后那一层——也进元素清单）。上传是把本机内容交给网站，所以每次都先弹授权卡片、写明哪个文件发到哪里。`press` 改走 `Input.dispatchKeyEvent`，`Control+A`、`Shift+Tab` 这类组合键在页面里拿到正确的 `key`/`code`/`ctrlKey`，全选与切焦点真的生效；`Enter` 仍带回车字符，表单能提交。
