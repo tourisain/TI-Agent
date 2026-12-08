@@ -82,7 +82,10 @@ export const EXTRACT_SCRIPT = `(() => {
   };
   const all = [];
   collect(document, all);
-  const nodes = all.filter(visible).slice(0, 120);
+  // 隐藏的 <input type="file"> 也留下：自定义上传按钮背后就是它，看不见但上传要按编号用它。
+  const nodes = all
+    .filter((el) => visible(el) || (el.tagName === 'INPUT' && el.type === 'file'))
+    .slice(0, 120);
   // 编号 → 元素的注册表：阴影里的元素 document.querySelector 找不到，点/填/聚焦都按它取。
   window.__tiAgentEls = nodes;
   const elements = nodes.map((el, index) => {
@@ -160,6 +163,20 @@ export function focusScript(index: number): string {
   const root = el.getRootNode();
   const active = (root && root.activeElement) || document.activeElement;
   return active === el ? 'focused' : 'not-focusable';
+})()`;
+}
+
+/** 上传要找的是文件框本身：把它的句柄交给 CDP 挂文件。
+ *  返回元素，或 not-found / not-file-input 两种状态字符串。 */
+export function uploadTargetScript(index: number): string {
+  return `(() => {
+  // 先按注册表取：阴影里的元素 document.querySelector 看不到。
+  // 注册表是上一轮 read 的快照：节点被框架换掉（isConnected 为假）就回落到 querySelector。
+  const cached = (window.__tiAgentEls || [])[${index}];
+  const el = cached && cached.isConnected ? cached : document.querySelector('[data-ti-agent="${index}"]');
+  if (!el) return 'not-found';
+  if (el.tagName !== 'INPUT' || el.type !== 'file') return 'not-file-input';
+  return el;
 })()`;
 }
 

@@ -9,6 +9,7 @@ import {
   focusScript,
   literal,
   settleScript,
+  uploadTargetScript,
   waitScript,
 } from '../shared/browser-page';
 
@@ -290,5 +291,30 @@ describe('字面量转义', () => {
   it('U+2028/2029 被转义（它们在 JS 字符串里非法）', () => {
     expect(literal('a b')).toContain('\\u2028');
     expect(literal('a b')).toContain('\\u2029');
+  });
+});
+
+describe('上传目标', () => {
+  it('按编号拿到文件框本身，开放的 shadow root 里的也能拿到', () => {
+    setup('<input type="file" id="f" /><input type="text" id="t" />');
+    shadowHost('open', '<input type="file" id="inner" />');
+    const page = run<{ elements: { index: number; kind: string }[] }>(EXTRACT_SCRIPT);
+    const files = page.elements.filter((element) => element.kind === 'file');
+    expect(files).toHaveLength(2);
+    expect(run<HTMLInputElement>(uploadTargetScript(files[0]!.index)).id).toBe('f');
+    expect(run<HTMLInputElement>(uploadTargetScript(files[1]!.index)).id).toBe('inner');
+  });
+
+  it('文件框被判成不可见时也留在清单里（自定义上传按钮背后就是它）', () => {
+    setup('<input type="file" aria-hidden="true" /><button>提交</button>');
+    const page = run<{ elements: { kind: string }[] }>(EXTRACT_SCRIPT);
+    expect(page.elements.map((element) => element.kind)).toContain('file');
+  });
+
+  it('不是文件框、编号不存在时只说状态，不返回元素', () => {
+    setup('<input type="text" id="t" />');
+    const page = run<{ elements: { index: number }[] }>(EXTRACT_SCRIPT);
+    expect(run<string>(uploadTargetScript(page.elements[0]!.index))).toBe('not-file-input');
+    expect(run<string>(uploadTargetScript(99))).toBe('not-found');
   });
 });

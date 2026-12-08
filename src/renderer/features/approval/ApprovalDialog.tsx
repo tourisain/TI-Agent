@@ -13,6 +13,7 @@ function titleOf(kind: ApprovalRequest['kind']): string {
   if (kind === 'bash') return t('auto.68520e05', 'AI 要执行一条命令');
   if (kind === 'write') return t('auto.bba0832f', 'AI 要写入一个文件');
   if (kind === 'screen') return t('auto.7d4b18a2', 'AI 要截取屏幕');
+  if (kind === 'upload') return t('auto.5e2b7c41', 'AI 要把一个文件上传到网页');
   return t('auto.74d58761', 'AI 要修改一个文件');
 }
 

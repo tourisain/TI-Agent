@@ -9,7 +9,8 @@
  * 编号靠往元素上写一个标记属性实现（`data-ti-agent`），页面挪了也不会点错人。
  */
 import { BrowserWindow, WebContentsView, app, ipcMain, nativeImage, shell } from 'electron';
-import { join } from 'node:path';
+import { statSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
 import { offlineMode } from './offline';
@@ -22,6 +23,7 @@ import {
   fillScript,
   focusScript,
   settleScript,
+  uploadTargetScript,
   waitScript,
   type BrowserPage,
   type FillStatus,
@@ -145,6 +147,9 @@ function ensureWindow(): BrowserWindow {
   view.setBounds(viewBounds());
   window.on('resize', () => view?.setBounds(viewBounds()));
   window.on('closed', () => {
+    // 调试通道挂在这个页面上（上传与组合键走它）：窗口没了就脱开，别留着。
+    if (view && !view.webContents.isDestroyed() && view.webContents.debugger.isAttached())
+      view.webContents.debugger.detach();
     window = null;
     view = null;
   });
@@ -300,29 +305,117 @@ export function describePage(page: BrowserPage): string {
   ].join('\n\n');
 }
 
-/** 按键名 → Electron 的输入事件。 */
-function sendKey(contents: Electron.WebContents, key: string): void {
-  const special = new Set([
-    'Enter',
-    'Tab',
-    'Escape',
-    'Backspace',
-    'Delete',
-    'ArrowUp',
-    'ArrowDown',
-    'ArrowLeft',
-    'ArrowRight',
-    'Space',
-  ]);
-  if (special.has(key)) {
-    contents.sendInputEvent({ type: 'keyDown', keyCode: key });
-    contents.sendInputEvent({ type: 'keyUp', keyCode: key });
-    return;
+/** 一次按键的 CDP 描述：key / code / 虚拟键码 / 修饰键都给全，
+ *  页面里 e.key、e.code、e.ctrlKey 才与真键盘一致。 */
+export interface KeySpec {
+  key: string;
+  code: string;
+  keyCode: number;
+  /** CDP 位掩码：Alt 1、Ctrl 2、Meta 4、Shift 8。 */
+  modifiers: number;
+  /** 要插入的字符；组合键不给（否则 Ctrl+A 会同时打出一个 a）。 */
+  text?: string;
+}
+
+/** 特殊键：DOM key、DOM code、Windows 虚拟键码、要插入的字符。 */
+const SPECIAL_KEYS: Record<string, [key: string, code: string, keyCode: number, text?: string]> = {
+  enter: ['Enter', 'Enter', 13, '\r'],
+  tab: ['Tab', 'Tab', 9],
+  escape: ['Escape', 'Escape', 27],
+  backspace: ['Backspace', 'Backspace', 8],
+  delete: ['Delete', 'Delete', 46],
+  arrowup: ['ArrowUp', 'ArrowUp', 38],
+  arrowdown: ['ArrowDown', 'ArrowDown', 40],
+  arrowleft: ['ArrowLeft', 'ArrowLeft', 37],
+  arrowright: ['ArrowRight', 'ArrowRight', 39],
+  space: [' ', 'Space', 32, ' '],
+  home: ['Home', 'Home', 36],
+  end: ['End', 'End', 35],
+  pageup: ['PageUp', 'PageUp', 33],
+  pagedown: ['PageDown', 'PageDown', 34],
+  insert: ['Insert', 'Insert', 45],
+};
+
+/** 修饰键别名 → CDP 位掩码。 */
+const MODIFIERS: Record<string, number> = {
+  ctrl: 2,
+  control: 2,
+  shift: 8,
+  alt: 1,
+  option: 1,
+  meta: 4,
+  cmd: 4,
+  command: 4,
+  win: 4,
+  super: 4,
+};
+
+/** 把「Control+Shift+A」翻成能发出去的按键；认不出的键名返回 null（不静默退化成「只打一个字符」）。 */
+export function keySpec(input: string): KeySpec | null {
+  const parts = input.split('+').map((part) => part.trim());
+  const name = parts.pop() ?? '';
+  // 键名本身为空（比如只给了「+」）：按住加号这种极少见，交给 type 去写字符。
+  if (!name) return null;
+  let modifiers = 0;
+  for (const part of parts) {
+    const bit = MODIFIERS[part.toLowerCase()];
+    // 认不出的修饰键要报错：静默忽略会把 Control+X 悄悄变成只打一个 x。
+    if (!bit) return null;
+    modifiers |= bit;
   }
-  // 普通字符：逐字敲进去。
-  for (const character of key) {
-    contents.sendInputEvent({ type: 'char', keyCode: character });
+  const special = SPECIAL_KEYS[name.toLowerCase()];
+  if (special) {
+    const [key, code, keyCode, text] = special;
+    // 组合键不插字符：Ctrl+Enter 不该顺手把回车打进去。
+    return { key, code, keyCode, modifiers, text: modifiers & 7 ? undefined : text };
   }
+  if (name.length !== 1) return null;
+  const letter = /[a-z]/i.test(name);
+  const shifted = Boolean(modifiers & 8) && letter;
+  const key = shifted ? name.toUpperCase() : name;
+  return {
+    key,
+    code: letter ? 'Key' + key.toUpperCase() : /[0-9]/.test(name) ? 'Digit' + name : '',
+    keyCode: /[ -~]/.test(name) ? name.toUpperCase().charCodeAt(0) : 0,
+    modifiers,
+    // shortcut: 只翻字母大小写；Shift+1 这种要打出 ! 的组合请直接用 type 写字符。
+    text: modifiers & 7 ? undefined : key,
+  };
+}
+
+/** 页面里的 CDP 会话：上传与组合键只有这条通道能走，Electron 没有等价 API。
+ *  shortcut: 挂着调试器期间这个页面不进 BFCache；关窗时脱开。 */
+async function pageDebugger(contents: Electron.WebContents): Promise<Electron.Debugger> {
+  const session = contents.debugger;
+  if (session.isAttached()) return session;
+  try {
+    session.attach('1.3');
+  } catch (error) {
+    throw new Error(
+      `打不开页面的调试通道：${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  return session;
+}
+
+/** 发按键：sendInputEvent 只认键名，带修饰键的组合键页面收不到。 */
+async function pressKey(contents: Electron.WebContents, spec: KeySpec): Promise<void> {
+  const session = await pageDebugger(contents);
+  const base = {
+    key: spec.key,
+    code: spec.code,
+    windowsVirtualKeyCode: spec.keyCode,
+    nativeVirtualKeyCode: spec.keyCode,
+    modifiers: spec.modifiers,
+  };
+  // 要插字符就走 keyDown（Chromium 按 text 插字），否则 rawKeyDown（只触发默认行为，不插字）。
+  await session.sendCommand(
+    'Input.dispatchKeyEvent',
+    spec.text === undefined
+      ? { type: 'rawKeyDown', ...base }
+      : { type: 'keyDown', ...base, text: spec.text, unmodifiedText: spec.text },
+  );
+  await session.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
 /** 填字没成时说清楚是哪一种：不是所有失败都等于「找不到元素」。 */
@@ -341,9 +434,11 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
     name: 'browser_use',
     label: 'browser_use',
     description:
-      '内置浏览器：打开网页、读页面、点按钮、填输入框、按键、截图。' +
+      '内置浏览器：打开网页、读页面、点按钮、填输入框、上传文件、按键、截图。' +
       '动作：open 打开网址；read 读页面（正文 + 可交互元素清单，元素带编号）；' +
-      'click 点某个编号（点完自动等页面安静）；type 往某个编号里写字；press 按一个键（带 index 先聚焦那个元素）；' +
+      'click 点某个编号（点完自动等页面安静）；type 往某个编号里写字；' +
+      'upload 把本地文件交给某个编号的上传框（input type=file）；' +
+      'press 按一个键（带 index 先聚焦那个元素；支持 Control+A、Shift+Tab 这类组合键）；' +
       'wait 等一段文字或一个元素出现（都不给就等页面加载完）；screenshot 截当前页；close 关掉。' +
       '先 read 拿到元素编号，再 click/type —— 别猜编号。' +
       '页面内容会随请求发给模型服务商。',
@@ -352,19 +447,23 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
       properties: {
         action: {
           type: 'string',
-          enum: ['open', 'read', 'click', 'type', 'press', 'wait', 'screenshot', 'close'],
+          enum: ['open', 'read', 'click', 'type', 'upload', 'press', 'wait', 'screenshot', 'close'],
           description: '要做什么',
         },
         url: { type: 'string', description: 'open 用的网址（含 https://）' },
         index: {
           type: 'integer',
           minimum: 0,
-          description: 'click / type / press 用的元素编号（read 给的）',
+          description: 'click / type / press / upload 用的元素编号（read 给的）',
         },
         text: { type: 'string', description: 'type 要写进去的字' },
         key: {
           type: 'string',
-          description: 'press 要按的键（Enter / Tab / Escape / ArrowDown …）',
+          description: 'press 要按的键（Enter / Tab / Escape / ArrowDown / Control+A …）',
+        },
+        path: {
+          type: 'string',
+          description: 'upload 要上传的本地文件路径（绝对路径）',
         },
         selector: {
           type: 'string',
@@ -382,6 +481,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
         index?: number;
         text?: string;
         key?: string;
+        path?: string;
         selector?: string;
       },
     ) => {
@@ -495,11 +595,129 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
             details: undefined,
           };
         }
+        if (action === 'upload') {
+          const file = params.path?.trim();
+          if (params.index === undefined || !file)
+            return {
+              content: [{ type: 'text' as const, text: 'upload 要给元素编号与本地文件路径。' }],
+              details: undefined,
+            };
+          const absolute = resolve(file);
+          try {
+            if (!statSync(absolute).isFile())
+              return {
+                content: [{ type: 'text' as const, text: `不是文件：${absolute}` }],
+                details: undefined,
+              };
+          } catch {
+            return {
+              content: [{ type: 'text' as const, text: `找不到这个文件：${absolute}` }],
+              details: undefined,
+            };
+          }
+          // 文件内容会离开本机到网站那边：先问用户，卡片上写清哪个文件发到哪里。
+          await confirmAction(sessionId, {
+            kind: 'upload',
+            target: `${absolute} → ${view!.webContents.getURL()}`,
+          });
+          let session: Electron.Debugger;
+          try {
+            session = await pageDebugger(view!.webContents);
+          } catch (error) {
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text:
+                    `${error instanceof Error ? error.message : String(error)}。` +
+                    '关掉这个页面的开发者工具再试（一个页面只能挂一个调试器）。',
+                },
+              ],
+              details: undefined,
+            };
+          }
+          const { result } = await session.sendCommand('Runtime.evaluate', {
+            expression: uploadTargetScript(params.index),
+            returnByValue: false,
+          });
+          const objectId = result.objectId as string | undefined;
+          if (!objectId)
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text:
+                    result.value === 'not-found'
+                      ? `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`
+                      : `编号 ${params.index} 不是上传框：文件只能挂到 input type=file 上，先 read 找 file 类型的元素。`,
+                },
+              ],
+              details: undefined,
+            };
+          let attached = true;
+          try {
+            await session.sendCommand('DOM.setFileInputFiles', { files: [absolute], objectId });
+            // 读回：文件真在框里才算传上（页面可能立刻清空，或这个框已经被框架换掉）。
+            const check = await session.sendCommand('Runtime.callFunctionOn', {
+              objectId,
+              functionDeclaration: 'function () { return this.files ? this.files.length : -1; }',
+              returnByValue: true,
+            });
+            attached = Number(check.result.value) > 0;
+          } catch (error) {
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `文件没挂上：${error instanceof Error ? error.message : String(error)}。先 read 再试一次。`,
+                },
+              ],
+              details: undefined,
+            };
+          }
+          if (!attached)
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `编号 ${params.index} 的上传框没接住 ${basename(absolute)}（页面可能只收特定格式，或者它已经把文件清掉了）。`,
+                },
+              ],
+              details: undefined,
+            };
+          const settled = await waitForSettle(view!.webContents);
+          const page = await readPage();
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text:
+                  `已把 ${basename(absolute)} 挂到编号 ${params.index} 的上传框。多数网站还要再点一次提交。` +
+                  `\n\n${describePage(page)}` +
+                  (settled === 'timeout'
+                    ? `\n\n（上传后 ${SETTLE_TIMEOUT_MS / 1000} 秒内页面没有安静下来：它可能还在读文件，下一步可以先 wait 等具体文字或元素。）`
+                    : ''),
+              },
+            ],
+            details: undefined,
+          };
+        }
         if (action === 'press') {
           const key = params.key?.trim();
           if (!key)
             return {
               content: [{ type: 'text' as const, text: 'press 要给一个键名。' }],
+              details: undefined,
+            };
+          const spec = keySpec(key);
+          if (!spec)
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `认不出「${key}」这个键名：用 Enter / Tab / Escape / ArrowDown / Space，或 Control+A 这类组合键；单个字符也行（要打「+」本身请用 type）。`,
+                },
+              ],
               details: undefined,
             };
           // 按键发给了谁必须先确认：没有焦点时回车落在页面主体上，等于乱发。
@@ -533,7 +751,19 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
                 details: undefined,
               };
           }
-          sendKey(view!.webContents, key);
+          try {
+            await pressKey(view!.webContents, spec);
+          } catch (error) {
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `按键没发出去：${error instanceof Error ? error.message : String(error)}。`,
+                },
+              ],
+              details: undefined,
+            };
+          }
           const settled = await waitForSettle(view!.webContents);
           const page = await readPage();
           return {

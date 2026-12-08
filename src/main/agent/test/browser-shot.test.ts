@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 }));
 vi.mock('../../settings/prefs', () => ({ readSetting: () => undefined, writeSetting: () => {} }));
 
-import { fillFailure, fitShotSize, SHOT_JPEG_QUALITY, SHOT_MAX_EDGE } from '../browser';
+import { fillFailure, fitShotSize, keySpec, SHOT_JPEG_QUALITY, SHOT_MAX_EDGE } from '../browser';
 
 describe('fitShotSize', () => {
   it('长边不超上限时返回 null（保持原来的 PNG 行为）', () => {
@@ -52,5 +52,43 @@ describe('fillFailure（填字失败的真实原因）', () => {
 
   it('其余情况说明是页面改写了值，不谎称成功', () => {
     expect(fillFailure('mismatch', 1, '字')).toContain('没填成功');
+  });
+});
+
+describe('keySpec（按键 → CDP 事件）', () => {
+  it('单个字符给出完整按键描述', () => {
+    expect(keySpec('b')).toEqual({ key: 'b', code: 'KeyB', keyCode: 66, modifiers: 0, text: 'b' });
+  });
+
+  it('组合键带修饰位掩码，且不再插入字符', () => {
+    const spec = keySpec('Control+A');
+    expect(spec).toMatchObject({ key: 'A', code: 'KeyA', keyCode: 65, modifiers: 2 });
+    expect(spec?.text).toBeUndefined();
+  });
+
+  it('Shift 只翻字母大小写，特殊键不插字符', () => {
+    expect(keySpec('Shift+a')).toMatchObject({ key: 'A', text: 'A', modifiers: 8 });
+    expect(keySpec('Shift+Tab')).toMatchObject({ key: 'Tab', code: 'Tab', modifiers: 8 });
+    expect(keySpec('Shift+Tab')?.text).toBeUndefined();
+  });
+
+  it('回车带 \\r：不给字符的话表单不会提交', () => {
+    expect(keySpec('Enter')).toMatchObject({ key: 'Enter', keyCode: 13, text: '\r' });
+    expect(keySpec('Control+Enter')?.text).toBeUndefined();
+  });
+
+  it('键名大小写不敏感，空格与方向键都认', () => {
+    expect(keySpec('space')).toMatchObject({ key: ' ', code: 'Space', text: ' ' });
+    expect(keySpec('arrowdown')).toMatchObject({ key: 'ArrowDown', keyCode: 40 });
+  });
+
+  it('认不出的键名返回 null，不退化成只打一个字符', () => {
+    expect(keySpec('Hyper+Q')).toBeNull();
+    expect(keySpec('NotAKey')).toBeNull();
+    expect(keySpec('')).toBeNull();
+  });
+
+  it('非 ASCII 单字符照原样插入（没有虚拟键码）', () => {
+    expect(keySpec('中')).toMatchObject({ key: '中', keyCode: 0, text: '中' });
   });
 });
