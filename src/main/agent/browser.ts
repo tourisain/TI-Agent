@@ -158,6 +158,12 @@ function ensureWindow(): BrowserWindow {
     view = null;
   });
   void window.loadFile(join(__dirname, '../renderer/browser.html'));
+  // 页面里的 window.open / target=_blank：就在这个视图里继续开。
+  // 交给 Electron 默认处理会弹出一个没有地址栏、Agent 也操作不到的裸窗口。
+  view.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void view?.webContents.loadURL(url);
+    return { action: 'deny' };
+  });
   // 导航会丢注入样式：insertCSS 的句柄在页面换掉后也不再生效，先清掉，
   // 否则下一次 setAgentGlow(true) 会以为光还在而不注入。
   view.webContents.on('did-navigate', () => {

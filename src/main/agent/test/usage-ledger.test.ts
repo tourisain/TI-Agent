@@ -51,6 +51,23 @@ describe('本机用量统计', () => {
     expect(entries[1]?.costFromProvider).toBe(true);
   });
 
+  it('超过 8MB 只读尾部，最新的记录照样取得到', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ti-usage-'));
+    const file = join(dir, 'big.jsonl');
+    // 8MB 是单文件上限：前面塞满垃圾行，最后一行才是要的数。
+    const padding = `${line({ message: { role: 'user', content: 'x'.repeat(1000) } })}\n`.repeat(
+      9000,
+    );
+    writeFileSync(
+      file,
+      `${padding}${assistant('m9', { input: 7, output: 3, cost: { total: 0.25 } }, '2026-12-08T03:00:00Z')}\n`,
+      'utf8',
+    );
+    const entries = usageOfTranscript(file);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ model: 'm9', input: 7, output: 3, cost: 0.25 });
+  });
+
   it('没有记录时给一句说明，不报错', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ti-usage-'));
     const file = join(dir, 'empty.jsonl');

@@ -12,6 +12,7 @@ vi.mock('../../settings/prefs', () => ({ getContextBudget: () => '256k' }));
 
 import {
   contentText,
+  divergenceIfComplete,
   divergencePoint,
   formatSession,
   idFromName,
@@ -20,6 +21,7 @@ import {
   readSession,
   samePath,
 } from '../read-session';
+import type { SessionContent } from '../read-session';
 
 const SELF = '01a250fa-bd4d-75d0-96ff-477e66a27276';
 const OTHER = '01a255ee-7f64-75a1-862f-736c16f9fc3d';
@@ -152,6 +154,18 @@ describe('readSession', () => {
     expect(content.messages[1]!.text).toBe('第三条');
   });
 
+  it('超过读取上限时只读尾部，并标记不完整', () => {
+    const dir = workspace();
+    const filler = `${JSON.stringify({ type: 'message', id: 'big', message: { role: 'user', content: 'x'.repeat(9 * 1024 * 1024) } })}\n`;
+    const tail = messageLine('last', 'big', '2026-12-08T00:00:09Z', 'user', [
+      { type: 'text', text: '最后一条' },
+    ]);
+    const file = write(dir, `b_${OTHER}.jsonl`, filler + tail);
+    const content = readSession(file);
+    expect(content.partial).toBe(true);
+    expect(content.messages.at(-1)!.text).toBe('最后一条');
+  });
+
   it('文件读不到时给空结果而不是抛异常', () => {
     expect(readSession(join(tmpdir(), 'ti-agent-missing.jsonl'))).toEqual({
       lines: 0,
@@ -193,6 +207,27 @@ describe('divergencePoint', () => {
     const point = divergencePoint(['m1', 'm2', 'm4'], shared);
     expect(point.shared).toBe(2);
     expect(point.at).toBe('2026-12-08T13:53:52.000Z');
+  });
+
+  it('任一侧只读到尾部时不给分化点（否则会说成从第 1 条就分开了）', () => {
+    const self: SessionContent = {
+      lines: 2,
+      messages: [
+        { role: 'user', id: 'm1', timestamp: '', text: '' },
+        { role: 'user', id: 'm2', timestamp: '', text: '' },
+      ],
+    };
+    const other: SessionContent = {
+      lines: 2,
+      messages: [
+        { role: 'user', id: 'm1', timestamp: '', text: '' },
+        { role: 'user', id: 'm9', timestamp: '', text: '' },
+      ],
+    };
+    expect(divergenceIfComplete(self, other)).toEqual({ shared: 1, at: '' });
+    expect(divergenceIfComplete({ ...self, partial: true }, other)).toBeNull();
+    expect(divergenceIfComplete(self, { ...other, partial: true })).toBeNull();
+    expect(divergenceIfComplete(null, other)).toBeNull();
   });
 });
 

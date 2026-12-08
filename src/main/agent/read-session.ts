@@ -21,6 +21,8 @@ const MAX_LIMIT = 100;
 const BODY_LIMIT = 400;
 /** 整份返回的字符预算：默认参数下也要体积可控。 */
 const TOTAL_BUDGET = 6000;
+/** 单次最多读多少字节：12M 档位的会话能到几十 MB，整份同步读会把主进程卡住。 */
+const MAX_READ_BYTES = 8 * 1024 * 1024;
 /** 读会话头只需第一行：文件可能有几十 MB，不为拿 id 整份读进来。 */
 const HEAD_BYTES = 8192;
 
@@ -42,6 +44,8 @@ export interface ReadableMessage {
 export interface SessionContent {
   lines: number;
   messages: ReadableMessage[];
+  /** 文件太大，只读了最后一段（行数与分化点都不完整）。 */
+  partial?: boolean;
 }
 
 function firstLine(file: string): string {
@@ -129,8 +133,26 @@ export function contentText(content: unknown): string {
  */
 export function readSession(file: string): SessionContent {
   let text: string;
+  let partial = false;
   try {
-    text = readFileSync(file, 'utf8');
+    const size = statSync(file).size;
+    if (size > MAX_READ_BYTES) {
+      // 只读尾部：模型要的是最后几轮，不为它把几十 MB 同步读进主线程。
+      const handle = openSync(file, 'r');
+      try {
+        const buffer = Buffer.alloc(MAX_READ_BYTES);
+        const read = readSync(handle, buffer, 0, MAX_READ_BYTES, size - MAX_READ_BYTES);
+        text = buffer.subarray(0, read).toString('utf8');
+      } finally {
+        closeSync(handle);
+      }
+      // 起点几乎肯定落在半行上：把第一行丢掉再解析。
+      const firstBreak = text.indexOf('\n');
+      text = firstBreak === -1 ? text : text.slice(firstBreak + 1);
+      partial = true;
+    } else {
+      text = readFileSync(file, 'utf8');
+    }
   } catch {
     return { lines: 0, messages: [] };
   }
@@ -166,14 +188,7 @@ export function readSession(file: string): SessionContent {
       text: contentText(body?.content),
     });
   }
-  return { lines, messages };
-}
-
-/** 只取消息 id 序列：算分化点不需要正文。 */
-export function messageIds(file: string): string[] {
-  return readSession(file)
-    .messages.map((message) => message.id)
-    .filter(Boolean);
+  return partial ? { lines, messages, partial } : { lines, messages };
 }
 
 /** Windows 路径大小写不敏感、分隔符要统一：不然同一个项目会被当成两个。 */
@@ -256,6 +271,23 @@ export function divergencePoint(currentIds: string[], target: ReadableMessage[])
   return { shared, at: target[shared]?.timestamp };
 }
 
+/**
+ * 两侧都读全了才给分化点。
+ *
+ * 任意一侧只读到尾部时，它的 id 序列是从中间开始的，逐条比对必然在第 0 条就对不上 ——
+ * 那不是「从第 1 条就分开了」，是「不知道」。宁可不说，也不给一个会误导模型的结论。
+ */
+export function divergenceIfComplete(
+  self: SessionContent | null,
+  target: SessionContent,
+): Divergence | null {
+  if (!self || self.partial || target.partial) return null;
+  return divergencePoint(
+    self.messages.map((message) => message.id).filter(Boolean),
+    target.messages,
+  );
+}
+
 /** 本地时间 HH:MM。 */
 function clock(timestamp: string): string {
   const date = new Date(timestamp);
@@ -297,6 +329,8 @@ export function formatSession(input: FormatInput): string {
       input.content.messages.length +
       ' 条消息',
   );
+  if (input.content.partial)
+    lines.push('（记录太大，只读了最后 8 MB：更早的消息没扫到，行数与分化点都不完整）');
   if (input.crossProject) lines.push('⚠ 跨项目会话（当前项目 ' + (input.selfCwd || '未知') + '）');
   if (input.divergence && input.divergence.shared > 0) {
     const at = input.divergence.at ? '，自 ' + input.divergence.at + ' 起分化' : '';
@@ -359,7 +393,7 @@ export function createReadSessionTool(
       type: 'object',
       properties: {
         id: { type: 'string', description: '会话 id 或它的前缀（唯一匹配即可）' },
-        cwd: { type: 'string', description: '按项目目录过滤，例如 D:\ceshi2' },
+        cwd: { type: 'string', description: '按项目目录过滤，例如 D:/ceshi2' },
         latest: { type: 'boolean', description: '取该项目下最近修改的会话（默认行为）' },
         limit: {
           type: 'integer',
@@ -399,7 +433,8 @@ export function createReadSessionTool(
       const content = readSession(picked.session.file);
       if (!content.messages.length) return text('会话 ' + picked.session.id + ' 里还没有消息。');
       const selfFile = transcriptPath(sessionId);
-      const divergence = selfFile ? divergencePoint(messageIds(selfFile), content.messages) : null;
+      const selfContent = selfFile ? readSession(selfFile) : null;
+      const divergence = divergenceIfComplete(selfContent, content);
       return text(
         formatSession({
           session: picked.session,

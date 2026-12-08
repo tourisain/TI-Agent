@@ -2,7 +2,7 @@
 //
 // 为什么扫记录而不在热路径上自己记账：漏记一次就少一截，而记录本身就是权威数据 ——
 // 扫一遍就能得到今天、累计与按模型的明细，也不用改数据库 schema。
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { UsageEntry, UsageModelRow, UsageSummary, UsageTotals } from '../../shared/usage';
 
@@ -28,8 +28,19 @@ export function usageOfTranscript(file: string): UsageEntry[] {
   const entries: UsageEntry[] = [];
   let text: string;
   try {
-    const handle = readFileSync(file, 'utf8');
-    text = handle.length > MAX_FILE_BYTES ? handle.slice(handle.length - MAX_FILE_BYTES) : handle;
+    // 从磁盘直接读尾部：会话记录可达几十 MB，整份同步读会把主线程卡住。
+    const size = statSync(file).size;
+    const start = Math.max(0, size - MAX_FILE_BYTES);
+    const buffer = Buffer.alloc(size - start);
+    const handle = openSync(file, 'r');
+    try {
+      readSync(handle, buffer, 0, buffer.length, start);
+    } finally {
+      closeSync(handle);
+    }
+    text = buffer.toString('utf8');
+    // 起点多半落在半行上：丢掉第一行，别把它当成坏行放过（数字会少一截）。
+    if (start > 0) text = text.slice(text.indexOf('\n') + 1);
   } catch {
     return entries;
   }
