@@ -2,6 +2,15 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import hljs from 'highlight.js/lib/common';
 import { LoaderCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+
+/**
+ * Markdown 渲染的体积闸门（按字符数算，够用且不必在渲染层算字节）。
+ *
+ * 纯文本预览走 CodeViewer，1 MB 也不卡；但 ReactMarkdown + remark-gfm 在同样体量上
+ * 会把渲染进程撑到无响应 —— 所以 Markdown 单独设一道远低于文本上限的闸。
+ * 超了不降级成「什么都不显示」，而是回落到纯文本，内容照旧能看。
+ */
+const MARKDOWN_RENDER_MAX_CHARS = 200 * 1024;
 import remarkGfm from 'remark-gfm';
 import { Button } from '../../components/ui/button';
 import { useRootFontSize } from '../../lib/root-font-size';
@@ -378,7 +387,20 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
           onScroll={onScroll}
         />
       )}
-      {branch === 'markdown' && (
+      {branch === 'markdown' && (content.text?.length ?? 0) > MARKDOWN_RENDER_MAX_CHARS && (
+        <>
+          <p className="shrink-0 border-b px-4 py-2 text-xs text-ink-3">
+            {t('preview.markdownTooLarge', '文档较大，为免界面卡住这里按纯文本显示。')}
+          </p>
+          <CodeViewer
+            value={content.text ?? ''}
+            filename={content.title}
+            scroll={scroll}
+            onScroll={onScroll}
+          />
+        </>
+      )}
+      {branch === 'markdown' && (content.text?.length ?? 0) <= MARKDOWN_RENDER_MAX_CHARS && (
         <div
           className="min-h-0 flex-1 overflow-auto p-6 text-13 leading-relaxed [&_h1]:mb-4 [&_h1]:text-2xl [&_h2]:my-4 [&_h2]:text-xl [&_h3]:my-3 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:overflow-auto [&_pre]:rounded-card [&_pre]:bg-code [&_pre]:p-4 [&_pre]:text-(--syntax-fg) [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-code [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-(--syntax-operator) [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_table]:border-collapse [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2"
           ref={scrollContainer}

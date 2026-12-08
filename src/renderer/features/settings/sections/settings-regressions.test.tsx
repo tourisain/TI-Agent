@@ -71,6 +71,8 @@ it('登录项等待系统批准时保持关闭、说明原因，批准后可重�
     platform: 'darwin',
     settings: {
       getOpenAtLogin: async () => false,
+      getKeepAwake: async () => false,
+      setKeepAwake: async (value: boolean) => value,
       setOpenAtLogin,
       getOfflineMode: async () => false,
       getExperiments: async () => ({ master: false }),
@@ -469,6 +471,8 @@ it('语音润色：切模式立即写回设置', async () => {
   window.tiAgent = {
     settings: {
       getOpenAtLogin: async () => false,
+      getKeepAwake: async () => false,
+      setKeepAwake: async (value: boolean) => value,
       getOfflineMode: async () => false,
       getExperiments: async () => ({ master: false }),
       getDesktopNotifications: async () => true,

@@ -25,7 +25,7 @@ export function startOpenDraftBridge(): void {
   started = true;
   window.tiAgent?.chat?.onOpenDraft?.((views) => {
     void receiveFileDraft(views).catch((error: unknown) =>
-      console.error('[open-draft] 打开文件失败', error),
+      console.error('[open-draft] failed to open file', error),
     );
   });
 }
