@@ -134,6 +134,8 @@ interface Live {
   compactedTokens?: number;
   /** 压缩进度：对话流里的一行提示（压缩结束即消失）。 */
   progress: CompactionProgressReporter;
+  /** 最近一次被用到的时间；闲置回收按它判断。 */
+  lastUsed: number;
 }
 
 const live = new Map<string, Live>();
@@ -457,7 +459,11 @@ async function reachableChoice(choice: ModelChoice): Promise<ModelChoice> {
 
 async function ensureLive(id: string): Promise<Live> {
   const existing = live.get(id);
-  if (existing) return existing;
+  // 每次拿到实例都算一次「还在用」：闲置回收据此判断，不用在每处调用点手写 touch。
+  if (existing) {
+    existing.lastUsed = Date.now();
+    return existing;
+  }
   const meta = row(id);
   const choice = await reachableChoice(modelChoice(meta));
   if (choice.kind === 'none') throw new Error('请先在设置中配置模型服务');
@@ -515,6 +521,7 @@ async function ensureLive(id: string): Promise<Live> {
     unsubscribe: () => {},
     // 压缩进度：随快照下发给界面，压完即消失。
     progress: new CompactionProgressReporter(() => publish(id)),
+    lastUsed: Date.now(),
   };
   entry.unsubscribe = session.subscribe((event) => onEvent(id, entry, event));
   live.set(id, entry);
@@ -578,6 +585,38 @@ export async function shutdownSessions(timeoutMs: number): Promise<void> {
     Promise.all(pending),
     new Promise((resolve) => setTimeout(resolve, timeoutMs)),
   ]);
+}
+
+/** 闲置多久就丢掉实例：会话状态都在磁盘上，重开只是慢一点，不值得长期占内存。 */
+const IDLE_DISPOSE_MS = 10 * 60_000;
+/** 最近用过的几个留着：来回切的会话不必反复重建（建实例要起扩展运行时）。 */
+const IDLE_KEEP_COUNT = 2;
+const IDLE_SWEEP_MS = 60_000;
+
+let idleTimer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * 定时清掉闲置的会话实例。
+ *
+ * 之前实例只在退出或重载时销毁：开过的会话越多，常驻的 AgentSession、MCP 连接与扩展运行时
+ * 越堆越多，长跑一天下来就是「越用越卡」。运行中与压缩中的不动，最近用过的几个也留着。
+ */
+export function startLiveSessionSweep(): void {
+  if (idleTimer) return;
+  idleTimer = setInterval(() => {
+    const now = Date.now();
+    const idle = [...live]
+      .filter(([, entry]) => !entry.run && !entry.session.isCompacting)
+      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    const expiring = idle.slice(0, Math.max(0, idle.length - IDLE_KEEP_COUNT));
+    for (const [id, entry] of expiring) {
+      if (now - entry.lastUsed < IDLE_DISPOSE_MS) continue;
+      // 用 'quit' 的理由走同一条收尾路径：扩展要看到会话结束，只是不退出应用。
+      void disposeLive(id, entry, 'quit').catch(() => {});
+    }
+  }, IDLE_SWEEP_MS);
+  // 别让这个定时器拖住进程退出。
+  idleTimer.unref?.();
 }
 
 export function hasLiveSessions(): boolean {

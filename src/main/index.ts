@@ -22,6 +22,7 @@ import { closeDatabase, getDatabase, SCHEMA_VERSION } from './database';
 import { runMigrations } from './migrations';
 import { registerTimetableIpc } from './timetable/ipc';
 import { registerTasksIpc } from './tasks/ipc';
+import { startLiveSessionSweep } from './agent/session';
 import { startTaskScheduler, stopTaskScheduler } from './tasks/scheduler';
 import { registerMediaIpc } from './media/ipc';
 import { attachContextMenu, checkWorkspaceSender } from './ipc';
@@ -349,6 +350,8 @@ app
       notificationTimer = setInterval(refresh, NOTIFICATION_REFRESH_MS);
       // 定时任务：应用开着才到点执行，退出前收掉定时器。
       startTaskScheduler();
+      // 闲置的会话实例定时回收：长跑一天也不会越用越卡。
+      startLiveSessionSweep();
       stopUpdateCheck = startBackgroundUpdateCheck();
     }
   })
