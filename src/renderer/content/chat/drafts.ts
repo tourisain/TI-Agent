@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatComment } from '../../../shared/api';
+import type { ChatComment, ChatMediaView } from '../../../shared/api';
 import { hasChatImages } from '../../../shared/chat-input';
 
 export type ChatReference = { key: string; title: string };
@@ -87,8 +87,13 @@ export const useChatDrafts = create<{
   drafts: Record<string, ChatDraft>;
   update: (sessionId: string, patch: Partial<ChatDraft>) => void;
   clear: (sessionId: string) => void;
-}>((set) => ({
+  /** 「用 TI Agent 打开」带进来的附件：主进程已暂存，等对应编辑器挂上来再接力。 */
+  pending: Record<string, ChatMediaView[]>;
+  queueAttachments: (sessionId: string, views: ChatMediaView[]) => void;
+  takeAttachments: (sessionId: string) => ChatMediaView[];
+}>((set, get) => ({
   drafts: loadStored(),
+  pending: {},
   update: (sessionId, patch) =>
     set((state) => {
       const drafts = prune({
@@ -106,4 +111,22 @@ export const useChatDrafts = create<{
       store(drafts);
       return { drafts };
     }),
+  queueAttachments: (sessionId, views) =>
+    set((state) => ({
+      pending: {
+        ...state.pending,
+        [sessionId]: [...(state.pending[sessionId] ?? []), ...views],
+      },
+    })),
+  takeAttachments: (sessionId) => {
+    const views = get().pending[sessionId] ?? [];
+    if (views.length) {
+      set((state) => {
+        const pending = { ...state.pending };
+        delete pending[sessionId];
+        return { pending };
+      });
+    }
+    return views;
+  },
 }));

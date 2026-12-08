@@ -7,9 +7,11 @@ import type {
   CheckpointView,
   UncommittedChanges,
 } from '../shared/api';
-import { invoke } from './lib';
+import { invoke, on } from './lib';
 
 export const chat = {
+  /** 系统「打开方式」带进来的文件；主进程已经暂存成附件，界面只负责接力。 */
+  onOpenDraft: (listener: (views: ChatMediaView[]) => void) => on('chat:open-draft', listener),
   listTurnChanges: (sessionId: string) => invoke('chat:list-turn-changes', sessionId),
   readTurnChanges: (sessionId: string, turnId: string, includeStats = false) =>
     invoke('chat:read-turn-changes', sessionId, turnId, includeStats),

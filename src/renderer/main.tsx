@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './app/App';
 import './styles/globals.css';
+import { startOpenDraftBridge } from './content/chat/open-draft';
 import { useI18n } from './app/i18n';
 
 /**
@@ -20,5 +21,8 @@ function Root() {
     </StrictMode>
   );
 }
+
+// 系统「打开方式」是全局通道：挂一次，别跟着组件生命周期。
+startOpenDraftBridge();
 
 createRoot(document.getElementById('root')!).render(<Root />);

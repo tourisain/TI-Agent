@@ -94,15 +94,16 @@ export function stageChatMedia(name: string, bytes: Buffer): ChatMediaView {
   return { id, name, size: bytes.length, kind: 'attachment', previewUrl: null };
 }
 
-export async function pickChatMedia(owner: BrowserWindow): Promise<ChatMediaView[]> {
-  const result = await dialog.showOpenDialog(owner, {
-    properties: ['openFile', 'multiSelections'],
-    filters: [{ name: '文件', extensions: ['*'] }],
-  });
-  if (result.canceled) return [];
+/**
+ * 把磁盘上的文件登记成会话附件。
+ *
+ * 「选择文件」与系统「打开方式」走同一条路：大小上限、类型判定、文档技能检查只有一份，
+ * 两个入口不会因为校验不一致而出现「拖进来行、双击不行」。
+ */
+export function stagePathsAsMedia(paths: readonly string[]): ChatMediaView[] {
   const picked: ChatMediaView[] = [];
   try {
-    for (const path of result.filePaths) {
+    for (const path of paths) {
       const stat = statSync(path);
       if (!stat.isFile()) continue;
       const kind = chatFileKind(basename(path), readHead(path, stat.size), stat.size > SNIFF_BYTES);
@@ -122,6 +123,15 @@ export async function pickChatMedia(owner: BrowserWindow): Promise<ChatMediaView
     releaseChatMedia(picked.map(({ id }) => id));
     throw error;
   }
+}
+
+export async function pickChatMedia(owner: BrowserWindow): Promise<ChatMediaView[]> {
+  const result = await dialog.showOpenDialog(owner, {
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: '文件', extensions: ['*'] }],
+  });
+  if (result.canceled) return [];
+  return stagePathsAsMedia(result.filePaths);
 }
 
 /** 图片与文档来自磁盘，文本附件来自内存。 */

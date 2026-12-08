@@ -94,6 +94,9 @@ export function useChat(
   useEffect(() => {
     activeSession.current = sessionId;
     releaseAttachments();
+    // 系统「打开方式」带进来的文件已由主进程暂存好，接力到这一轮编辑器的附件里。
+    const delivered = useChatDrafts.getState().takeAttachments(sessionId);
+    if (delivered.length) setAttachments(delivered);
     setError(null);
     setPending(false);
     return () => {

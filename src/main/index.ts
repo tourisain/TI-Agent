@@ -69,6 +69,7 @@ import { registerScreenRegionIpc } from './agent/screen-region';
 import { registerVaultIpc } from './agent/vault';
 import { registerProjectMemoryIpc } from './agent/project-memory';
 import { registerPromptIpc } from './agent/prompt-optimize';
+import { fileArguments, openFilesAsDraft } from './files-open';
 import { applyKeepAwake } from './keep-awake';
 import { isCorruptionError, offerStartupRecovery } from './recovery';
 import { registerRuntimeIpc } from './runtimes';
@@ -187,9 +188,11 @@ electronAutoUpdater.on('before-quit-for-update', () => {
   quitting = true;
 });
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
   if (mainWindow && !mainWindow.isDestroyed()) showMainWindow(mainWindow);
   // 窗口尚未创建时，正常启动流程会显示它，不另建窗口。
+  // 应用已在运行时再「用 TI Agent 打开」一个文件：新路径只在这条分支的 argv 里。
+  openFilesAsDraft(argv);
 });
 if (smokeTest) {
   setTimeout(
@@ -408,6 +411,9 @@ async function createWindow(): Promise<void> {
     },
   });
   mainWindow = window;
+  // 冷启动带文件：等页面加载完再推 —— 早推会落在还没挂监听的渲染进程上，直接丢掉。
+  if (fileArguments(process.argv).length)
+    window.webContents.once('did-finish-load', () => openFilesAsDraft(process.argv));
   attachContextMenu(window.webContents);
   window.on('closed', () => {
     mainWindow = undefined;

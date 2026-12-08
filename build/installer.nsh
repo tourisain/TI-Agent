@@ -98,6 +98,24 @@ Var TiAgentExecResult
 !macroend
 
 !macro customInstall
+  # 「用 TI Agent 打开」：只登记 OpenWithProgids —— 出现在「打开方式」列表里，但不抢任何默认程序。
+  # 写 HKCU 而不是 HKLM：安装是 perMachine=false，卸载时也只需清当前用户这一份。
+  WriteRegStr HKCU "Software\Classes\TI-Agent.Document" "" "TI Agent 文档"
+  WriteRegStr HKCU "Software\Classes\TI-Agent.Document\DefaultIcon" "" '"$INSTDIR\TI Agent.exe",0'
+  WriteRegStr HKCU "Software\Classes\TI-Agent.Document\shell\open\command" "" '"$INSTDIR\TI Agent.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\TI Agent.exe\shell\open\command" "" '"$INSTDIR\TI Agent.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\.md\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.txt\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.json\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.csv\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.log\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.pdf\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.docx\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.xlsx\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.png\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.jpg\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.jpeg\OpenWithProgids" "TI-Agent.Document" ""
+  WriteRegStr HKCU "Software\Classes\.webp\OpenWithProgids" "TI-Agent.Document" ""
   # 静默安装不会显示选项页，此时变量为空：保留原有启动项，不能把升级当成取消勾选。
   ${If} $TiAgentAutoStart == "1"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "net.tiagent.desktop" '"$INSTDIR\TI Agent.exe" --hidden'
@@ -132,6 +150,21 @@ Var TiAgentExecResult
 !macroend
 
 !macro customUnInstall
+  # 摘掉「打开方式」登记：留着指向已删除程序的项，用户点它会看到系统报错。
+  DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.txt\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.json\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.csv\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.log\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.docx\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.xlsx\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.png\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.jpg\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.jpeg\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegValue HKCU "Software\Classes\.webp\OpenWithProgids" "TI-Agent.Document"
+  DeleteRegKey HKCU "Software\Classes\TI-Agent.Document"
+  DeleteRegKey HKCU "Software\Classes\Applications\TI Agent.exe"
   # 卸载后打开下载页：卸载的人要么重装、要么找上一版，那个页面两者都给。
   # 静默卸载（/S）不弹浏览器：批量部署与自动化里那是噪音。
   ${IfNot} ${Silent}

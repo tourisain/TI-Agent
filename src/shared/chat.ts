@@ -84,6 +84,8 @@ export interface UncommittedChanges {
 }
 
 export interface ChatApi {
+  /** 系统「打开方式」把文件交给应用：主进程已暂存成附件，返回取消订阅函数。 */
+  onOpenDraft(listener: (views: ChatMediaView[]) => void): () => void;
   listTurnChanges(sessionId: string): Promise<TurnChanges[]>;
   readTurnChanges(
     sessionId: string,

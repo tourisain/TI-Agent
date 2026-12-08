@@ -15,6 +15,7 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 ## Unreleased
 
+- **用 TI Agent 打开本地文件**：安装后 .md/.txt/.json/.csv/.log/.pdf/.docx/.xlsx/.png/.jpg/.jpeg/.webp 会出现在系统「打开方式」里（只登记 OpenWithProgids，不抢默认程序）。双击或右键打开后会直接进一条新会话草稿，附件已就位，补一句需求就能开始；应用已在运行时走二次启动，同样能接住。
 - **防止休眠**：设置 › 通用 新增开关，打开后系统不因空闲挂起应用，定时任务与长命令不会跑到一半被中断；屏幕照常熄屏（用 `prevent-app-suspension`，不占用显示器）。
 - **会话标题更像个标题**：自动标题先去代码块与 markdown 记号、压成一行、按字（不是按 UTF-16 单元）截断到 40 字，不再把正文原样切一半。
 
