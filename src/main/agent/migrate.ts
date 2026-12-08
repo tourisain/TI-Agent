@@ -149,6 +149,43 @@ function cursorMcp(): { path: string; format: McpFormat } | null {
   return found[0] ? { path: found[0], format: 'json-mcpServers' } : null;
 }
 
+/** 资料页里登记过的本地项目目录（多目录工作区因此能逐个查到）。 */
+function projectPaths(): string[] {
+  const rows = getDatabase()
+    .prepare(
+      "SELECT local_path AS path FROM workspace_entries WHERE kind = 'project' AND remote_id IS NULL AND local_path IS NOT NULL",
+    )
+    .all() as { path: string }[];
+  return rows.map((row) => row.path);
+}
+
+/**
+ * Kiro 沿用 VS Code 的目录布局：MCP 配置在 globalStorage 里，规则在项目的 .kiro/steering。
+ *
+ * 它的会话历史存在 workspaceStorage 的 SQLite 里，不是可读的文本 —— 这里不迁会话，
+ * 宁可让用户看到「只有规则与 MCP」，也不要导出半截对话。
+ */
+function kiroMcp(): { path: string; format: McpFormat } | null {
+  const found = filesUnder(
+    join(appData(), 'Kiro', 'User', 'globalStorage'),
+    (name) => name === 'mcp.json',
+    3,
+  );
+  return found[0] ? { path: found[0], format: 'json-mcpServers' } : null;
+}
+
+function kiroSteering(): string[] {
+  const out: string[] = [];
+  const globalDir = join(home(), '.kiro', 'steering');
+  if (existsSync(globalDir)) out.push(...filesUnder(globalDir, (name) => name.endsWith('.md'), 1));
+  for (const project of projectPaths()) {
+    const dir = join(project, '.kiro', 'steering');
+    if (!existsSync(dir)) continue;
+    out.push(...filesUnder(dir, (name) => name.endsWith('.md'), 1));
+  }
+  return out;
+}
+
 /**
  * 已知来源清单。加一个 agent 只需在这里补一条路径规则，解析走通用实现。
  * 会话格式认不出来时宁可漏迁，也不要迁出错的东西。
@@ -236,6 +273,15 @@ function sourceSpecs(): SourceSpec[] {
       skills: [],
       mcp: null,
       sessions: aiderHistories(),
+    },
+    {
+      id: 'kiro',
+      label: 'Kiro',
+      // steering 文件就是它的规则文件，按 instructions 迁过去最贴切。
+      instructions: kiroSteering(),
+      skills: [],
+      mcp: kiroMcp(),
+      sessions: [],
     },
   ];
 }
