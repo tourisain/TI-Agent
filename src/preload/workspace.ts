@@ -79,6 +79,9 @@ export const workspace = {
   /** 报上当前展开的远端目录，让远端帮我们盯着它们（空数组 = 取消监视）。 */
   watchRemoteDirectories: (projectId: string, paths: string[]) =>
     invoke('workspace:watch-remote', projectId, paths) as Promise<{ watching: number }>,
+  projectTrust: (projectId: string) => invoke('workspace:project-trust', projectId),
+  setProjectTrust: (projectId: string, trusted: boolean) =>
+    invoke('workspace:set-project-trust', projectId, trusted),
   remoteReferences: (projectId: string) =>
     invoke('workspace:remote-references', projectId) as Promise<{ key: string; title: string }[]>,
   importDroppedFiles: (parentId: string | null, files: File[]) => {

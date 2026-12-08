@@ -1,5 +1,6 @@
 // 会话视图类型：WorkspaceChat 是 Pi 会话消息的投影（main/agent/session.ts）。
 import type { ChatAskInput, ChatComment } from './chat';
+import type { ProjectTrustView } from './workspace';
 import type { ApprovalMode, ApprovalRequest } from './permissions';
 
 /** Pi 工具结果的投影：text 是回灌给模型的文本，details 是工具的结构化细节（edit 的 diff 等），
@@ -104,6 +105,8 @@ export interface WorkspaceChat {
   projectId: string | null;
   /** 会话 cwd（会话私有目录、项目目录或工作区根）：@ 引用以它为相对路径基准。 */
   cwd: string | null;
+  /** 项目级配置的信任状态；通用会话没有这个字段（没有项目可信任）。 */
+  projectTrust?: ProjectTrustView;
   running?: boolean;
   activeTool?: string;
   /** 上下文压缩进行中（低干扰状态，压缩期间短暂为 true）。 */

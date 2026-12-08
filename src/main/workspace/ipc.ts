@@ -23,6 +23,7 @@ import {
   projectGitCheckout,
 } from './project';
 import { checkWorkspaceSender } from '../ipc';
+import { projectTrust, setProjectTrust } from '../agent/project-trust';
 import { registerLayoutIpc } from './layout';
 import { exportOfficePdf } from '../documents/export';
 import { externalLinkHref, openResourceFile } from '../resources';
@@ -170,6 +171,7 @@ async function runImport(
 export function registerWorkspaceIpc(
   subscribeChat: (client: WebContents) => void,
   invalidateSessions: () => void,
+  refreshProjectTrust: (projectId: string) => void,
 ) {
   const handle = (name: string, fn: (...args: unknown[]) => unknown) =>
     ipcMain.handle(`workspace:${name}`, (event, ...args) => {
@@ -191,6 +193,24 @@ export function registerWorkspaceIpc(
       (item) => item.kind === 'file',
     ),
   );
+  /** 目录信任要落到项目目录上：远端项目的目录在对面机器，由那边自己负责。 */
+  const trustPathOf = (value: unknown): string => {
+    const id = workspaceEntryIdSchema.parse(value);
+    const item = entry(id);
+    if (item.kind !== 'project' || !item.path) throw new Error('请选择项目');
+    if (remoteProjectOf(id)) throw new Error('远程项目的目录信任在它自己的机器上，不用在这里设置');
+    return item.path;
+  };
+  handle('project-trust', (projectId) => projectTrust(trustPathOf(projectId)));
+  ipcMain.handle('workspace:set-project-trust', (event, projectId, trusted) => {
+    checkWorkspaceSender(event);
+    subscribeChat(event.sender);
+    const id = workspaceEntryIdSchema.parse(projectId);
+    const view = setProjectTrust(trustPathOf(id), z.boolean().parse(trusted));
+    // 项目技能与规则是按信任状态加载的：决定一变就重建会话，界面上的提示条也就消失了。
+    refreshProjectTrust(id);
+    return view;
+  });
   const searches = new Map<string, AbortController>();
   ipcMain.handle('workspace:search-local', async (event, id, query) => {
     checkWorkspaceSender(event);

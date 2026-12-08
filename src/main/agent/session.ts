@@ -100,6 +100,7 @@ import {
   shutdownSession,
 } from './extensions';
 import { packagesEnabled } from './packages';
+import { projectTrust } from './project-trust';
 import { setWakeupHandler, rememberWakeup, takeWakeup } from './wakeup';
 import { reportWatchResult } from './screen-watch';
 import type { ChatSlashCommand } from '../../shared/chat';
@@ -631,6 +632,18 @@ function storeModel(id: string, providerId: string, model: string, effort: strin
 
 /** 模型或能力配置改变：空闲实例立即丢弃，运行中的轮末丢弃，下次使用时按新配置重建。
  *  给了 providerId 就只处理用这个提供商的会话。 */
+/**
+ * 目录信任变了：整条会话按新状态重建（空闲的立刻丢弃，跑着的轮末丢弃），
+ * 并把新快照推给界面 —— 提示条据此消失、项目技能与规则按新状态加载。
+ */
+export function refreshProjectTrust(projectId: string): void {
+  invalidateSessions();
+  const rows = getDatabase()
+    .prepare('SELECT id FROM sessions WHERE project_id=? AND archived=0')
+    .all(projectId) as { id: string }[];
+  for (const { id } of rows) publish(id);
+}
+
 export function invalidateSessions(providerId?: string) {
   for (const [id, entry] of live) {
     if (providerId && entry.providerId !== providerId) continue;
@@ -813,6 +826,9 @@ function snapshot(id: string): WorkspaceChat {
     sessionId: id,
     projectId: meta.project_id,
     cwd,
+    // 项目级配置（规则/技能/命令/扩展）要不要加载，界面据此提示「信任这个项目」。
+    // 远端项目的目录在本机不存在，判定自然落在可信；通用会话没有项目，不带这个字段。
+    ...(meta.project_id && cwd ? { projectTrust: projectTrust(cwd) } : {}),
     ...modelView(choice),
     approvalMode: readApprovalMode(id),
     contextUsage: usageOf(entry, meta.model, id),

@@ -54,6 +54,19 @@ export interface WorkspaceEntry {
   updatedAt: string;
 }
 
+/**
+ * 目录信任：项目里的规则、技能、命令与扩展会被自动加载，所以要用户先点头。
+ *
+ * needsDecision 只在「有这类资源、且还没有决定」时为 true —— 界面据此显示提示条，
+ * 普通文件夹与随聊目录不受打扰。
+ */
+export interface ProjectTrustView {
+  /** 项目目录（本地绝对路径）。 */
+  path: string;
+  trusted: boolean;
+  needsDecision: boolean;
+}
+
 export const workspaceArchiveId = '00000000-0000-4000-8000-000000000001';
 
 export const hiddenWorkspaceNames = new Set(['.git', '.svn', '.hg', '.DS_Store', 'Thumbs.db']);
@@ -151,6 +164,10 @@ export interface WorkspaceApi {
   watchRemoteDirectories(projectId: string, paths: string[]): Promise<{ watching: number }>;
   /** 远程项目的 @ 候选：key 为远端绝对路径，title 为相对项目目录的路径。 */
   remoteReferences(projectId: string): Promise<{ key: string; title: string }[]>;
+  /** 项目目录的信任状态（本地项目；远端项目用自己的决定）。 */
+  projectTrust(projectId: string): Promise<ProjectTrustView>;
+  /** 记下目录信任决定：项目里的规则、技能、命令与扩展据此加载或不加载。 */
+  setProjectTrust(projectId: string, trusted: boolean): Promise<ProjectTrustView>;
   importDroppedFiles(parentId: string | null, files: File[]): Promise<void>;
   openLocal(id: string): Promise<void>;
   /** 用系统默认程序打开本地文件（目录不适用；远端条目走远端打开）。 */

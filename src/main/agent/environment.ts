@@ -22,6 +22,7 @@ import {
 } from './skills';
 import { piAgentDir, type OpenSessionInput } from './pi';
 import { extraProjectSkillDirs } from './discovery';
+import { filterProjectContextFiles, projectTrust } from './project-trust';
 import { mcpToolDefinitions, executeMcpTool, readyMcpServers, type McpGuardContext } from './mcp';
 import { readDisabledTools } from './tools';
 import { readWebSearchConfig, webSearch } from './web-search';
@@ -119,6 +120,9 @@ export function agentEnvironment() {
       const sessionState = sessionId ? () => planSection(notesRoot, sessionId) : undefined;
       ensureBuiltinSkills();
       const remote = projectId ? remoteProjectOf(projectId) : null;
+      // 目录信任：项目里的规则 / 技能 / 命令 / 扩展会被自动加载，没点头就一律不挂。
+      // 远端项目的目录在本机不存在，判定自然落在「可信」（用户自己连的机器，由远端工程自己负责）。
+      const trust = projectTrust(cwd);
       // 执行权限档位：应用层规则与内核沙箱都按它来（档位是会话快照，这里读一次）。
       const tier = savedSandboxTier();
       // 不受限档：什么都能做 —— 这个会话不再逐条问用户，授权档位直接落成「始终」。
@@ -168,7 +172,8 @@ export function agentEnvironment() {
           },
           shellPath: locateBash(),
           // 远端会话不挂本地 skills（正文教 ti 命令，远端没有），只加载镜像里的远端技能。
-          skillPaths: context.skillPaths,
+          skillPaths: trust.trusted ? context.skillPaths : [],
+          projectTrusted: trust.trusted,
           // 远端镜像里的 Skill 与本机全局 Skill 一样按名称开关。
           globalSkillDirs: [
             ...context.skillPaths,
@@ -176,7 +181,9 @@ export function agentEnvironment() {
             join(piAgentDir(), 'skills'),
           ],
           agentsFilesOverride: (base: { agentsFiles: { path: string; content: string }[] }) => ({
-            agentsFiles: [...base.agentsFiles, ...context.agentsFiles],
+            agentsFiles: trust.trusted
+              ? [...base.agentsFiles, ...context.agentsFiles]
+              : filterProjectContextFiles(base.agentsFiles, cwd, false),
           }),
           disabledSkills: effectiveDisabledSkills(),
           trustedSkillPaths: builtinSkillPaths(),
@@ -228,7 +235,21 @@ export function agentEnvironment() {
         },
         shellPath,
         commandPrefix,
-        skillPaths: [builtinSkillsDirectory(), ...projectSkillDirs],
+        // 项目技能（Pi 自己认的 .agents/skills、.pi/skills 与 TI 补的 .agent/skills）同样要信任：
+        // Pi 那两处由 projectTrusted 拦，这里补上我们自己挂的那份。
+        skillPaths: [builtinSkillsDirectory(), ...(trust.trusted ? projectSkillDirs : [])],
+        projectTrusted: trust.trusted,
+        // 项目规则文件 Pi 不看信任：不受信时把项目自己的 AGENTS.md/CLAUDE.md 摘掉，
+        // 用户家目录那类祖先文件与 agentDir 的全局文件照旧保留。
+        ...(trust.trusted
+          ? {}
+          : {
+              agentsFilesOverride: (base: {
+                agentsFiles: { path: string; content: string }[];
+              }) => ({
+                agentsFiles: filterProjectContextFiles(base.agentsFiles, cwd, false),
+              }),
+            }),
         globalSkillDirs: [...globalSkillDirectories(), join(piAgentDir(), 'skills')],
         disabledSkills: effectiveDisabledSkills(),
         trustedSkillPaths: builtinSkillPaths(),

@@ -50,6 +50,7 @@ import {
   gcChatMedia,
   hasLiveSessions,
   invalidateSessions,
+  refreshProjectTrust,
   loadPi,
   recoverInterruptedSessions,
   registerAgentIpc,
@@ -320,7 +321,7 @@ app
     registerTasksIpc();
     registerMediaIpc();
     registerAgentIpc();
-    registerWorkspaceIpc(subscribeChat, invalidateSessions);
+    registerWorkspaceIpc(subscribeChat, invalidateSessions, refreshProjectTrust);
     registerTerminalIpc();
     registerRemoteIpc();
     registerSearchIpc();

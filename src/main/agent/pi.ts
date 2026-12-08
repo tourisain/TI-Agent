@@ -239,6 +239,12 @@ export interface OpenSessionInput {
   packages?: PackageSource[];
   /** 上下文预算档位（这一轮能带多少历史）：由调用方读好传进来，内核层不碰数据库。 */
   contextBudget?: ContextBudgetTier;
+  /**
+   * 目录信任：false 时 Pi 跳过项目的 .pi/settings.json、.pi/mcp.json、.pi/extensions、
+   * .pi/skills、.pi/prompts、.pi/themes 与祖先的 .agents/skills，以及项目 SYSTEM.md。
+   * 缺省 true —— 没接信任判定的调用方（检测、清单）行为不变。
+   */
+  projectTrusted?: boolean;
   /** 会话状态节（当前计划等）：每轮由钩子现取一次，内核层不碰数据库。 */
   sessionState?: () => string | undefined;
   npmCommand?: string[];
@@ -342,20 +348,25 @@ export async function openPiSession(input: OpenSessionInput): Promise<AgentSessi
   const runtime = await modelRuntime();
   const { model, thinking } = await resolveModel(input.selection, input.contextBudget ?? '256k');
   const agentDir = piAgentDir();
-  const settingsManager = pi.SettingsManager.inMemory({
-    shellPath: input.shellPath,
-    shellCommandPrefix: input.commandPrefix,
-    defaultTools: ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls'],
-    // 上下文策略（试验功能）：自动压缩的余量与保留量由调用方读好传进来。
-    ...(input.compaction ? { compaction: input.compaction } : {}),
-    // 缓存预热：Pi 在条目 TTL 到期前重发一次请求（输出一 token）把缓存续住。
-    // 'idle' = 空闲时也预热（默认 'streaming' 只在跑任务时预热）。
-    // 预热本身要花钱，Pi 会先算期望收益再决定要不要发；收益不足就不发。
-    // 我们注册的模型没带缓存 TTL 元数据，这一项目前不触发 —— 留着是为了将来有元数据时行为明确。
-    cacheWarming: 'idle',
-    ...(input.packages?.length ? { packages: input.packages } : {}),
-    ...(input.npmCommand ? { npmCommand: input.npmCommand } : {}),
-  });
+  // 目录信任在建 SettingsManager 时就要定下来：项目设置、项目包与项目扩展都按它取舍，
+  // 之后再改只能整条会话重建。
+  const settingsManager = pi.SettingsManager.inMemory(
+    {
+      shellPath: input.shellPath,
+      shellCommandPrefix: input.commandPrefix,
+      defaultTools: ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls'],
+      // 上下文策略（试验功能）：自动压缩的余量与保留量由调用方读好传进来。
+      ...(input.compaction ? { compaction: input.compaction } : {}),
+      // 缓存预热：Pi 在条目 TTL 到期前重发一次请求（输出一 token）把缓存续住。
+      // 'idle' = 空闲时也预热（默认 'streaming' 只在跑任务时预热）。
+      // 预热本身要花钱，Pi 会先算期望收益再决定要不要发；收益不足就不发。
+      // 我们注册的模型没带缓存 TTL 元数据，这一项目前不触发 —— 留着是为了将来有元数据时行为明确。
+      cacheWarming: 'idle',
+      ...(input.packages?.length ? { packages: input.packages } : {}),
+      ...(input.npmCommand ? { npmCommand: input.npmCommand } : {}),
+    },
+    { projectTrusted: input.projectTrusted ?? true },
+  );
   const resourceLoader = new pi.DefaultResourceLoader({
     cwd: input.cwd,
     agentDir,

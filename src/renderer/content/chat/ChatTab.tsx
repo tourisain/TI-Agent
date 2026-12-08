@@ -5,6 +5,7 @@ import type { ChatComment, WorkspaceChat } from '../../../shared/api';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/beautifului/atoms/IconButton';
 import { ChatComposer } from './ChatComposer';
+import { ProjectTrustBanner } from './ProjectTrustBanner';
 import { composerContext } from './composer-context';
 import { ChatSessions } from './ChatSessions';
 import { ChatThread } from './ChatThread';
@@ -90,6 +91,7 @@ function ChatComposerArea({
   const context = composerContext(chat, project, chatState.busy);
   return (
     <div className="mx-auto w-full max-w-3xl shrink-0 p-3">
+      <ProjectTrustBanner chat={chat} />
       <ChatComposer
         hero={hero}
         attachments={chatState.attachments}
