@@ -74,20 +74,35 @@ export const EXTRACT_SCRIPT = `(() => {
     }
     return el.getAttribute('name') || undefined;
   };
-  const nodes = Array.from(document.querySelectorAll(selector)).filter(visible).slice(0, 120);
+  // 开放的 shadow root 也要进去找：组件库（Lit/Stencil/Web Components）把按钮藏在里面，
+  // document.querySelectorAll 是看不进去的。闭合态 shadow root 拿不到（已知上限）。
+  const collect = (root, out) => {
+    out.push(...root.querySelectorAll(selector));
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot) collect(el.shadowRoot, out);
+  };
+  const all = [];
+  collect(document, all);
+  const nodes = all.filter(visible).slice(0, 120);
+  // 编号 → 元素的注册表：阴影里的元素 document.querySelector 找不到，点/填/聚焦都按它取。
+  window.__tiAgentEls = nodes;
   const elements = nodes.map((el, index) => {
     el.setAttribute('data-ti-agent', String(index));
     return { index, kind: kindOf(el), name: nameOf(el), hint: hintOf(el) };
   });
   const body = document.body;
-  const text = (body ? body.innerText || body.textContent || '' : '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 6000);
+  let text = body ? body.innerText || body.textContent || '' : '';
+  // 阴影里的正文不进 body.innerText：一并拼上，模型才读得到组件里的内容。
+  for (const el of document.querySelectorAll('*'))
+    if (el.shadowRoot) text += ' ' + (el.shadowRoot.textContent || '');
+  text = text.replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 6000);
   return { url: location.href, title: document.title, text, elements };
 })()`;
 
 /** 按编号点元素。编号是数字，拼进脚本没有注入面。 */
 export function clickScript(index: number): string {
   return `(() => {
-  const el = document.querySelector('[data-ti-agent="${index}"]');
+  // 先按注册表取：阴影里的元素 document.querySelector 看不到。
+  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   el.scrollIntoView?.({ block: 'center' });
   el.click();
@@ -103,7 +118,8 @@ export type FillStatus = 'filled' | 'not-found' | 'not-editable' | 'no-option' |
 /** 往元素里填字：按控件类型设值后补发 input/change 事件，页面的框架才认。 */
 export function fillScript(index: number, text: string): string {
   return `(() => {
-  const el = document.querySelector('[data-ti-agent="${index}"]');
+  // 先按注册表取：阴影里的元素 document.querySelector 看不到。
+  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   const value = ${literal(text)};
   const tag = el.tagName.toLowerCase();
@@ -130,17 +146,23 @@ export function fillScript(index: number, text: string): string {
 /** 按编号把焦点放到元素上：press 之前先确定按键要发给谁。 */
 export function focusScript(index: number): string {
   return `(() => {
-  const el = document.querySelector('[data-ti-agent="${index}"]');
+  // 先按注册表取：阴影里的元素 document.querySelector 看不到。
+  const el = (window.__tiAgentEls || [])[${index}] || document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   el.focus();
-  return document.activeElement === el ? 'focused' : 'not-focusable';
+  // 阴影里的元素是 shadowRoot 的 activeElement，不是 document 的。
+  const root = el.getRootNode();
+  const active = (root && root.activeElement) || document.activeElement;
+  return active === el ? 'focused' : 'not-focusable';
 })()`;
 }
 
 /** 当前焦点在哪个元素上：'none' 表示没有（按键会发给页面主体，回车等于乱发）。 */
 export function activeTargetScript(): string {
   return `(() => {
-  const el = document.activeElement;
+  let el = document.activeElement;
+  // 焦点可能落在开放的 shadow root 里：一路下钻到最内层。
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
   if (!el || el === document.body || el === document.documentElement) return 'none';
   const name = (el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.textContent || '')
     .replace(/\\s+/g, ' ')
@@ -170,11 +192,32 @@ export function waitScript(condition: WaitCondition, timeoutMs: number): string 
     const style = getComputedStyle(el);
     return style.display !== 'none' && style.visibility !== 'hidden';
   };
+  // 开放 shadow root 里也要找：组件库把内容藏在里面，document.querySelector 看不进去。
+  const deepFind = (root, sel) => {
+    try {
+      const hit = root.querySelector(sel);
+      if (hit) return hit;
+    } catch {
+      return null;
+    }
+    for (const el of root.querySelectorAll('*'))
+      if (el.shadowRoot) {
+        const found = deepFind(el.shadowRoot, sel);
+        if (found) return found;
+      }
+    return null;
+  };
+  // 阴影里的正文不进 body.innerText：文字等待要把各层 shadow root 的文本也拼上。
+  const deepText = () => {
+    let text = (document.body && (document.body.innerText || document.body.textContent)) || '';
+    for (const el of document.querySelectorAll('*'))
+      if (el.shadowRoot) text += ' ' + (el.shadowRoot.textContent || '');
+    return text;
+  };
   const met = () => {
-    if ('${condition.kind}' === 'text')
-      return ((document.body && (document.body.innerText || document.body.textContent)) || '').includes(value);
+    if ('${condition.kind}' === 'text') return deepText().includes(value);
     if ('${condition.kind}' === 'selector') {
-      const el = document.querySelector(value);
+      const el = deepFind(document, value);
       return !!el && visible(el);
     }
     return document.readyState === 'complete';

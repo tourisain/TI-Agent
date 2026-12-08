@@ -19,6 +19,17 @@ function run<T>(script: string): T {
 
 function setup(html: string): void {
   document.body.innerHTML = html;
+  // 编号注册表是页面级的：每个用例从空开始，免得读到上一个用例的元素。
+  Reflect.deleteProperty(window, '__tiAgentEls');
+}
+
+/** 造一个带 shadow root 的宿主，返回它的 shadow root。 */
+function shadowHost(mode: 'open' | 'closed', html: string): ShadowRoot {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = host.attachShadow({ mode });
+  root.innerHTML = html;
+  return root;
 }
 
 describe('页面元素清单', () => {
@@ -191,6 +202,52 @@ describe('条件等待（不再靠固定秒数）', () => {
     } finally {
       clearInterval(timer);
     }
+  });
+});
+
+describe('阴影 DOM（开放的 shadow root）', () => {
+  it('列出阴影里的按钮，并且点得到', () => {
+    setup('');
+    const root = shadowHost('open', '<button>影子里</button>');
+    const page = run<{ elements: { index: number; name: string }[] }>(EXTRACT_SCRIPT);
+    const button = page.elements.find((element) => element.name === '影子里');
+    expect(button).toBeDefined();
+    let clicked = false;
+    root.querySelector('button')!.addEventListener('click', () => {
+      clicked = true;
+    });
+    expect(run<string>(clickScript(button!.index))).toBe('clicked');
+    expect(clicked).toBe(true);
+  });
+
+  it('填字与聚焦也进得去，焦点检查认得阴影里的元素', () => {
+    setup('');
+    const root = shadowHost('open', '<input placeholder="阴影输入" />');
+    const page = run<{ elements: { index: number; name: string }[] }>(EXTRACT_SCRIPT);
+    const field = page.elements.find((element) => element.name === '阴影输入')!;
+    expect(run<string>(fillScript(field.index, '你好'))).toBe('filled');
+    expect((root.querySelector('input') as HTMLInputElement).value).toBe('你好');
+    expect(run<string>(focusScript(field.index))).toBe('focused');
+    expect(run<{ tag: string }>(activeTargetScript()).tag).toBe('input');
+  });
+
+  it('等文字与等元素都看得到阴影里的内容', async () => {
+    setup('');
+    shadowHost('open', '<p>影子文字</p><div id="panel">面板</div>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'text', value: '影子文字' }, 300))).toBe(
+      'met',
+    );
+    expect(await run<Promise<string>>(waitScript({ kind: 'selector', value: '#panel' }, 300))).toBe(
+      'met',
+    );
+  });
+
+  it('闭合的 shadow root 拿不到：如实说找不到（已知上限）', () => {
+    setup('');
+    shadowHost('closed', '<button>闭合里</button>');
+    const page = run<{ elements: { name: string }[] }>(EXTRACT_SCRIPT);
+    expect(page.elements.map((element) => element.name)).not.toContain('闭合里');
+    expect(run<string>(clickScript(0))).toBe('not-found');
   });
 });
 
