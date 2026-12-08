@@ -58,33 +58,33 @@ updaterCacheDirName: ti-agent-updater
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.78.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.78.1-win-x64.exe           ← 当前版
+├── TI-Agent-2.78.1-win-x64.exe.blockmap
+├── TI-Agent-2.78.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.78.0-win-x64.exe.blockmap
-├── TI-Agent-2.77.0-win-x64.exe           ← 上一版
-├── TI-Agent-2.77.0-win-x64.exe.blockmap
-└── TI-Agent-2.76.0-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.76.0-win-x64.exe.blockmap
+└── TI-Agent-2.77.0-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.77.0-win-x64.exe.blockmap
 ```
 
 理由：
 
 - **差分更新要拿上一版的 blockmap**。electron-updater 算差分时读的是「当前已安装版本」那份 `.blockmap`（在客户端的更新缓存里），但服务端保留旧文件能兜住「缓存被清掉后重新下一份完整包」的路径。
 - **更新失败要能回退**：用户装到一半失败、或新版本有 bug 时，重装旧版要还能下到包。
-- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包约 168 MB，占着 CDN 不值。
+- 三个版本是够用的折中：再往前的版本几乎没人回退，每个包约 161 MB，占着 CDN 不值。
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.78.0 的实际校验值：
+当前版本 2.78.1 的实际校验值：
 
 ```
 latest.yml
-  version: 2.78.0
-  url/path: TI-Agent-2.78.0-win-x64.exe
-  size: 176459216
-  sha512: /1899qfwt4PsbSgYoJ6m02iIYwlhE+Vfc5Tm+1Ub0lttZDbimUSdluqEu2V7XAnkfefdyR/RXK4Y8+gFTq/Xmg==
+  version: 2.78.1
+  url/path: TI-Agent-2.78.1-win-x64.exe
+  size: 168583343
+  sha512: jTxR+MLRL/b+aj0lCQCx9//i46tGoOVe0E7nhwNYM7o9sU1E8HUnE7SHDyC/Z+MIcBzPYyNohwm59k8NEajFUA==
 
-安装包 SHA256: 271fd9d6167937ba19c16c01447e4d8eee47524bd9233ee2cf937ee57ce68a85
-blockmap SHA256: 9ee3964faf6e0c742c1957b2bdba332eaa18496d30f8b978e41a71470b0a631d
+安装包 SHA256: C857F329E7FD50B2A2198F34717E04629D4469281EBAA8A0A001794B5F1217C1
+blockmap SHA256: A6092F2764F38A4FEF542B5442D8DDA45A972EE006149067C4FA20A9DDF6C6C3
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。
