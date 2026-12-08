@@ -1185,18 +1185,53 @@ function insertSession(projectId: string | null, scope: ChatScope, file = ''): s
  */
 export async function forkSession(id: string, leafId: string): Promise<WorkspaceChat> {
   const source = row(id);
-  const entry = live.get(id);
-  // 没有活实例时开一个 manager：分叉只需要会话文件，不必起一轮对话。
-  let manager;
-  if (entry) {
-    manager = entry.session.sessionManager;
-  } else {
-    if (!source.file) throw new Error('这个会话还没有可读的记录');
-    // 与 openPiSession 同一份加载方式：会话文件按它自己的 cwd 找目录，这里不传 sessionDir。
-    const { loadPi } = await import('./pi');
-    const pi = await loadPi();
-    manager = pi.SessionManager.open(source.file, undefined, source.cwd ?? undefined);
-  }
+  return forkWith(source, await sessionManagerOf(source), leafId);
+}
+
+/**
+ * 按轮次分叉：turnId 写在我们注入的 META_PREFIX 里，所以扫「提到这个 turnId 的消息条目」就能定位。
+ * 取最后一条命中的 —— 同一轮里用户消息可能被重发过，最后那条才是这条分支上的。
+ */
+export async function forkSessionAtTurn(id: string, turnId: string): Promise<WorkspaceChat> {
+  const source = row(id);
+  const manager = await sessionManagerOf(source);
+  const entries = manager.getEntries();
+  const start = entries.findLastIndex(
+    (entry) => entry.type === 'message' && JSON.stringify(entry).includes(turnId),
+  );
+  // 分叉点取这一轮的**最后一条**：点「从这里分叉」是想带着这一轮的答案继续，
+  // 而不是把答案丢掉重新问。
+  let leaf = entries[start];
+  if (start >= 0)
+    for (let index = start + 1; index < entries.length; index += 1) {
+      const next = entries[index]!;
+      // 撞到下一轮的用户消息就停：那已经不是这一轮了。
+      if (next.type === 'message' && JSON.stringify(next).includes(META_PREFIX)) break;
+      leaf = next;
+    }
+  if (!leaf) throw new Error('这一轮不在当前会话的这条分支上');
+  return forkWith(source, manager, leaf.id);
+}
+
+/** 会话文件的读取入口：有活实例直接用它的 manager，否则只读打开会话文件。 */
+async function sessionManagerOf(source: SessionRow) {
+  const entry = live.get(source.id);
+  if (entry) return entry.session.sessionManager;
+  if (!source.file) throw new Error('这个会话还没有可读的记录');
+  // 与 openPiSession 同一份加载方式：会话文件按它自己的 cwd 找目录，这里不传 sessionDir。
+  const { loadPi } = await import('./pi');
+  const pi = await loadPi();
+  return pi.SessionManager.open(source.file, undefined, source.cwd ?? undefined);
+}
+
+async function forkWith(
+  source: SessionRow,
+  manager: {
+    getEntries: () => { id: string }[];
+    createBranchedSession: (id: string) => string | undefined;
+  },
+  leafId: string,
+): Promise<WorkspaceChat> {
   const known = manager.getEntries().some((item) => item.id === leafId);
   if (!known) throw new Error('这个位置不在当前会话里');
   const file = manager.createBranchedSession(leafId);

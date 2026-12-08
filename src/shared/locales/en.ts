@@ -1413,6 +1413,7 @@ export const en: Record<string, string> = {
   'tasks.runNow': 'Run now',
   'tasks.runNowTask': 'Run {{0}} now',
   'settings.keepAwake': 'Prevent sleep',
+  'chat.forkHere': 'Fork from here',
   'screenRegion.copyColor': 'Copy colour {{0}}',
   'settings.keepAwakeHint':
     'Keeps the app from being suspended while idle, so scheduled tasks and long commands are not interrupted mid-run; the screen still turns off.',

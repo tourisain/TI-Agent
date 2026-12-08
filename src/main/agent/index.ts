@@ -47,7 +47,7 @@ import {
   setSessionModel,
   subscribeChat,
   updateSession,
-  forkSession,
+  forkSessionAtTurn,
 } from './session';
 import { registerPackagesIpc } from './packages-ipc';
 import { registerVoiceIpc } from './voice';
@@ -311,8 +311,8 @@ export function registerAgentIpc() {
     restoreCheckpoint(uuid.parse(sessionId), checkpointId.parse(id)),
   );
   // 从某个历史条目分叉：leafId 是 Pi 会话里的条目 id，由界面从快照里带过来。
-  chatHandle('fork', (_event, sessionId, leafId) =>
-    forkSession(uuid.parse(sessionId), String(leafId)),
+  chatHandle('fork', (_event, sessionId, turnId) =>
+    forkSessionAtTurn(uuid.parse(sessionId), String(turnId)),
   );
   chatHandle('open-file', (_event, sessionId, path) =>
     openSessionFile(uuid.parse(sessionId), chatFilePath(path)),

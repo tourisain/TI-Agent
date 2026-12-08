@@ -1145,4 +1145,6 @@ Pi 的 `SessionManager` 已经提供分叉能力，不需要自己搬 JSONL：
 - 没有活实例时用 `SessionManager.open(file, undefined, cwd)` 只读打开会话文件；**不传 sessionDir**，让它按会话自己的 cwd 找目录（与 `openPiSession` 一致）。
 - 运行中分叉是安全的：`createBranchedSession` 只读条目、另写新文件，不动 leaf 指针，所以新文件是当时那一刻的快照。
 
-**还差界面入口**：要在消息列表里加「从这里分叉」。需要消息与条目 id 的对应关系（`leafId` 就是 Pi 的 entry id），确认后一个按钮即可；命令入口（`/fork`）不合适 —— `runSessionCommand` 的返回值语义是「同一个会话的快照」，分叉返回的是另一个会话。
+**界面入口（已接）**：`ChatThread` 的 `MessageActions` 多一个「从这里分叉」，参数是 `sessionId + turnId`。因为消息投影里没有 Pi 条目 id，主进程用 `forkSessionAtTurn(id, turnId)` 反查：turnId 写在 `META_PREFIX` 里，扫「提到它的消息条目」定位这一轮，再向后取到下一轮用户消息之前的那一条作为分叉点。
+
+命令入口（`/fork`）仍然不做：`runSessionCommand` 的返回值语义是「同一个会话的快照」，而分叉返回的是另一个会话，接上去界面不会切过去。

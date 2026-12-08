@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Copy,
   FileText,
+  GitFork,
   NotebookPen,
   Package,
   Pencil,
@@ -28,6 +29,7 @@ import { ensureChatMediaPreview, getChatMediaPreview } from './media';
 import { TurnChangesCard } from './TurnChangesCard';
 import { CompactionProgress } from './CompactionProgress';
 import { t } from '../../app/i18n';
+import { useNavigationStore } from '../../navigation/view';
 
 // 使用 Streamdown 默认淡入时长与积压上限；中文按字符渐显，不额外延迟真实数据。
 const textAnimation = { animation: 'fadeIn', sep: 'char' } as const;
@@ -39,11 +41,16 @@ const COPY_FEEDBACK_MS = 1500;
 const MessageActions = memo(function MessageActions({
   content,
   onSaveNote,
+  sessionId,
+  turnId,
 }: {
   content: string;
   onSaveNote: ((text: string) => void) | undefined;
+  sessionId: string | null;
+  turnId: string | undefined;
 }) {
   const [copied, setCopied] = useState(false);
+  const [forking, setForking] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
@@ -70,6 +77,26 @@ const MessageActions = memo(function MessageActions({
           <NotebookPen />
         </IconButton>
       )}
+      {turnId && sessionId ? (
+        <IconButton
+          aria-label={t('chat.forkHere', '从这里分叉')}
+          disabled={forking}
+          onClick={() => {
+            setForking(true);
+            void window.tiAgent?.chat
+              .fork(sessionId, turnId)
+              .then((chat) => {
+                if (chat.sessionId)
+                  useNavigationStore.getState().openChat(chat.sessionId, chat.projectId ?? null);
+              })
+              .catch(() => {})
+              .finally(() => setForking(false));
+          }}
+          title={t('chat.forkHere', '从这里分叉')}
+        >
+          <GitFork />
+        </IconButton>
+      ) : null}
     </div>
   );
 });
@@ -396,7 +423,14 @@ const AssistantMessage = memo(function AssistantMessage({
           reviewEnabled={reviewEnabled}
         />
       )}
-      {!live && content && <MessageActions content={content} onSaveNote={onSaveNote} />}
+      {!live && content && (
+        <MessageActions
+          content={content}
+          onSaveNote={onSaveNote}
+          sessionId={sessionId}
+          turnId={message.turnId}
+        />
+      )}
     </div>
   );
 });
