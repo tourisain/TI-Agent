@@ -151,7 +151,7 @@ export const MCP_PRESETS = (): McpPreset[] => [
     env: {},
     requires: t(
       'auto.e39d0b0d',
-      '先装驱动：Windows 执行 irm https://cua.ai/driver/install.ps1 | iex',
+      '先装驱动：让 Agent 执行 computer_use_setup（会先弹一次带哈希与签名校验的授权），或按官方脚本手动装',
     ),
   },
   {

@@ -43,6 +43,7 @@ import { createScreenCaptureTool } from './screen-capture';
 import { createVaultTool } from './vault';
 import { createScreenWatchTool } from './screen-watch';
 import { createBrowserTool } from './browser';
+import { createComputerUseTool } from './computer-use-install';
 import { writeApprovalMode } from './approval';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
@@ -279,6 +280,8 @@ export function agentEnvironment() {
           createScreenWatchTool(sessionId ?? null),
           // 内置浏览器：模型自己看页面、点按钮、填字。
           createBrowserTool(sessionId ?? null),
+          // 桌面操作的外部驱动：装之前有哈希与发布者签名两道校验，装错能卸。
+          createComputerUseTool(sessionId ?? null),
           // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
           // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
           ...(recallTool ? [recallTool] : []),

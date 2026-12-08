@@ -1322,7 +1322,7 @@ export const en: Record<string, string> = {
   'auto.85504fbf': 'The download has finished; verifying and preparing to install…',
   'auto.3bb65202': 'Failed to save the workspace. Please try again.',
   'auto.e39d0b0d':
-    'Install the driver first: on Windows run irm https://cua.ai/driver/install.ps1 | iex',
+    'Install the driver first: ask the agent to run computer_use_setup (it checks the hash and the publisher signature), or use the official install script',
   'auto.953cf090': 'Check again',
   'auto.4d99c976': 'Ready',
   'auto.98f5a6da': 'Synced at {{0}}',

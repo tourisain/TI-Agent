@@ -171,6 +171,8 @@ describe('本地会话环境', () => {
       'browser_use',
       // 长命令转后台之后的任务表。
       'command_jobs',
+      // 桌面操作驱动的首装（带哈希与签名校验）。
+      'computer_use_setup',
       'edit',
       'env_probe',
       'find',

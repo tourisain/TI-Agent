@@ -17,7 +17,7 @@ import { readSetting, writeSetting } from '../settings/prefs';
 import { hasUnterminatedQuote } from './shell-lex';
 import { noteApprovalPending, noteApprovalResolved } from './task-status';
 
-export type ApprovalActionKind = 'bash' | 'write' | 'edit' | 'screen' | 'upload';
+export type ApprovalActionKind = 'bash' | 'write' | 'edit' | 'screen' | 'upload' | 'install';
 
 /** 一次待确认的动作。 */
 export interface ApprovalAction {
@@ -119,7 +119,8 @@ export function needsConfirmation(action: ApprovalAction): boolean {
   // 截屏的画面会随请求发给模型服务商：屏幕上的密钥、私密文档都跟着走，
   // 上传则是把本机文件交给网页背后的网站（可能被保存、转发）。
   // 这两类都在智能授权下也要问一句。
-  if (action.kind === 'screen' || action.kind === 'upload') return true;
+  if (action.kind === 'screen' || action.kind === 'upload' || action.kind === 'install')
+    return true;
   if (action.kind !== 'bash') return false;
   return SIDE_EFFECT_COMMANDS.some((rule) => rule.pattern.test(action.target));
 }
@@ -133,6 +134,8 @@ export function confirmationDetail(action: ApprovalAction): string | null {
     return '屏幕画面会随这一轮的请求发给模型服务商，屏幕上显示的内容都会一起发出去。';
   if (action.kind === 'upload')
     return '本机这个文件的内容会发给网页所在的网站，对方可能保存或转发它。';
+  if (action.kind === 'install')
+    return '会往本机写入并执行一个外部程序。哈希与发布者签名都对得上才会装，装错了可以在设置里卸载。';
   if (action.kind === 'write') return '会写入或覆盖这个文件；原有内容不保留备份。';
   if (action.kind === 'edit') return '会改写这个文件的内容；原有内容不保留备份。';
   if (action.kind !== 'bash') return null;
@@ -202,7 +205,9 @@ export async function confirmAction(
         ? '屏幕画面会随这一轮的请求发给模型服务商'
         : action.kind === 'upload'
           ? '这个文件的内容会发给网页所在的网站'
-          : 'AI 要写入一个文件';
+          : action.kind === 'install'
+            ? '要下载并安装一个外部组件'
+            : 'AI 要写入一个文件';
   const approved = await requestApproval({
     sessionId,
     kind: action.kind,

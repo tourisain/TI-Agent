@@ -76,7 +76,7 @@ export interface ApprovalRequest {
   id: string;
   sessionId: string | null;
   /** 动作类型：跑命令 / 写文件 / 改文件 / 截屏 / 上传本地文件到网页。 */
-  kind: 'bash' | 'write' | 'edit' | 'screen' | 'upload';
+  kind: 'bash' | 'write' | 'edit' | 'screen' | 'upload' | 'install';
   /** 一句话说清要做什么。 */
   summary: string;
   /** 具体原因与影响面（由主进程按命令内容判定）：卡片上用来说明「会坏掉什么」。 */
