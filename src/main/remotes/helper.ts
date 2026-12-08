@@ -20,7 +20,6 @@ import {
   locateSsh,
   shellQuote,
   sshBaseArguments,
-  sshErrorMessage,
   sshFailure,
   SshFailureError,
   targetKey,
