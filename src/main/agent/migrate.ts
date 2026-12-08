@@ -283,6 +283,21 @@ function sourceSpecs(): SourceSpec[] {
       mcp: kiroMcp(),
       sessions: [],
     },
+    {
+      id: 'workbuddy',
+      label: 'WorkBuddy',
+      // 人格与用户设定就放在 ~/.workbuddy 根目录，按 instructions 迁最贴切；
+      // 记忆是按天散在 memory/ 的随笔，会话是 sessions/*.json（格式未公开）——
+      // 与 Kiro 同理：只迁规则、技能与 MCP，不导半截会话。
+      instructions: present([
+        join(homeDir, '.workbuddy', 'IDENTITY.md'),
+        join(homeDir, '.workbuddy', 'SOUL.md'),
+        join(homeDir, '.workbuddy', 'USER.md'),
+      ]),
+      skills: skillDirs(join(homeDir, '.workbuddy', 'skills')),
+      mcp: fileFormat(join(homeDir, '.workbuddy', 'mcp.json'), 'json-mcpServers'),
+      sessions: [],
+    },
   ];
 }
 
