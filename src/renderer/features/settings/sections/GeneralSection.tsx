@@ -34,6 +34,7 @@ const polishLabels = Object.fromEntries(
 export function GeneralSection() {
   // null 表示尚未读到当前状态，开关保持禁用避免闪烁出错误的默认值。
   const [openAtLogin, setOpenAtLogin] = useState<boolean | null>(null);
+  const [keepAwake, setKeepAwake] = useState<boolean | null>(null);
   const [offlineMode, setOfflineMode] = useState<boolean | null>(null);
   const [watchPeek, setWatchPeek] = useState<boolean | null>(null);
   const [watchVoice, setWatchVoice] = useState<boolean | null>(null);
@@ -55,6 +56,10 @@ export function GeneralSection() {
       .getOpenAtLogin()
       .then(setOpenAtLogin)
       .catch(() => setOpenAtLogin(false));
+    void window.tiAgent?.settings
+      .getKeepAwake()
+      .then(setKeepAwake)
+      .catch(() => setKeepAwake(false));
     void window.tiAgent?.settings
       .getOfflineMode()
       .then(setOfflineMode)
@@ -122,6 +127,18 @@ export function GeneralSection() {
   };
 
   // 浏览器预览没有 preload，只维护选择态；桌面端经主进程持久化并同步系统启动项。
+  const toggleKeepAwake = async (next: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setKeepAwake(window.tiAgent ? await window.tiAgent.settings.setKeepAwake(next) : next);
+    } catch (cause) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(cause) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleOpenAtLogin = async (next: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -145,6 +162,21 @@ export function GeneralSection() {
               disabled={openAtLogin === null || busy}
               label={t('auto.f366b876', '开机自启动')}
               onChange={(next) => void toggleOpenAtLogin(next)}
+            />
+          </SettingRow>
+          <SettingRow
+            description={t(
+              'settings.keepAwakeHint',
+              '打开后系统不会因为空闲而挂起应用，定时任务与长命令不会跑到一半被中断；屏幕照常熄屏。',
+            )}
+            settingId="keep-awake"
+            title={t('settings.keepAwake', '防止休眠')}
+          >
+            <Switch
+              checked={keepAwake ?? false}
+              disabled={keepAwake === null || busy}
+              label={t('settings.keepAwake', '防止休眠')}
+              onChange={(next) => void toggleKeepAwake(next)}
             />
           </SettingRow>
         </SettingsGroup>

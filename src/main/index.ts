@@ -69,6 +69,7 @@ import { registerScreenRegionIpc } from './agent/screen-region';
 import { registerVaultIpc } from './agent/vault';
 import { registerProjectMemoryIpc } from './agent/project-memory';
 import { registerPromptIpc } from './agent/prompt-optimize';
+import { applyKeepAwake } from './keep-awake';
 import { isCorruptionError, offerStartupRecovery } from './recovery';
 import { registerRuntimeIpc } from './runtimes';
 import { applyPythonEnvironment } from './python';
@@ -332,6 +333,8 @@ app
     // 不 await：这里要把全部历史会话文件读一遍，放在启动关键路径上会把白屏拉长。
     void gcChatMedia();
     // 收走上次退出时留下的运行状态：哪些会话的最后一轮没跑完。
+    // 防止休眠是设置项：DB 起来后立刻按用户的取舍生效，不等下一次启动。
+    applyKeepAwake();
     recoverInterruptedSessions();
     if (!smokeTest) {
       const refresh = () => {

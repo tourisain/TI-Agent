@@ -2,6 +2,7 @@
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import { z } from 'zod';
 import { checkWorkspaceSender } from '../ipc';
+import { keepAwakeEnabled, setKeepAwake } from '../keep-awake';
 import {
   getAgentInstruction,
   getContextCompaction,
@@ -203,6 +204,15 @@ export function registerSettingsIpc(): void {
     writeSetting('open-at-login', enabled ? '1' : '0');
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: enabled, args: ['--hidden'] });
     return enabled;
+  });
+  // 防止休眠：写入即生效，不等到下次启动。
+  ipcMain.handle('settings:get-keep-awake', (event) => {
+    checkWorkspaceSender(event);
+    return keepAwakeEnabled();
+  });
+  ipcMain.handle('settings:set-keep-awake', (event, value) => {
+    checkWorkspaceSender(event);
+    return setKeepAwake(z.boolean().parse(value));
   });
   // 桌面通知提醒：只影响 notifications/system.ts 的桌面弹窗，通知收集与应用内列表不受影响。
   ipcMain.handle('settings:get-desktop-notifications', (event) => {

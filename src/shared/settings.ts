@@ -120,6 +120,9 @@ export interface SettingsApi {
   /** 开机自启状态；打包版以系统启动项为准，开发运行读本地偏好。 */
   getOpenAtLogin(): Promise<boolean>;
   setOpenAtLogin(enabled: boolean): Promise<boolean>;
+  /** 防止休眠：开启后系统不因空闲挂起应用（屏幕仍可熄屏）。 */
+  getKeepAwake(): Promise<boolean>;
+  setKeepAwake(enabled: boolean): Promise<boolean>;
   /** 桌面通知提醒开关；关闭只停桌面弹窗，应用内通知列表不受影响。 */
   getDesktopNotifications(): Promise<boolean>;
   setDesktopNotifications(enabled: boolean): Promise<boolean>;

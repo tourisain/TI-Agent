@@ -23,6 +23,7 @@ import type {
   WorkspaceChat,
 } from '../../shared/api';
 import { parseChatBlocks, stripChatImageTokens } from '../../shared/chat-input';
+import { taskTitle } from '../../shared/title';
 import { getDatabase } from '../database';
 import { storageDirectory } from '../storage';
 import {
@@ -1602,13 +1603,11 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
     getDatabase()
       .prepare('UPDATE sessions SET title=? WHERE id=?')
       .run(
-        (
-          userText ||
-          comments[0]?.comment ||
-          comments[0]?.quote ||
-          attachments[0]?.name ||
-          '图片请求'
-        ).slice(0, 60),
+        // 标题是给人看的：去掉代码块与记号、压成一行、按字截断，别把正文原样切一半。
+        taskTitle(
+          userText || comments[0]?.comment || comments[0]?.quote || attachments[0]?.name || '',
+          '图片请求',
+        ),
         id,
       );
   let finishRun!: () => void;

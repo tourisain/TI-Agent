@@ -1412,6 +1412,9 @@ export const en: Record<string, string> = {
   'tasks.runHistory': 'Recent runs: {{0}}',
   'tasks.runNow': 'Run now',
   'tasks.runNowTask': 'Run {{0}} now',
+  'settings.keepAwake': 'Prevent sleep',
+  'settings.keepAwakeHint':
+    'Keeps the app from being suspended while idle, so scheduled tasks and long commands are not interrupted mid-run; the screen still turns off.',
   'auto.77783695': 'Next {{0}}',
   'auto.ad302ea3':
     "The connection to {{0}} dropped and is reconnecting; commands still running on the remote host aren't affected",
