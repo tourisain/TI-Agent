@@ -67,12 +67,26 @@ function decisionFor(cwd: string): boolean | null {
   }
 }
 
+/** 资源探测要遍历祖先目录，而会话快照每次 publish 都会问一次：按目录记下结果。
+ *  shortcut: 缓存到进程结束；之后新加 AGENTS.md 要重启应用才会提示。 */
+const resourceCache = new Map<string, boolean>();
+
 /**
  * 项目里有没有会被自动加载的东西。
  *
  * 没有就别打扰：这类目录（普通文件夹、随聊的私有目录）照样按可信处理，行为与过去一致。
  */
 export function hasProjectResources(cwd: string): boolean {
+  const key = normalize(cwd);
+  const cached = resourceCache.get(key);
+  if (cached !== undefined) return cached;
+  const value = detectProjectResources(cwd);
+  if (resourceCache.size >= 500) resourceCache.clear();
+  resourceCache.set(key, value);
+  return value;
+}
+
+function detectProjectResources(cwd: string): boolean {
   const config = join(cwd, '.pi');
   if (TRUST_REQUIRING.some((name) => existsSync(join(config, name)))) return true;
   if (CONTEXT_FILES.some((name) => existsSync(join(cwd, name)))) return true;
