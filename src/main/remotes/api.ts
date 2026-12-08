@@ -18,7 +18,7 @@ import { withinRemotePath } from '../../shared/remotes';
 import { prepareHelper } from './helper';
 import { locateRemote, makeRemoteDirectory } from './operations';
 import { sshConfigHosts } from './ssh-config';
-import { probeRemote, type RemoteTarget } from './transport';
+import { probeRemote, REMOTE_DISK_WARN_KB, remoteDiskFreeKb, type RemoteTarget } from './transport';
 
 const hostPattern = /^[A-Za-z0-9._@:[\]-]+$/;
 
@@ -125,9 +125,20 @@ export function configHostCandidates(): SshConfigHost[] {
 export async function probeConnection(draft: RemoteDraft): Promise<RemoteProbe> {
   const parsed = remoteDraftSchema.parse(draft);
   try {
-    const probe = await probeRemote(targetOf(parsed));
+    const target = targetOf(parsed);
+    const probe = await probeRemote(target);
+    // 连上后立刻看余量：磁盘快满时先说一声，别等装依赖装到一半才失败。
+    const freeKb = await remoteDiskFreeKb(target).catch(() => null);
+    const low = freeKb !== null && freeKb < REMOTE_DISK_WARN_KB;
     // 只回一行摘要：四个结构化字段没有任何消费方（界面要的就是这一行）。
-    return { ok: true, message: `${probe.hostname} · ${probe.system} ${probe.machine}` };
+    return {
+      ok: true,
+      message:
+        `${probe.hostname} · ${probe.system} ${probe.machine}` +
+        (low
+          ? `（注意：家目录只剩 ${Math.max(0, Math.floor((freeKb ?? 0) / 1024))} MB，装依赖可能中途失败）`
+          : ''),
+    };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }

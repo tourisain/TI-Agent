@@ -69,6 +69,7 @@ import { registerScreenRegionIpc } from './agent/screen-region';
 import { registerVaultIpc } from './agent/vault';
 import { registerProjectMemoryIpc } from './agent/project-memory';
 import { registerPromptIpc } from './agent/prompt-optimize';
+import { isCorruptionError, offerStartupRecovery } from './recovery';
 import { registerRuntimeIpc } from './runtimes';
 import { applyPythonEnvironment } from './python';
 import {
@@ -349,11 +350,11 @@ app
     // 数据库拒绝降级打开（「由更新版本的 TI Agent 创建」）就是从这里冒出来的：
     // 没有这个 catch 只会留下未处理的 rejection，用户看到的是「窗口一直不出现、也没提示」。
     console.error(error);
+    const message = error instanceof Error ? error.message : String(error);
     if (!smokeTest) {
-      dialog.showErrorBox(
-        'TI Agent 无法启动',
-        error instanceof Error ? error.message : String(error),
-      );
+      // 数据坏了时只丢一句报错等于把用户锁死：给他备份重置的出路（会先留档）。
+      if (isCorruptionError(error)) offerStartupRecovery(message);
+      else dialog.showErrorBox('TI Agent 无法启动', message);
     }
     app.exit(1);
   });

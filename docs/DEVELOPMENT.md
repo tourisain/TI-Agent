@@ -1090,3 +1090,22 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 ### 26.2 `/` 候选按会话缓存（`src/renderer/content/chat/extension-session.ts`）
 
 扩展命令要等会话实例建好、扩展加载完才知道，原先每次打开 `/` 都重新问一遍，首次打开必等一轮握手。现在按会话缓存 30 秒、并发请求合成一次；空结果不缓存（多半意味着扩展还没加载完），composer 挂载时预热一次。
+
+## 27. 2.75.0 落点：坏数据自救与远程失败归因
+
+### 27.1 启动失败不再等于「打不开」（`src/main/recovery.ts`）
+
+启动链路的 catch 原先只 `showErrorBox` 再 `app.exit(1)`：数据库或配置坏掉时，用户拿到的是一句原始报错和一条死路。现在先判 `isCorruptionError`（SQLite 损坏 / 根本不是数据库 / JSON 截断），命中就弹三选：**备份并重置后启动**（整目录改名留档 → 重启）、**重启试试**、**退出**。
+
+- 重置一律先改名留档，改名失败就**不做**重置 —— 宁可让用户手动处理，也不无声丢数据。
+- 「由更新版本的 TI Agent 创建」明确**不算**损坏：那种情况重置只会白丢数据，正确出路是换回新版。
+- 弹窗用同步 API：此刻还没有可用的界面，异步框没人接得住。
+
+### 27.2 远程失败按类别给方向（`src/main/remotes/transport.ts`）
+
+`sshErrorMessage` 原先只有三条分支，域名解析、网络不可达、端口没服务全挤进「无法连接远端」。现在 `classifySshFailure` 分成九类：host-key / host-key-changed / auth / dns / refused / network / timeout / disk / sessions / unknown，各给一条能动手的说明。
+
+- **指纹「变了」单独一类**，不和「没确认过」混：前者可能是系统重装，也可能是中间人，说明里明确要求先确认再删 known_hosts。
+- 归类顺序有意义：并发的认证失败（`Too many authentication failures`）算 auth，不能落到 sessions。
+- 磁盘满与会话上限是「连上之后」的问题，说明后附 stderr 第一行，便于定位。
+- `remoteDiskFreeKb` 走 `df -Pk ~`，`probeConnection` 在连上后立刻查一次，低于 `REMOTE_DISK_WARN_KB`（512 MB）就在结果里提醒。**并发连接无法在连接前检查**（要连上才看得见），所以只做失败时的归类归因。

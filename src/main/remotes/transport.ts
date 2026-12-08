@@ -185,17 +185,83 @@ async function writeChunked(
   stream.end();
 }
 
-/** 认证失败等错误在 stderr 上是英文原文；翻译成用户能动作的说明。 */
+/** 远端失败的归类：用户能按提示动手，而不是对着一行英文原文。 */
+export type SshFailureKind =
+  | 'host-key'
+  | 'host-key-changed'
+  | 'auth'
+  | 'dns'
+  | 'refused'
+  | 'network'
+  | 'timeout'
+  | 'disk'
+  | 'sessions'
+  | 'unknown';
+
+/**
+ * 按 stderr 归类。顺序有意义：并发的认证失败也算 auth，不能落到 sessions 里。
+ * 指纹变了单独一类 —— 不一定有坏事，但绝不能当成「没确认过」糊过去。
+ */
+export function classifySshFailure(text: string): SshFailureKind {
+  if (/REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(text)) return 'host-key-changed';
+  if (/Host key verification failed/i.test(text)) return 'host-key';
+  if (
+    /Permission denied|no such identity|Authentication failed|Too many authentication failures/i.test(
+      text,
+    )
+  )
+    return 'auth';
+  if (/Could not resolve hostname|Name or service not known|nodename nor servname/i.test(text))
+    return 'dns';
+  if (/No space left on device|Disk quota exceeded/i.test(text)) return 'disk';
+  if (/MaxSessions|Too many connections|Connection closed by remote host|session limit/i.test(text))
+    return 'sessions';
+  if (/Connection refused/i.test(text)) return 'refused';
+  if (/No route to host|Network is unreachable/i.test(text)) return 'network';
+  if (/Connection timed out|Operation timed out|timed out/i.test(text)) return 'timeout';
+  return 'unknown';
+}
+
+const SSH_FAILURE_MESSAGES: Record<Exclude<SshFailureKind, 'unknown'>, string> = {
+  'host-key': '主机指纹未确认：请先在终端执行一次 ssh 连接，或把主机写入 known_hosts 后重试',
+  'host-key-changed':
+    '主机指纹和上次不一样：可能是系统重装，也可能是有人在中间。确认这台机器确实换过密钥，再删掉 known_hosts 里对应的旧记录后重连',
+  auth: '认证失败：确认公钥已加到远端 authorized_keys，或填写正确的私钥文件',
+  dns: '域名解析失败：找不到这个主机名。核对机器名有没有写错，或改成填 IP；本机要能解析到它（hosts 或内网 DNS）',
+  refused: '目标端口没有服务在监听：确认远端开了 sshd，端口对得上（默认 22）',
+  network: '网络不可达：本机到那台机器没有路由。确认是否在同一网段、VPN 是否连着',
+  timeout: '连接超时：包发出去没有回应，多半是防火墙拦了，或那台机器已经关机',
+  disk: '远端磁盘满了，写不进去。先清出空间再重试',
+  sessions: '远端到了并发会话上限：关掉一些别的连接，或让管理员调高 sshd 的 MaxSessions',
+};
+
+/** stderr 是英文原文；翻译成用户能动手的说明。归类不了就把原文给他。 */
 export function sshErrorMessage(result: ExecResult): string {
   const stderr = result.stderr.trim();
-  if (/Host key verification failed/i.test(stderr))
-    return '主机指纹未确认：请先在终端执行一次 ssh 连接，或把主机写入 known_hosts 后重试';
-  if (/Permission denied|no such identity|Authentication failed/i.test(stderr))
-    return '认证失败：确认公钥已加到远端 authorized_keys，或填写正确的私钥文件';
-  if (/Connection timed out|Connection refused|Could not resolve hostname/i.test(stderr))
-    return `无法连接远端：${stderr.split('\n')[0]}`;
-  return stderr || `远端命令退出码 ${result.code}`;
+  const kind = classifySshFailure(stderr);
+  if (kind === 'unknown') return stderr || '远端命令退出码 ' + result.code;
+  const message = SSH_FAILURE_MESSAGES[kind];
+  // 磁盘满与会话上限是「连上之后」才出的问题，附原文第一行更利于定位。
+  if (kind === 'disk' || kind === 'sessions') {
+    const first = stderr.split(/\n/)[0];
+    return first ? message + '（原文：' + first + '）' : message;
+  }
+  return message;
 }
+
+/** 家目录剩余空间（KB）；拿不到返回 null（远端可能没有 df）。 */
+export async function remoteDiskFreeKb(target: RemoteTarget): Promise<number | null> {
+  const result = await exec(target, 'df -Pk ~ 2>/dev/null | tail -n 1', {
+    timeoutMs: 15_000,
+  });
+  if (result.code !== 0) return null;
+  // df -Pk 的列：Filesystem 1024-blocks Used Available Capacity Mounted-on，第 4 列才是可用。
+  const available = Number(result.stdout.toString().trim().split(/\s+/)[3]);
+  return Number.isFinite(available) ? available : null;
+}
+
+/** 低于这个余量就值得提醒：一次依赖安装就可能吃掉几百 MB。 */
+export const REMOTE_DISK_WARN_KB = 512 * 1024;
 
 async function run(target: RemoteTarget, command: string, options: ExecOptions = {}) {
   const result = await exec(target, command, options);
