@@ -196,8 +196,8 @@ export function agentEnvironment() {
           // 远端会话没有本地工作区，MCP 工具不判路径边界（仍走授权闸门与审计）。
           customTools: [
             ...webTools,
-            // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里。
-            searchOutputTool(),
+            // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里，只查这个项目的。
+            searchOutputTool(cwd),
             ...mcpTools({ cwd: null, tier, sessionId: sessionId ?? null }),
             ...(await remoteTools(cwd, target)),
             ...(planTool ? [planTool] : []),
@@ -263,8 +263,8 @@ export function agentEnvironment() {
         // 远端会话不加：那里的工具走远端 helper，本地权限管不着。
         customTools: [
           ...webTools,
-          // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里。
-          searchOutputTool(),
+          // 被上下文瘦身裁掉的工具输出能查回来：原文在本机索引里，只查这个项目的。
+          searchOutputTool(cwd),
           // MCP 工具与内核自带工具同一套判定：路径要过 checkPath，写盘与执行要过授权闸门。
           ...mcpTools({ cwd, tier, sessionId: sessionId ?? null }),
           // 没有可索引的源文件时不挂：它只会返回空结果，白占工具面。

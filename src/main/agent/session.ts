@@ -3,7 +3,7 @@
  * renderer 看到的 WorkspaceChat 是 Pi 消息的投影；cwd 解析失败直接报错，不静默换目录。
  */
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
@@ -60,6 +60,8 @@ import { createPlannerTool } from './planner';
 import { remoteProjectOf } from '../workspace/api';
 import { openInVsCode } from '../workspace/project';
 import { resolveSessionFile } from './session-path';
+import { writeFileAtomic } from './atomic-write';
+import { piSessionsDir } from './pi';
 import { repairSessionFile } from './session-file';
 import { markRunFinished, markRunStarted, takeInterruptedSessions } from './run-state';
 import { clearRecovery, saveRecovery, takeRecoveredTexts } from './recovery';
@@ -478,13 +480,14 @@ async function ensureLive(id: string): Promise<Live> {
   const cwd = sessionCwd(meta.project_id, meta.cwd);
   const environment = agentEnvironment();
   // 打开前先修会话文件：断电或被杀留下的尾部半截会让内核静默丢掉最后一条消息。
-  if (existsSync(meta.file)) repairSessionFile(meta.file);
+  const sessionFile = healedSessionFile(id, meta.file);
+  if (sessionFile) repairSessionFile(sessionFile);
   const options = await environment.sessionOptions(meta.project_id, cwd, id);
   // 远端会话不挂子智能体：子会话是本机 Pi 会话，接远端 helper 是另一套路径。
   const remote = Boolean(meta.project_id && remoteProjectOf(meta.project_id));
   const session = await openPiSession({
     cwd,
-    file: existsSync(meta.file) ? meta.file : undefined,
+    file: sessionFile,
     selection,
     ...options,
     // 上下文策略（试验功能）：设置里的压缩阈值，读不到就不带（用内核默认值）。
@@ -1310,6 +1313,101 @@ async function sessionManagerOf(source: SessionRow) {
   return pi.SessionManager.open(source.file, undefined, source.cwd ?? undefined);
 }
 
+/**
+ * 找回会话文件：库里的 file 列是绝对路径，数据目录一搬（换 %APPDATA%、改过应用名、
+ * 从备份还原到另一台机器）就全失效 —— 会话行还在、点开却是空的，看起来像旧会话丢了。
+ *
+ * 会话文件名是 `<ISO>_<id>.jsonl`：按 id 在当前会话目录里找回来，顺手把库里的路径改掉。
+ * 找不到才算真的没了（返回 undefined，调用方按新会话处理）。
+ */
+export function healedSessionFile(id: string, file: string): string | undefined {
+  if (existsSync(file)) return file;
+  const directory = piSessionsDir();
+  try {
+    if (!existsSync(directory)) return undefined;
+    const name = readdirSync(directory).find((entry) => entry.endsWith(`_${id}.jsonl`));
+    if (!name) return undefined;
+    const found = join(directory, name);
+    getDatabase().prepare('UPDATE sessions SET file=? WHERE id=?').run(found, id);
+    return found;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 分叉会把整段历史复制成一个新文件。工具输出通常占其中大头，而它在分叉里只是
+ * 「当时看到的原文」—— 原样复制一遍既没必要也占地方。
+ *
+ * 这里把分叉文件里超长的工具结果正文换成一行指针（原文进本机输出索引，search_output
+ * 能找回来）。**消息 id / parentId / 时间戳一律不动**：会话树结构必须与源会话逐条一致，
+ * 否则分叉里的 parentId 链就断了。
+ *
+ * shortcut: 只压 toolResult 正文（assistant 正文是用户要读的，不压）；单条阈值 2000 字符。
+ * shortcut: 整份读进内存再写回；分叉通常只有几 MB，超过 50 MB 时应改成流式改写。
+ */
+export async function compactForkedFile(file: string, project: string): Promise<number> {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return 0;
+  }
+  const lines = text.split('\n');
+  let compacted = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index]!;
+    if (!raw.trim()) continue;
+    let entry: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== 'object') continue;
+      entry = parsed as Record<string, unknown>;
+    } catch {
+      continue; // 坏行原样留着：reportSessionFile 会处理尾部半截。
+    }
+    const message = entry.message as { role?: string; toolName?: string; content?: unknown };
+    if (entry.type !== 'message' || message?.role !== 'toolResult') continue;
+    const content = Array.isArray(message.content) ? message.content : [];
+    const chars = content.reduce(
+      (sum, block) =>
+        sum +
+        (typeof (block as { text?: string }).text === 'string'
+          ? ((block as { text: string }).text.length ?? 0)
+          : 0),
+      0,
+    );
+    const keep = 2000;
+    if (chars <= keep) continue;
+    const body = content
+      .map((block) => (block as { text?: string }).text ?? '')
+      .join('\n')
+      .trim();
+    if (!body) continue;
+    const stored = indexOutput({
+      project,
+      session: file,
+      tool: typeof message.toolName === 'string' ? message.toolName : 'tool',
+      text: body,
+    });
+    message.content = [
+      {
+        type: 'text',
+        text: spillPointerText(
+          typeof message.toolName === 'string' ? message.toolName : '工具',
+          chars,
+          stored,
+        ),
+      },
+    ];
+    lines[index] = JSON.stringify(entry);
+    compacted += 1;
+  }
+  if (!compacted) return 0;
+  await writeFileAtomic(file, lines.join('\n'));
+  return compacted;
+}
+
 async function forkWith(
   source: SessionRow,
   manager: {
@@ -1322,6 +1420,9 @@ async function forkWith(
   if (!known) throw new Error('这个位置不在当前会话里');
   const file = manager.createBranchedSession(leafId);
   if (!file) throw new Error('这个位置没法分叉');
+  // 分叉刚写出来的这一份是整段历史的复制：把里面超长的工具输出换成指针，
+  // 原文进了本机索引（search_output 仍能找回），结构与时间戳不动。
+  await compactForkedFile(file, source.cwd ?? '');
   // 分叉出来的会话沿用原会话的项目与工作目录，标题另起一个，便于在列表里区分。
   const nextId = insertSession(source.project_id, 'chat', file);
   getDatabase()

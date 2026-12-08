@@ -120,9 +120,15 @@ function around(text: string, words: string[], radius = 120): string {
  * 检索：关键词拆成词元（中文二元组、英文单词），任一命中即算命中。
  *
  * 词元切法与 recall_history 同一套 —— 两处口径一致，模型不用记两套规则。
- * 项目不参与过滤：模型常常只知道「上次那次」，不知道是哪个项目的输出。
+ *
+ * **按项目过滤**：同一个项目下的会话互通（模型常常只知道「上次那次」，不必记住是哪个会话），
+ * 但别的项目的输出一律查不到 —— 那可能是另一个仓库的代码、日志甚至密钥。
  */
-export function searchOutputs(input: { query: string; limit?: number }): OutputHit[] {
+export function searchOutputs(input: {
+  query: string;
+  project: string;
+  limit?: number;
+}): OutputHit[] {
   const db = openIndex();
   if (!db) return [];
   const words = [...new Set(terms(input.query))].slice(0, 12);
@@ -132,9 +138,9 @@ export function searchOutputs(input: { query: string; limit?: number }): OutputH
     const rows = db
       .prepare(
         `SELECT tool, session, project, at, body
-         FROM outputs WHERE outputs MATCH ? ORDER BY CAST(at AS INTEGER) DESC LIMIT ?`,
+         FROM outputs WHERE project = ? AND outputs MATCH ? ORDER BY CAST(at AS INTEGER) DESC LIMIT ?`,
       )
-      .all(match, input.limit ?? DEFAULT_LIMIT) as {
+      .all(input.project, match, input.limit ?? DEFAULT_LIMIT) as {
       tool: string;
       session: string;
       project: string;
@@ -163,8 +169,12 @@ export function closeOutputIndex(): void {
   database = null;
 }
 
-/** 检索工具：模型用它把裁掉的输出找回来。 */
-export function searchOutputTool(): ToolDefinition {
+/**
+ * 检索工具：模型用它把裁掉的输出找回来。
+ *
+ * 只查这个项目自己的输出：索引里躺着所有项目的历史，不隔开就等于把别的项目摊开给模型看。
+ */
+export function searchOutputTool(project: string): ToolDefinition {
   return {
     name: 'search_output',
     label: 'search_output',
@@ -176,7 +186,7 @@ export function searchOutputTool(): ToolDefinition {
       required: ['query'],
     } as unknown as ToolDefinition['parameters'],
     execute: async (_id, params: { query: string }) => {
-      const hits = searchOutputs({ query: params.query });
+      const hits = searchOutputs({ query: params.query, project });
       if (!hits.length)
         return {
           content: [{ type: 'text' as const, text: '本机索引里没有匹配的工具输出。' }],

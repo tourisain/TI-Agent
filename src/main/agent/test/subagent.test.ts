@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../pi', () => ({
+  piSessionsDir: () => '',
   openPiSession: (input: Record<string, unknown>) => {
     state.passed = input;
     return Promise.resolve({

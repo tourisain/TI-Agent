@@ -213,6 +213,7 @@ function assistantReply(reply: Partial<AssistantMessage>): AssistantMessage {
 }
 
 vi.mock('../pi', () => ({
+  piSessionsDir: () => join(state.root, 'pi', 'sessions'),
   resolveModel: async ({ model }: { model: string }) => ({ model, thinking: 'off' }),
   openPiSession: async () => ({
     setModel: async () => {},

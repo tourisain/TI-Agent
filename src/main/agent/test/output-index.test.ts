@@ -30,22 +30,41 @@ describe('工具输出索引', () => {
         text: 'npm ERR! code ELIFECYCLE\nbuild failed at src/auth.ts',
       }),
     ).toBe(true);
-    const hits = searchOutputs({ query: 'ELIFECYCLE' });
+    const hits = searchOutputs({ query: 'ELIFECYCLE', project: 'p1' });
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0]?.tool).toBe('bash');
     expect(hits[0]?.snippet).toContain('ELIFECYCLE');
   });
 
+  it('只查本项目：别的项目的输出一条都不返回', () => {
+    indexOutput({
+      project: 'D:/alpha',
+      session: 'a.jsonl',
+      tool: 'bash',
+      text: 'billing 模块的日志',
+    });
+    indexOutput({
+      project: 'D:/beta',
+      session: 'b.jsonl',
+      tool: 'bash',
+      text: 'billing 模块的密钥',
+    });
+    const alpha = searchOutputs({ query: 'billing', project: 'D:/alpha' });
+    expect(alpha.length).toBe(1);
+    expect(alpha[0]?.project).toBe('D:/alpha');
+    expect(searchOutputs({ query: 'billing', project: 'D:/beta' })[0]?.project).toBe('D:/beta');
+  });
+
   it('中文关键字也找得到（词元切法与 recall_history 同一套）', () => {
     indexOutput({ project: 'p1', session: 's1', tool: 'bash', text: '编译失败：缺少头文件' });
-    expect(searchOutputs({ query: '编译失败' }).length).toBeGreaterThan(0);
+    expect(searchOutputs({ query: '编译失败', project: 'p1' }).length).toBeGreaterThan(0);
   });
 
   it('超过上限就删最旧的：索引是缓存，不是档案', () => {
     for (let i = 0; i < 505; i += 1) {
       indexOutput({ project: 'p1', session: 's1', tool: 'bash', text: `第 ${i} 行输出` });
     }
-    const all = searchOutputs({ query: '行输出', limit: 3000 });
+    const all = searchOutputs({ query: '行输出', project: 'p1', limit: 3000 });
     expect(all.length).toBeLessThanOrEqual(500);
   }, 30000);
 

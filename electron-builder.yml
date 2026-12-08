@@ -18,6 +18,26 @@ files:
   # 下面只兜底排除依赖收集中漏进产物或带全平台 prebuild 的部分。
   # esbuild 是 Vite 的构建期工具，electron-builder 的 pnpm 依赖收集会漏收它。
   - '!node_modules/@esbuild/**'
+  # ---- 运行时永远读不到的东西（实测 app.asar 里占 61MB / 151.9MB）----
+  # sourcemap 是构建产物：4298 个文件、33.6MB。Node 与 Chromium 都不会加载 .map。
+  - '!node_modules/**/*.map'
+  - '!**/*.map'
+  # 类型声明只给 TypeScript 编译器看：本应用运行时是打包后的 .cjs，用不上 5.8MB 的 .d.ts/.d.mts。
+  - '!node_modules/**/*.d.ts'
+  - '!node_modules/**/*.d.mts'
+  - '!node_modules/**/*.d.cts'
+  # 这三个包把 TypeScript 源码一起发了出来（openai/src、zod/src、anthropic sdk）：
+  # 它们的 exports 里只有 types / source 条件指向 .ts，Node 运行时不解析这些条件，
+  # 也不可能执行 TypeScript。运行时入口是各自的 dist（.js/.mjs/.cjs），仍在包里。
+  - '!node_modules/openai/**/*.ts'
+  - '!node_modules/zod/**/*.ts'
+  - '!node_modules/@anthropic-ai/**/*.ts'
+  # better-sqlite3 的 C 源码与 deps 只在本地 node-gyp 编译时用（10.6MB）；
+  # 运行时加载的是 prebuilds 与 build/Release 里的 .node。
+  - '!node_modules/better-sqlite3/{src,deps,out}/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
+  # node-pty 里为 Windows arm64 准备的 ConPTY 副本：发布矩阵只有 win x64 与 mac arm64。
+  - '!node_modules/node-pty/third_party/**/*arm64*/**'
   # native prebuild 按当前发布矩阵（win x64 / mac arm64）只保留目标平台
   - '!node_modules/better-sqlite3/prebuilds/darwin-x64.node'
   - '!node_modules/better-sqlite3/prebuilds/linux*'

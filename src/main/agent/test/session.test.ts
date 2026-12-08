@@ -77,6 +77,7 @@ vi.mock('../../documents/runtime', () => ({
   assertDocumentDependency: () => {},
 }));
 vi.mock('../pi', () => ({
+  piSessionsDir: () => join(state.root, 'pi', 'sessions'),
   resolveModel: async ({ model }: { model: string }) => ({ model, thinking: 'off' }),
   openPiSession: async () => ({
     setModel: async (model: string) => {
@@ -214,10 +215,100 @@ import {
   recoverInterruptedSessions,
   runSessionCommand,
   setSessionModel,
+  compactForkedFile,
+  healedSessionFile,
   subscribeChat,
   toolActivity,
 } from '../session';
 import { readChatAttachment, stageChatMedia } from '../media';
+import { closeOutputIndex } from '../output-index';
+
+describe('数据目录搬家后，旧会话不该看起来像丢了', () => {
+  const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const name = `2026-01-01T00-00-00-000Z_${id}.jsonl`;
+
+  function seedSessionRow(file: string) {
+    state
+      .db!.prepare(
+        'INSERT INTO sessions (id, project_id, file, title, message_count, archived, pinned, cwd, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(id, null, file, '旧的', 3, 0, 0, 'D:/p', 'x', 'x');
+  }
+
+  it('按 id 在当前会话目录里找回文件，并把库里的路径改成新的', () => {
+    const directory = join(state.root, 'pi', 'sessions');
+    mkdirSync(directory, { recursive: true });
+    const file = join(directory, name);
+    writeFileSync(file, '{"type":"session"}\n', 'utf8');
+    const stale = join('E:', 'old', 'pi', 'sessions', name);
+    seedSessionRow(stale);
+    expect(healedSessionFile(id, stale)).toBe(file);
+    expect(
+      (state.db!.prepare('SELECT file FROM sessions WHERE id=?').get(id) as { file: string }).file,
+    ).toBe(file);
+  });
+
+  it('文件真的没了就返回 undefined，不假装找到', () => {
+    seedSessionRow(join('E:', 'old', 'gone.jsonl'));
+    expect(healedSessionFile(id, join('E:', 'old', 'gone.jsonl'))).toBeUndefined();
+  });
+});
+
+describe('分叉不整段复制工具输出', () => {
+  // 转存会打开本机的输出索引库；它在 Windows 上会占住临时目录，afterEach 删不掉。
+  afterEach(() => closeOutputIndex());
+
+  it('超长工具结果换成一行指针，消息 id 与时间戳一个字都不动', async () => {
+    const file = join(state.root, 'fork.jsonl');
+    const big = 'x'.repeat(5000);
+    const lines = [
+      JSON.stringify({ type: 'session', version: 3, id: 'f', cwd: 'D:/p' }),
+      JSON.stringify({
+        type: 'message',
+        id: 'm1',
+        parentId: null,
+        timestamp: '2026-01-01T00:00:00.000Z',
+        message: { role: 'user', content: [{ type: 'text', text: '跑一下测试' }] },
+      }),
+      JSON.stringify({
+        type: 'message',
+        id: 'm2',
+        parentId: 'm1',
+        timestamp: '2026-01-01T00:00:01.000Z',
+        message: {
+          role: 'toolResult',
+          toolName: 'bash',
+          content: [{ type: 'text', text: big }],
+        },
+      }),
+      JSON.stringify({
+        type: 'message',
+        id: 'm3',
+        parentId: 'm2',
+        timestamp: '2026-01-01T00:00:02.000Z',
+        message: { role: 'assistant', content: [{ type: 'text', text: '全过了' }] },
+      }),
+    ];
+    writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+    expect(await compactForkedFile(file, 'D:/p')).toBe(1);
+    const after = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(after).toHaveLength(4);
+    // 结构与时间戳原样：分叉里的 parentId 链不能断。
+    expect(after.map((entry) => entry.id)).toEqual(['f', 'm1', 'm2', 'm3']);
+    expect(after[2]!.parentId).toBe('m1');
+    expect(after[2]!.timestamp).toBe('2026-01-01T00:00:01.000Z');
+    // 正文换成指针，原文不再在这儿。
+    const content = (after[2]!.message as { content: { text: string }[] }).content;
+    expect(content[0]!.text).toContain('工具输出转存');
+    expect(content[0]!.text).toContain('5000');
+    // 用户与助手正文不动。
+    expect(JSON.stringify(after[1])).toContain('跑一下测试');
+    expect(JSON.stringify(after[3])).toContain('全过了');
+  });
+});
 
 describe('toolActivity：正在执行那一行显示什么', () => {
   it('带文件的工具给出文件名，带正文的再给字符数', () => {
