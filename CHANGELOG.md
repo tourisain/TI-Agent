@@ -15,6 +15,7 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 ## Unreleased
 
+- **截图快了一倍多**：模型截图（`screen_capture`）与人工框选的底图不再走 Electron 的 `desktopCapturer` —— 同一台机器、同一块屏实测它抓一次要 1.5–2.2 秒，缩到半尺寸也还有 1.3–1.5 秒。改用系统的 GDI+ 抓屏，连 PowerShell 启动一起算约 0.6 秒。代价是要起一个子进程，所以命令行带 `-ExecutionPolicy Bypass`，失败自动重试一次（锁屏切换、分辨率变化这类瞬时失败比让用户再点一次便宜）；命令跑完却没产出文件也算失败，不会把一张空白图发给模型。人工框选的底图改成无损 PNG —— 它在覆盖层下还要按矩形重新裁一次再编码，先有损压一遍只会留下振铃。整屏仍按所有显示器的并集算，局部按模型给的屏幕坐标原样裁，与旧行为一致。
 - **余额接入更多官方接口，查不到就说清去哪看**：新增 Moonshot / Kimi（`GET /v1/users/me/balance` → `data.available_balance`）与智谱开放平台（`GET /api/paas/v4/users/me/balance`，字段按常见三种试，对不上就报出实际字段名）。余额逻辑改成一张接口表：每家一条地址 + 候选字段，DeepSeek 与 OpenRouter 不变。没有公开余额接口的服务商（OpenAI、Anthropic、Gemini、硅基流动、百炼、方舟、千帆、xAI、Groq、Together）直接给出控制台地址；MiniMax 说明它只认管理密钥。**取不到余额时报「查不到」，绝不显示一个猜出来的数字。**
 - **安装包瘦身 52MB**：app.asar 从 151.9MB 降到 95.3MB。排除的全是运行时读不到的东西 —— sourcemap（4298 个文件、33.6MB）、类型声明（`.d.ts/.d.mts/.d.cts`，5.8MB）、openai/zod/Anthropic SDK 随包发布的 TypeScript 源码（10MB，它们的 exports 只在 types 与 source 条件下指向 `.ts`）、better-sqlite3 的 C 源码与 deps（10.6MB，运行时加载的是 prebuilds 里的 `.node`）、node-pty 里 Windows arm64 的 ConPTY 副本。打包产物的冒烟测试（SQLite / 渲染层 / preload 隔离 / Agent 运行时 / PTY / 分析 worker）照常通过。
 - **数据目录搬家后旧会话不再看起来像丢了**：会话索引里存的是**绝对路径**，换 %APPDATA%、改过应用名或从备份还原到另一台机器后，路径全失效 —— 会话行还在列表里，点开却是空的。现在打开会话时按会话 id 在当前会话目录里找回 `<时间>_<id>.jsonl`，并把库里的路径改成新的；真找不到才按新会话处理。
