@@ -15,6 +15,7 @@ import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
 import { offlineMode } from './offline';
 import { onTaskStatus } from './task-status';
+import { startExternalChrome, type ExternalChrome } from './external-chrome';
 import { savedIcon } from '../settings/prefs';
 import {
   EXTRACT_SCRIPT,
@@ -36,6 +37,9 @@ const BAR_HEIGHT = 44;
 
 let window: BrowserWindow | null = null;
 let view: WebContentsView | null = null;
+
+/** 外部 Chrome：接上之后所有动作都发给它，内置窗口不再参与。 */
+let external: ExternalChrome | null = null;
 
 /**
  * Agent 正在操作浏览器时，页面四周亮起蓝色呼吸光。
@@ -209,7 +213,14 @@ export function registerBrowserIpc(): void {
   });
 }
 
+/** 在页面里跑脚本：内置浏览器与外部 Chrome 各自走自己的通道。 */
+async function evaluateInPage<T>(script: string): Promise<T> {
+  if (external) return external.evaluate<T>(script);
+  return (await view!.webContents.executeJavaScript(script)) as T;
+}
+
 async function readPage(): Promise<BrowserPage> {
+  if (external) return external.evaluate<BrowserPage>(EXTRACT_SCRIPT);
   ensureWindow();
   const page = (await view!.webContents.executeJavaScript(EXTRACT_SCRIPT)) as BrowserPage;
   publishState();
@@ -225,10 +236,9 @@ const WAIT_TIMEOUT_MS = 10_000;
  * 等页面自己安静下来：点完链接会导航（脚本上下文被销毁，executeJavaScript 当场 reject），
  * 那种情况先等这一页加载完再读。
  */
-async function waitForSettle(
-  contents: Electron.WebContents,
-  timeoutMs = SETTLE_TIMEOUT_MS,
-): Promise<'settled' | 'timeout'> {
+async function waitForSettle(timeoutMs = SETTLE_TIMEOUT_MS): Promise<'settled' | 'timeout'> {
+  if (external) return waitExternalSettle(external, timeoutMs);
+  const contents = view!.webContents;
   try {
     const result = (await contents.executeJavaScript(settleScript(timeoutMs))) as string;
     return result === 'settled' ? 'settled' : 'timeout';
@@ -244,6 +254,25 @@ async function waitForSettle(
       contents.once('did-finish-load', done);
     });
     return 'settled';
+  }
+}
+
+/** 外部 Chrome 的安静等待：导航会打断脚本上下文，那时改成轮询新文档的 readyState。 */
+async function waitExternalSettle(
+  page: ExternalChrome,
+  timeoutMs: number,
+): Promise<'settled' | 'timeout'> {
+  try {
+    const result = await page.evaluate<string>(settleScript(timeoutMs));
+    return result === 'settled' ? 'settled' : 'timeout';
+  } catch {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const state = await page.evaluate<string>('document.readyState').catch(() => 'loading');
+      if (state === 'complete') return 'settled';
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return 'timeout';
   }
 }
 
@@ -269,6 +298,10 @@ export function fitShotSize(
 
 /** 截当前页：模型要「看一眼」时用。 */
 async function screenshotContent(): Promise<{ type: 'image'; data: string; mimeType: string }[]> {
+  if (external) {
+    const shot = await external.screenshot();
+    return [{ type: 'image' as const, data: shot.data, mimeType: shot.mimeType }];
+  }
   if (!view) return [];
   const image = await view.webContents.capturePage();
   const size = image.getSize();
@@ -398,9 +431,18 @@ async function pageDebugger(contents: Electron.WebContents): Promise<Electron.De
   return session;
 }
 
+/** 一条 CDP 命令：内置浏览器走 debugger，外部 Chrome 走 WebSocket，结果形状一致。 */
+async function pageCommand(
+  method: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (external) return external.command(method, params);
+  const session = await pageDebugger(view!.webContents);
+  return (await session.sendCommand(method, params)) as Record<string, unknown>;
+}
+
 /** 发按键：sendInputEvent 只认键名，带修饰键的组合键页面收不到。 */
-async function pressKey(contents: Electron.WebContents, spec: KeySpec): Promise<void> {
-  const session = await pageDebugger(contents);
+async function pressKey(spec: KeySpec): Promise<void> {
   const base = {
     key: spec.key,
     code: spec.code,
@@ -409,13 +451,13 @@ async function pressKey(contents: Electron.WebContents, spec: KeySpec): Promise<
     modifiers: spec.modifiers,
   };
   // 要插字符就走 keyDown（Chromium 按 text 插字），否则 rawKeyDown（只触发默认行为，不插字）。
-  await session.sendCommand(
+  await pageCommand(
     'Input.dispatchKeyEvent',
     spec.text === undefined
       ? { type: 'rawKeyDown', ...base }
       : { type: 'keyDown', ...base, text: spec.text, unmodifiedText: spec.text },
   );
-  await session.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  await pageCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 
 /** 填字没成时说清楚是哪一种：不是所有失败都等于「找不到元素」。 */
@@ -435,19 +477,31 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
     label: 'browser_use',
     description:
       '内置浏览器：打开网页、读页面、点按钮、填输入框、上传文件、按键、截图。' +
-      '动作：open 打开网址；read 读页面（正文 + 可交互元素清单，元素带编号）；' +
+      '动作：open 打开网址（内置窗口）；external 改用本机 Chrome（专用配置目录）并操作它 —— 需要用户自己的登录态、扩展时用它；' +
+      'read 读页面（正文 + 可交互元素清单，元素带编号）；' +
       'click 点某个编号（点完自动等页面安静）；type 往某个编号里写字；' +
       'upload 把本地文件交给某个编号的上传框（input type=file）；' +
       'press 按一个键（带 index 先聚焦那个元素；支持 Control+A、Shift+Tab 这类组合键）；' +
       'wait 等一段文字或一个元素出现（都不给就等页面加载完）；screenshot 截当前页；close 关掉。' +
-      '先 read 拿到元素编号，再 click/type —— 别猜编号。' +
+      '先 read 拿到元素编号，再 click/type/upload —— 别猜编号。' +
       '页面内容会随请求发给模型服务商。',
     parameters: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['open', 'read', 'click', 'type', 'upload', 'press', 'wait', 'screenshot', 'close'],
+          enum: [
+            'open',
+            'external',
+            'read',
+            'click',
+            'type',
+            'upload',
+            'press',
+            'wait',
+            'screenshot',
+            'close',
+          ],
           description: '要做什么',
         },
         url: { type: 'string', description: 'open 用的网址（含 https://）' },
@@ -490,9 +544,68 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
       try {
         const action = params.action;
         if (action === 'close') {
+          if (external) {
+            // 外部 Chrome 是用户自己的窗口：断开就好，别替他关。
+            external.disconnect();
+            external = null;
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: '已断开外部 Chrome（窗口留着，登录态也在那个专用配置里）。',
+                },
+              ],
+              details: undefined,
+            };
+          }
           window?.close();
           return {
             content: [{ type: 'text' as const, text: '浏览器已关闭。' }],
+            details: undefined,
+          };
+        }
+        if (action === 'external') {
+          // 要启动本机程序、并且页面内容会随请求发给模型服务商：先说清楚再动手。
+          await confirmAction(sessionId, {
+            kind: 'screen',
+            target: '启动本机 Chrome（专用配置目录）并由 Agent 操作',
+          });
+          if (offlineMode())
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: '当前处于离线模式，Agent 不再联网操作网页。',
+                },
+              ],
+              details: undefined,
+            };
+          external?.disconnect();
+          external = null;
+          try {
+            external = await startExternalChrome();
+          } catch (error) {
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `没连上外部 Chrome：${error instanceof Error ? error.message : String(error)}`,
+                },
+              ],
+              details: undefined,
+            };
+          }
+          const page = await readPage();
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text:
+                  `已接上本机 Chrome（专用配置目录）。第一次用可以在这个窗口里登录需要的网站，登录态会留在那个配置里。` +
+                  `\n\n${describePage(page)}`,
+              },
+              ...(await screenshotContent()),
+            ],
             details: undefined,
           };
         }
@@ -514,8 +627,12 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
           // 授权闸门：页面内容会随请求发给模型服务商，网址是模型挑的要问用户。
           await confirmAction(sessionId, { kind: 'screen', target: `打开网页：${target}` });
-          ensureWindow();
-          await view!.webContents.loadURL(target);
+          // 接着外部 Chrome 就在那个窗口里开；否则用内置窗口。
+          if (external) await external.navigate(target);
+          else {
+            ensureWindow();
+            await view!.webContents.loadURL(target);
+          }
           const page = await readPage();
           return {
             content: [
@@ -525,7 +642,8 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
             details: undefined,
           };
         }
-        ensureWindow();
+        // 外部 Chrome 模式下不弹内置窗口：页面在用户自己的浏览器里。
+        if (!external) ensureWindow();
         if (action === 'read') {
           const page = await readPage();
           return {
@@ -542,7 +660,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               content: [{ type: 'text' as const, text: 'click 要给元素编号（先 read）。' }],
               details: undefined,
             };
-          const result = await view!.webContents.executeJavaScript(clickScript(params.index));
+          const result = await evaluateInPage<string>(clickScript(params.index));
           if (result !== 'clicked')
             return {
               content: [
@@ -553,7 +671,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               ],
               details: undefined,
             };
-          const settled = await waitForSettle(view!.webContents);
+          const settled = await waitForSettle();
           const page = await readPage();
           return {
             content: [
@@ -575,9 +693,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               content: [{ type: 'text' as const, text: 'type 要给元素编号与要写的字。' }],
               details: undefined,
             };
-          const result = (await view!.webContents.executeJavaScript(
-            fillScript(params.index, params.text),
-          )) as string;
+          const result = await evaluateInPage<string>(fillScript(params.index, params.text));
           if (result !== 'filled')
             return {
               content: [
@@ -618,36 +734,36 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           // 文件内容会离开本机到网站那边：先问用户，卡片上写清哪个文件发到哪里。
           await confirmAction(sessionId, {
             kind: 'upload',
-            target: `${absolute} → ${view!.webContents.getURL()}`,
+            target: `${absolute} → ${external ? await external.url() : view!.webContents.getURL()}`,
           });
-          let session: Electron.Debugger;
+          let evaluation: Record<string, unknown>;
           try {
-            session = await pageDebugger(view!.webContents);
+            evaluation = await pageCommand('Runtime.evaluate', {
+              expression: uploadTargetScript(params.index),
+              returnByValue: false,
+            });
           } catch (error) {
             return {
               content: [
                 {
                   type: 'text' as const,
                   text:
-                    `${error instanceof Error ? error.message : String(error)}。` +
-                    '关掉这个页面的开发者工具再试（一个页面只能挂一个调试器）。',
+                    `打不开页面的调试通道：${error instanceof Error ? error.message : String(error)}。` +
+                    '内置浏览器被别的调试器占着时会这样；接的是外部 Chrome 就确认窗口还开着。',
                 },
               ],
               details: undefined,
             };
           }
-          const { result } = await session.sendCommand('Runtime.evaluate', {
-            expression: uploadTargetScript(params.index),
-            returnByValue: false,
-          });
-          const objectId = result.objectId as string | undefined;
+          const result = evaluation.result as { objectId?: string; value?: unknown } | undefined;
+          const objectId = result?.objectId;
           if (!objectId)
             return {
               content: [
                 {
                   type: 'text' as const,
                   text:
-                    result.value === 'not-found'
+                    result?.value === 'not-found'
                       ? `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`
                       : `编号 ${params.index} 不是上传框：文件只能挂到 input type=file 上，先 read 找 file 类型的元素。`,
                 },
@@ -656,14 +772,15 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
             };
           let attached = true;
           try {
-            await session.sendCommand('DOM.setFileInputFiles', { files: [absolute], objectId });
+            await pageCommand('DOM.setFileInputFiles', { files: [absolute], objectId });
             // 读回：文件真在框里才算传上（页面可能立刻清空，或这个框已经被框架换掉）。
-            const check = await session.sendCommand('Runtime.callFunctionOn', {
+            const check = await pageCommand('Runtime.callFunctionOn', {
               objectId,
               functionDeclaration: 'function () { return this.files ? this.files.length : -1; }',
               returnByValue: true,
             });
-            attached = Number(check.result.value) > 0;
+            const inner = check.result as { value?: unknown } | undefined;
+            attached = Number(inner?.value) > 0;
           } catch (error) {
             return {
               content: [
@@ -685,7 +802,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               ],
               details: undefined,
             };
-          const settled = await waitForSettle(view!.webContents);
+          const settled = await waitForSettle();
           const page = await readPage();
           return {
             content: [
@@ -722,9 +839,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
             };
           // 按键发给了谁必须先确认：没有焦点时回车落在页面主体上，等于乱发。
           if (params.index !== undefined) {
-            const focused = (await view!.webContents.executeJavaScript(
-              focusScript(params.index),
-            )) as string;
+            const focused = await evaluateInPage<string>(focusScript(params.index));
             if (focused !== 'focused')
               return {
                 content: [
@@ -739,7 +854,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
                 details: undefined,
               };
           } else {
-            const target = await view!.webContents.executeJavaScript(activeTargetScript());
+            const target = await evaluateInPage<string>(activeTargetScript());
             if (target === 'none')
               return {
                 content: [
@@ -752,7 +867,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               };
           }
           try {
-            await pressKey(view!.webContents, spec);
+            await pressKey(spec);
           } catch (error) {
             return {
               content: [
@@ -764,7 +879,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               details: undefined,
             };
           }
-          const settled = await waitForSettle(view!.webContents);
+          const settled = await waitForSettle();
           const page = await readPage();
           return {
             content: [
@@ -791,9 +906,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           const label = text ? `文字「${text}」` : selector ? `元素 ${selector}` : '页面加载';
           let result: string;
           try {
-            result = (await view!.webContents.executeJavaScript(
-              waitScript(condition, WAIT_TIMEOUT_MS),
-            )) as string;
+            result = await evaluateInPage<string>(waitScript(condition, WAIT_TIMEOUT_MS));
           } catch (error) {
             // 选择器写错、或等的中途页面导航了：如实说是哪一种，别让模型以为等到了。
             return {
