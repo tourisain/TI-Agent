@@ -35,6 +35,9 @@ const SERVERS_KEY = 'mcp-servers';
 const SEALED_NAME = 'mcp-servers' as const;
 /** 连接（进程启动 + initialize 握手 + 首次工具发现）的超时上限。 */
 const CONNECT_TIMEOUT_MS = 10_000;
+/** 单次工具调用上限：视频生成这类要跑分钟级，SDK 默认 30s 会把它们掐断。
+ *  shortcut: 长工具固定 10 分钟且不可配, 出现更久的服务器时再加每台超时字段。 */
+const TOOL_CALL_TIMEOUT_MS = 10 * 60_000;
 /** 连接失败消息中附带的服务器 stderr 尾部长度。 */
 const STDERR_TAIL_CHARS = 500;
 /** MCP 客户端在 initialize 握手中自报的身份。 */
@@ -402,6 +405,30 @@ export function mcpToolDefinitions(): DynamicToolDefinition[] {
   return definitions;
 }
 
+/** 建会话前等一轮惰性连接：重启后第一个会话原本拿不到 MCP 工具 —— 工具面在建会话那一刻定稿，
+ *  而连接还在后台跑。最多等 READY_WAIT_MS，服务器再慢也不能把开新会话卡住。
+ *  shortcut: 固定最多等 3 秒, 服务器冷启动超过 3 秒且每次都要新会话时改成首次连接后常驻。 */
+const READY_WAIT_MS = 3_000;
+export async function readyMcpServers(): Promise<void> {
+  syncFromConfigs();
+  const pending: Promise<void>[] = [];
+  for (const entry of servers.values()) {
+    // error 态不自动重连（要用户在设置里 refresh），别拿它拖慢每次开会话。
+    if (!entry.config.enabled || entry.status === 'connected' || entry.status === 'error') continue;
+    if (!entry.connecting) void connectServer(entry).catch(() => {});
+    if (entry.connecting) pending.push(entry.connecting);
+  }
+  if (!pending.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(pending),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, READY_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
 // ===== MCP 工具的权限分级、授权闸门与审计 =====
 
 /**
@@ -731,7 +758,7 @@ async function callToolWithReconnect(
   const client = entry.client;
   if (!client) throw new sdk.McpConnectionClosedError();
   try {
-    return await client.callTool(toolName, args);
+    return await client.callTool(toolName, args, { timeoutMs: TOOL_CALL_TIMEOUT_MS });
   } catch (error) {
     const lost = isSessionLostError(
       error instanceof sdk.McpConnectionClosedError,
@@ -741,7 +768,7 @@ async function callToolWithReconnect(
     await connectServer(entry);
     const fresh = entry.client;
     if (!fresh) throw error;
-    return await fresh.callTool(toolName, args);
+    return await fresh.callTool(toolName, args, { timeoutMs: TOOL_CALL_TIMEOUT_MS });
   }
 }
 

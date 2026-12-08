@@ -415,7 +415,7 @@ const AssistantMessage = memo(function AssistantMessage({
       className="group/msg mb-8 min-w-0 text-13 leading-7 [overflow-wrap:anywhere]"
       data-reply-live={live || undefined}
     >
-      {live && empty && (
+      {live && (activeTool || empty) && (
         <p className="flex items-center gap-3 text-13 leading-7" role="status">
           <ThinkingDots />
           <Shimmer>

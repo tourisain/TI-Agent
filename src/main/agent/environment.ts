@@ -22,7 +22,7 @@ import {
 } from './skills';
 import { piAgentDir, type OpenSessionInput } from './pi';
 import { extraProjectSkillDirs } from './discovery';
-import { mcpToolDefinitions, executeMcpTool, type McpGuardContext } from './mcp';
+import { mcpToolDefinitions, executeMcpTool, readyMcpServers, type McpGuardContext } from './mcp';
 import { readDisabledTools } from './tools';
 import { readWebSearchConfig, webSearch } from './web-search';
 import { fetchWebPage } from './web-fetch';
@@ -153,6 +153,7 @@ export function agentEnvironment() {
           projectId,
           remoteDir: cwd,
         });
+        await readyMcpServers();
         return {
           appendSystemPrompt: [
             TI_AGENT_REMOTE_PROMPT,
@@ -211,6 +212,7 @@ export function agentEnvironment() {
       // 规则里让模型用这个工具，开关关着时工具也得在，否则模型被指向一个不存在的工具。
       const recallTool = createRecallTool(sessionId ?? null);
       const overview = await projectOverview(cwd);
+      await readyMcpServers();
       return {
         // 命令清单直接进提示词：模型不必先跑一轮 ti help 才知道有哪些能力。
         // 这两段都是静态的（同一份安装对所有会话一样），留在缓存前缀里。

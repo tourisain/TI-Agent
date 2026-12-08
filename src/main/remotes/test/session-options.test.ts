@@ -86,7 +86,11 @@ vi.mock('../../agent/skills', () => ({
   globalSkillDirectories: () => ['C:\\skills'],
   readDisabledSkillPaths: () => new Set<string>(),
 }));
-vi.mock('../../agent/mcp', () => ({ mcpToolDefinitions: () => [], executeMcpTool: vi.fn() }));
+vi.mock('../../agent/mcp', () => ({
+  mcpToolDefinitions: () => [],
+  executeMcpTool: vi.fn(),
+  readyMcpServers: async () => {},
+}));
 vi.mock('../../agent/tools', () => ({ readDisabledTools: () => state.disabled }));
 
 import { agentEnvironment } from '../../agent/environment';

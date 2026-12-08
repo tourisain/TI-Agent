@@ -501,3 +501,36 @@ it('Pi 扩展的可见消息单独成卡，标出 customType', async () => {
   expect(host.textContent).toContain('扩展 · deploy');
   expect(host.textContent).toContain('deployed **ok**');
 });
+
+it('工具跑着时即使已有正文也显示工具名与秒数，思考阶段不显示数字', async () => {
+  const reply: WorkspaceChat['messages'][number] = {
+    role: 'assistant',
+    content: '我来核对一下',
+    startedAt: Date.now(),
+    parts: [{ type: 'text', text: '我来核对一下' }],
+  };
+  await act(async () =>
+    root.render(
+      <ChatThread
+        chat={{
+          ...chat,
+          running: true,
+          activeTool: 'mcp_slow_mcp_slow_echo',
+          messages: [chat.messages[0]!, reply],
+        }}
+      />,
+    ),
+  );
+  const status = host.querySelector('[role="status"]')!;
+  expect(status.textContent).toContain('mcp_slow_mcp_slow_echo');
+  expect(status.textContent).toMatch(/[0-9]/);
+  // 同上一条回复但工具已结束：状态行回到思考文案，不带秒数。
+  await act(async () =>
+    root.render(
+      <ChatThread
+        chat={{ ...chat, running: true, messages: [chat.messages[0]!, { ...reply, parts: [] }] }}
+      />,
+    ),
+  );
+  expect(host.querySelector('[role="status"]')!.textContent).not.toMatch(/[0-9]/);
+});
