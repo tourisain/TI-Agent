@@ -184,6 +184,28 @@ export interface MigrationAsset {
   path?: string;
 }
 
+/** 已授权设备：公钥指纹就是凭证，撤销即删除这条记录。 */
+export interface PairedDeviceView {
+  id: string;
+  name: string;
+  fingerprint: string;
+  pairedAt: number;
+  lastSeenAt: number | null;
+}
+
+export interface DeviceSummaryView {
+  /** 本机指纹：配对时让对方核对，防止中间人。 */
+  fingerprint: string;
+  devices: PairedDeviceView[];
+}
+
+export interface DevicePairingView {
+  fingerprint: string;
+  code: string;
+  port: number;
+  expiresAt: number;
+}
+
 /** 一个来源 agent 的扫描结果。 */
 export interface MigrationSourceView {
   id: string;
@@ -286,6 +308,20 @@ export interface CapabilityApi {
   /** 从指定 DeepSeek 模型供应商复制一份搜索配置（密钥在主进程内部搬）；不可用时返回 null。 */
   importWebSearchKey(providerId: string): Promise<WebSearchEntryView[] | null>;
   /** 扫描本机已装的其它 agent 软件，列出可迁移的指令/技能/MCP/会话（只读，不读会话正文）。 */
+  /** 本机设备身份指纹与已授权设备清单。 */
+  deviceSummary(): Promise<DeviceSummaryView>;
+  /** 打开一次配对窗口（短窗口、有限次尝试），返回配对码与端口。 */
+  startDevicePairing(): Promise<DevicePairingView>;
+  stopDevicePairing(): Promise<void>;
+  /** 作为被邀请方配对：校验对方证明后才发送自己的证明。 */
+  pairDevice(input: {
+    host: string;
+    port: number;
+    code: string;
+    name: string;
+  }): Promise<PairedDeviceView>;
+  /** 撤销某台设备的授权；返回最新清单。 */
+  removePairedDevice(id: string): Promise<PairedDeviceView[]>;
   scanMigrationSources(): Promise<MigrationSourceView[]>;
   /** 执行迁移：把选中的来源与类别的资产导入 TI Agent；同名跳过，不覆盖已有配置。 */
   runMigration(input: {

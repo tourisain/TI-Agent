@@ -35,6 +35,11 @@ export const capabilityApi: CapabilityApi = {
   selectWebSearchEntry: (id) => invoke('capabilities:select-web-search-entry', id),
   listWebSearchKeySources: () => invoke('capabilities:list-web-search-key-sources'),
   importWebSearchKey: (providerId) => invoke('capabilities:import-web-search-key', providerId),
+  deviceSummary: () => invoke('devices:summary'),
+  startDevicePairing: () => invoke('devices:start-pairing'),
+  stopDevicePairing: () => invoke('devices:stop-pairing'),
+  pairDevice: (input) => invoke('devices:pair', input),
+  removePairedDevice: (id) => invoke('devices:remove', id),
   scanMigrationSources: () => invoke('capabilities:scan-migration-sources'),
   runMigration: (input) => invoke('capabilities:run-migration', input),
 };

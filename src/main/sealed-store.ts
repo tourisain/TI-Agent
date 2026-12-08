@@ -18,7 +18,7 @@ import {
 import { join } from 'node:path';
 
 /** 允许的存储名：只认这几个。 */
-export const SEALED_NAMES = ['web-search', 'mcp-servers'] as const;
+export const SEALED_NAMES = ['web-search', 'mcp-servers', 'devices'] as const;
 export type SealedName = (typeof SEALED_NAMES)[number];
 
 function pathOf(root: string, name: SealedName): string {

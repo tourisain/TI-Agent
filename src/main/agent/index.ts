@@ -94,6 +94,13 @@ import {
 import { searchMcpRegistry } from './mcp-registry';
 import { domainTools, listBuiltinCapabilities, setBuiltinCapabilities } from './tools';
 import { runMigration, scanMigrationSources } from './migrate';
+import {
+  deviceSummary,
+  pairDevice,
+  revokeDevice,
+  startDevicePairing,
+  stopDevicePairing,
+} from '../devices';
 import { resolveApproval } from './approval';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { loadPi } from './pi';
@@ -345,6 +352,13 @@ export function registerAgentIpc() {
   );
 
   const name = z.string().trim().min(1).max(100);
+  handle('devices:summary', () => deviceSummary());
+  handle('devices:start-pairing', () => startDevicePairing());
+  handle('devices:stop-pairing', () => stopDevicePairing());
+  handle('devices:pair', (input) =>
+    pairDevice(input as { host: string; port: number; code: string; name: string }),
+  );
+  handle('devices:remove', (id) => revokeDevice(String(id)));
   handle('capabilities:list-skills', () => listSkills());
   handle('capabilities:needs-setup', () => needsCapabilitySetup());
   handle('capabilities:complete-setup', () => completeCapabilitySetup());

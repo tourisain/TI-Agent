@@ -3,6 +3,7 @@ import { AboutSection } from './sections/AboutSection';
 import { AppearanceSection } from './sections/AppearanceSection';
 import { ArchivedSection } from './sections/ArchivedSection';
 import { CapabilitiesSection } from './sections/CapabilitiesSection';
+import { DevicesSection } from './sections/DevicesSection';
 import { CommandsSection } from './sections/CommandsSection';
 import { GeneralSection } from './sections/GeneralSection';
 import { LlmSection } from './sections/LlmSection';
@@ -78,6 +79,7 @@ export function SettingsView({
           {section === 'providers' && <LlmSection />}
           {section === 'remotes' && <RemoteSection />}
           {section === 'capabilities' && <CapabilitiesSection />}
+          {section === 'devices' && <DevicesSection />}
           {section === 'commands' && <CommandsSection />}
           {section === 'skills' && <SkillsSection />}
           {section === 'mcp' && <McpSection />}

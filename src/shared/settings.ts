@@ -197,6 +197,7 @@ export type SettingsSectionId =
   | 'mcp'
   | 'packages'
   | 'remotes'
+  | 'devices'
   | 'about'
   | 'privacy'
   | 'terms';
