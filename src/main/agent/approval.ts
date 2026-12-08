@@ -50,24 +50,65 @@ export function writeApprovalMode(sessionId: string, mode: ApprovalMode): void {
   writeSetting(modeKey(sessionId), mode);
 }
 
-/** 命令里带写、删、装、提交这类副作用：智能授权下要问用户。 */
-const SIDE_EFFECT_COMMANDS = [
-  /\brm\b/,
-  /\bmv\b/,
-  /\bcp\b/,
-  /\brmdir\b/,
-  /\bmkdir\b/,
-  /\btouch\b/,
-  /\btee\b/,
-  /\bsed\b[^\n]*-i/,
-  /\bunzip\b/,
-  /\btar\b[^\n]*\s-x/,
-  /\bgit\b[^\n]*\b(commit|push|checkout|reset|clean|merge|rebase|stash|tag)\b/,
-  /\bnpm\b[^\n]*\b(i|install|publish|uninstall)\b/,
-  /\bpnpm\b[^\n]*\b(add|install|publish|remove)\b/,
-  /\bpip\b[^\n]*\binstall\b/,
-  /\bcurl\b[^\n]*\s(-o|--output)\b/,
-  /\bwget\b[^\n]*\s(-O|--output-document)\b/,
+/** 命令里带写、删、装、提交这类副作用：智能授权下要问用户。
+ *  每条都写明「做了什么」与「影响面」—— 确认卡片上要给用户判断依据，而不是只说「有副作用」。 */
+const SIDE_EFFECT_COMMANDS: { pattern: RegExp; reason: string; impact: string }[] = [
+  { pattern: /\brm\b/, reason: '删除文件或目录', impact: '删掉的内容不进回收站，无法撤销。' },
+  {
+    pattern: /\bmv\b/,
+    reason: '移动或改名文件',
+    impact: '原位置的文件会消失；覆盖同名文件时旧内容直接丢失。',
+  },
+  { pattern: /\bcp\b/, reason: '复制文件', impact: '目标位置的同名文件会被覆盖。' },
+  { pattern: /\brmdir\b/, reason: '删除目录', impact: '目录连同里面的内容一起消失。' },
+  { pattern: /\bmkdir\b/, reason: '创建目录', impact: '只在磁盘上新增目录，不改动已有内容。' },
+  {
+    pattern: /\btouch\b/,
+    reason: '创建或更新文件时间戳',
+    impact: '会新建空文件，或改掉已有文件的修改时间。',
+  },
+  { pattern: /\btee\b/, reason: '把输出写进文件', impact: '会覆盖目标文件的原有内容。' },
+  {
+    pattern: /\bsed\b[^\n]*-i/,
+    reason: '就地改写文件内容',
+    impact: '文件的原文被直接替换，不保留备份。',
+  },
+  { pattern: /\bunzip\b/, reason: '解压文件', impact: '会往磁盘写入新文件，并可能覆盖同名文件。' },
+  {
+    pattern: /\btar\b[^\n]*\s-x/,
+    reason: '解包压缩文件',
+    impact: '会往磁盘写入新文件，并可能覆盖同名文件。',
+  },
+  {
+    pattern: /\bgit\b[^\n]*\b(commit|push|checkout|reset|clean|merge|rebase|stash|tag)\b/,
+    reason: '改动 git 状态（提交、推送、切换、重置、清理、合并、变基、暂存或打标签）',
+    impact: '可能改写历史、丢掉未提交的改动，或把本机内容推到远端仓库。',
+  },
+  {
+    pattern: /\bnpm\b[^\n]*\b(i|install|publish|uninstall)\b/,
+    reason: '安装或发布 npm 包',
+    impact: '会改动 node_modules 与锁文件；publish 会真的发到公共仓库。',
+  },
+  {
+    pattern: /\bpnpm\b[^\n]*\b(add|install|publish|remove)\b/,
+    reason: '安装或发布 pnpm 包',
+    impact: '会改动 node_modules 与锁文件；publish 会真的发到公共仓库。',
+  },
+  {
+    pattern: /\bpip\b[^\n]*\binstall\b/,
+    reason: '安装 Python 包',
+    impact: '会改动当前 Python 环境的包版本，可能影响其它项目。',
+  },
+  {
+    pattern: /\bcurl\b[^\n]*\s(-o|--output)\b/,
+    reason: '把网络内容下载到文件',
+    impact: '会覆盖目标文件；下载来源的内容未经过检查。',
+  },
+  {
+    pattern: /\bwget\b[^\n]*\s(-O|--output-document)\b/,
+    reason: '把网络内容下载到文件',
+    impact: '会覆盖目标文件；下载来源的内容未经过检查。',
+  },
 ];
 
 /** 这个动作在智能授权下要不要问用户。 */
@@ -79,7 +120,25 @@ export function needsConfirmation(action: ApprovalAction): boolean {
   // 所以智能授权下也要问一句。
   if (action.kind === 'screen') return true;
   if (action.kind !== 'bash') return false;
-  return SIDE_EFFECT_COMMANDS.some((pattern) => pattern.test(action.target));
+  return SIDE_EFFECT_COMMANDS.some((rule) => rule.pattern.test(action.target));
+}
+
+/**
+ * 这次确认的具体原因与影响面：卡片上要让人一眼看出「它到底要做什么、会坏掉什么」。
+ * 没有命中已知副作用时返回 null（例如只因为引号没闭合才问的那类命令）。
+ */
+export function confirmationDetail(action: ApprovalAction): string | null {
+  if (action.kind === 'screen')
+    return '屏幕画面会随这一轮的请求发给模型服务商，屏幕上显示的内容都会一起发出去。';
+  if (action.kind === 'write') return '会写入或覆盖这个文件；原有内容不保留备份。';
+  if (action.kind === 'edit') return '会改写这个文件的内容；原有内容不保留备份。';
+  if (action.kind !== 'bash') return null;
+  const rule = SIDE_EFFECT_COMMANDS.find((item) => item.pattern.test(action.target));
+  if (rule) return rule.reason + '：' + rule.impact;
+  // 引号没闭合这类「看不懂」的命令：说不出具体副作用，但要如实说清为什么仍然要问。
+  if (hasUnterminatedQuote(action.target))
+    return '命令里的引号没有闭合，无法判断它究竟会动哪些文件，因此按有风险处理。';
+  return null;
 }
 
 const pending = new Map<string, (approved: boolean) => void>();
@@ -143,6 +202,7 @@ export async function confirmAction(
     sessionId,
     kind: action.kind,
     summary,
+    reason: confirmationDetail(action) ?? undefined,
     target: action.target,
   });
   if (!approved) throw new Error('用户没有批准这个操作');

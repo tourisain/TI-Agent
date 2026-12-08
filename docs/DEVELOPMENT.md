@@ -1013,6 +1013,7 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - **远端 SSH 路径归一化**：远端是 POSIX，路径里的反斜杠是合法文件名字符，不能一律换成 `/`（`src/main/workspace/api.ts`）。
 - **暂停/阻塞时的目标上下文**：计划文件按「行首的已知标题」切小节（`src/main/agent/notes.ts`），正文里的 markdown 标题不再把目标截没；目标也不再只取第一行。
 - **脚本语法错误时的命令提取与审批**：词法器补上「引号没闭合」的判断（`src/main/agent/shell-lex.ts`），这种命令一律先问用户 —— 看不懂的命令不能当成没有风险。
+
 ## 23. 2.72.0 落点：Excalidraw 画布
 
 .excalidraw 是 Excalidraw 的 JSON（{ type, elements, appState, files }）。不引 @excalidraw/excalidraw 包（体积大、自带整套 React 运行时），自实现「够用画布」。
@@ -1035,3 +1036,33 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - workspace:save-excalidraw（src/main/workspace/api.ts 的 saveWorkspaceExcalidraw）：只放行扩展名是 .excalidraw 的条目，内容必须是 { elements: [...] } 结构的 JSON，上限 2 MB；revision 校验与笔记同一条 writeLocalText 链路。主进程是信任边界，不做完整画布语义校验。
 - 远程文件只有「查看」没有保存：saveText 对远端条目直接拒绝，界面上明确提示。
 
+## 24. 2.73.0 落点：修「看起来没反应」与有界资源
+
+这一批的共同点是：功能本身在跑，但用户感知不到，或者资源没有上界。
+
+### 24.1 截图入口（真机复现后的修复）
+
+- 症状：点输入框的截图按钮「没反应」。
+- 用 CDP 逐层排除：桥在、按钮在、覆盖层窗口可见且全屏有焦点、pointer 拖选也正常。真正的问题是**未选区时覆盖层完全不绘制压暗层**，显示的画面与真实屏幕逐像素一致 —— 用户看不出进入了截图模式。
+- 修复：region 为 null 时整屏压 28% 暗色（src/renderer/features/screen-region/RegionOverlay.tsx）；选区建立后仍是原来的 55% 压暗 + 亮区。
+
+### 24.2 授权卡片说清原因
+
+- SIDE_EFFECT_COMMANDS 从正则数组改成 { pattern, reason, impact }：判定与展示共用同一份事实。
+- ApprovalAction / ApprovalRequest 新增 reason 字段，confirmationDetail() 生成「做了什么 + 会坏掉什么」；引号没闭合这类看不懂的命令如实说明判断依据，不编造副作用。
+
+### 24.3 有界的内存与请求
+
+- 终端：单块输出上限 256 KB（超出保留尾部并写明省略字符数），回放缓冲先裁块再拼接（src/main/terminal/limits.ts）。
+- 浏览器截图：长边超过 1568px 等比缩小并转 JPEG（fitShotSize），小图保持原 PNG 行为不变。
+- 预览与笔记：窗口聚焦触发的重读加 1.5 秒节流，切窗口不再重复读同一份文件。
+- 模型列表：打开「添加模型」自动拉一次可用模型，30 秒内不重复请求。
+
+### 24.4 失败要按事实判定
+
+- 写文件报错后先读回磁盘比对：内容一致就算成功（写已落盘但收尾报错的场景），避免重试/回滚把写好的内容弄丢。
+- HTTP 型 MCP：会话失效（连接关闭、404/410、session not found）时重新握手并重试一次；stdio 不重试（进程退出是本地事实）。
+
+### 24.5 安装与卸载
+
+- 卸载段执行完打开 https://tiagent.net；静默卸载（/S）不弹浏览器。

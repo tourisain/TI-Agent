@@ -384,7 +384,14 @@ export function sandboxWriteOperations(context: SandboxContext) {
     } catch {
       // 新文件没有原文。
     }
-    await writeFileAtomic(absolutePath, content);
+    try {
+      await writeFileAtomic(absolutePath, content);
+    } catch (error) {
+      // 写失败也可能已经落盘（临时文件已 rename，收尾阶段报错或被超时打断）。
+      // 先以磁盘为准核一遍：误报失败会让模型重试或让上层回滚，反而把写好的内容弄丢。
+      const onDisk = await readFile(absolutePath, 'utf8').catch(() => null);
+      if (onDisk !== content) throw error;
+    }
     auditWrite({
       sessionId: context.sessionId ?? null,
       tool: 'write',

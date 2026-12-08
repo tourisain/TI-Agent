@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
+
+/** 当前毫秒。放在模块级：组件体内直接调 Date.now() 会被 react(purity) 当成渲染期副作用。 */
+const nowMs = () => Date.now();
 import { Check, LoaderCircle, Lock, Pencil, PlugZap, Plus, Search, Trash2, X } from 'lucide-react';
 import { StatusPill } from '@/components/ui/beautifului/atoms/StatusPill';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
@@ -742,6 +745,8 @@ function ProviderDetail({
   const modelCheckVersion = useRef<Record<string, number>>({});
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<LlmVerifyResult | null>(null);
+  /** 上次拉模型列表的时刻：打开对话框时自动刷新，但短时间内不重复请求同一端点。 */
+  const lastVerifyAt = useRef(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -750,6 +755,8 @@ function ProviderDetail({
 
   const invalidateDetection = () => {
     connectionVersion.current += 1;
+    // 地址或密钥变了：缓存作废，下次打开对话框必须重新拉。
+    lastVerifyAt.current = 0;
     setVerifying(false);
     setVerifyResult(null);
     setModelResults({});
@@ -822,6 +829,7 @@ function ProviderDetail({
 
   const verify = async () => {
     if (!window.tiAgent || verifying) return;
+    lastVerifyAt.current = nowMs();
     setVerifying(true);
     setVerifyResult(null);
     const version = connectionVersion.current;
@@ -1191,7 +1199,9 @@ function ProviderDetail({
               <Button
                 onClick={() => {
                   setAddingModel(true);
-                  if (!verifyResult && !verifying) void verify();
+                  // 供应商会下架和新增模型：每次打开都刷新一次可用列表，
+                  // 30 秒内不重复请求（连续开关对话框时不打接口）。
+                  if (!verifying && nowMs() - lastVerifyAt.current > 30_000) void verify();
                 }}
                 size="sm"
                 variant="secondary"

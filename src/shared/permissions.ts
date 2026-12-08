@@ -79,6 +79,8 @@ export interface ApprovalRequest {
   kind: 'bash' | 'write' | 'edit' | 'screen';
   /** 一句话说清要做什么。 */
   summary: string;
+  /** 具体原因与影响面（由主进程按命令内容判定）：卡片上用来说明「会坏掉什么」。 */
+  reason?: string;
   /** 命令全文或文件路径（可能很长，界面要能滚动）。 */
   target: string;
 }

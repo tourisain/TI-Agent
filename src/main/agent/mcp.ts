@@ -327,6 +327,19 @@ function connectServer(entry: ManagedServer): Promise<void> {
   return entry.connecting;
 }
 
+/**
+ * 会话失效的判定：连接已关闭，或服务器说这个会话不认了。
+ *
+ * 远程 streamable HTTP 的连接是可被服务器回收的（重启、闲置超时、部署换实例），
+ * 表现为 404/410 或 "session not found"。这类失败重握手一次通常就好，
+ * 不该直接告诉模型「服务器不可用」。
+ */
+export function isSessionLostError(isClosedError: boolean, message: string): boolean {
+  if (isClosedError) return true;
+  const text = message.toLowerCase();
+  return text.includes('session') || text.includes('404') || text.includes('410');
+}
+
 /** 暴露给模型的工具：描述里带投毒指令的被拦下（工具描述来自外部服务器，措辞类也拦）。 */
 function exposedTools(entry: ManagedServer): { namespaced: string; tool: Tool }[] {
   return entry.tools.filter(
@@ -657,7 +670,7 @@ export async function executeMcpTool(
     if (guard.blocked) return { ok: false, error: guard.blocked };
   }
   try {
-    const result = await entry.client.callTool(tool.name, args);
+    const result = await callToolWithReconnect(entry, sdk, tool.name, args);
     if (result.isError) {
       const payload = toolResultPayload(sdk, result);
       auditWrite({
@@ -700,6 +713,35 @@ export async function executeMcpTool(
         message: `MCP 调用失败：${errorMessage(error)}`,
       },
     };
+  }
+}
+
+/**
+ * 调工具；远程 HTTP 会话失效时重握手一次再试。
+ *
+ * 只对 http 传输重试：stdio 的进程退出是本地事实，重连也救不回那一次调用。
+ * 重试只有一次 —— 第二次还失效说明服务器本身有问题，如实报给模型。
+ */
+async function callToolWithReconnect(
+  entry: ManagedServer,
+  sdk: McpSdk,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<Awaited<ReturnType<InstanceType<McpSdk['McpClient']>['callTool']>>> {
+  const client = entry.client;
+  if (!client) throw new sdk.McpConnectionClosedError();
+  try {
+    return await client.callTool(toolName, args);
+  } catch (error) {
+    const lost = isSessionLostError(
+      error instanceof sdk.McpConnectionClosedError,
+      errorMessage(error),
+    );
+    if (!lost || entry.config.type !== 'http' || !entry.config.enabled) throw error;
+    await connectServer(entry);
+    const fresh = entry.client;
+    if (!fresh) throw error;
+    return await fresh.callTool(toolName, args);
   }
 }
 

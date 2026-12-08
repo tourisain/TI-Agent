@@ -66,6 +66,12 @@ export function ApprovalDialog() {
           <Dialog.Description className="mt-2 text-13 leading-relaxed text-ink-3">
             {request.summary || t('auto.c2b9319a', '这一步需要你的授权。')}
           </Dialog.Description>
+          {/* 原因与影响面：主进程按命令内容判出来的，用醒目的颜色放在命令上方。 */}
+          {request.reason && (
+            <p className="mt-3 rounded-control border border-line bg-field px-3 py-2 text-xs leading-relaxed text-ink-2">
+              {request.reason}
+            </p>
+          )}
           {/* 命令可能很长：等宽整段展示，可滚动，不截断。 */}
           <pre className="mt-3 max-h-56 overflow-auto rounded-control bg-field p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-ink-2">
             {request.target}

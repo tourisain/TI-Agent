@@ -89,6 +89,8 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
   }, [zoom]);
   const docRef = useRef<LoadedDocument | null>(null);
   docRef.current = doc;
+  /** 上次因聚焦重读的时刻：切窗口、弹框回来都会触发 focus，短时间内只读一次。 */
+  const lastFocusLoad = useRef(0);
   const scrollKey = `${tabId}:${groupId}`;
   const scroll = scrollMemory.get(scrollKey) ?? 0;
   const onScroll = (top: number) => scrollMemory.set(scrollKey, top);
@@ -126,7 +128,12 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
     load();
     // 本地磁盘文件可能被外部编辑：窗口聚焦时强制重读（只读预览无草稿，直接重读）。
     const onFocus = () => {
-      if (docRef.current?.watchesDisk) load();
+      if (!docRef.current?.watchesDisk) return;
+      // 聚焦常成对出现（切回窗口、关掉文件对话框）：1.5 秒内只重读一次，
+      // 同一份文件不因为焦点来回而读好几遍。
+      if (Date.now() - lastFocusLoad.current < 1500) return;
+      lastFocusLoad.current = Date.now();
+      load();
     };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);

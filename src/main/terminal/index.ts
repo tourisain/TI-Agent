@@ -12,6 +12,7 @@ import { locateSsh, shellQuote } from '../remotes/transport';
 import { COMMAND_BRIDGE } from '../agent/commands';
 import { domainBridge } from '../agent';
 import { MINGIT_BYTES, bundledBash, installMinGit, mingitBash } from './mingit';
+import { appendBuffer, clipChunk } from './limits';
 import { changeDirectoryCommand, pickReusable } from './reuse';
 import type {
   BashInstallSnapshot,
@@ -117,8 +118,7 @@ async function runInstall(owner: WebContents): Promise<BashStatus> {
   return bashStatus();
 }
 
-// 重挂载时回放最近输出；每个终端最多保留约 100 万字符，避免长期任务无限占用内存。
-const BUFFER_LIMIT = 1024 * 1024;
+// 重挂载时回放最近输出；单块与缓冲各有上限（见 ./limits），避免大输出拖垮内存与 IPC。
 const sessions = new Map<
   string,
   {
@@ -252,9 +252,10 @@ async function spawnTerminal(
   const flushData = () => {
     dataFlushTimer = undefined;
     if (!pendingData) return;
-    const data = pendingData;
+    // 单块也要裁：一次大输出不该整段进 IPC 与 JSON 序列化。
+    const data = clipChunk(pendingData);
     pendingData = '';
-    snapshot.buffer = (snapshot.buffer + data).slice(-BUFFER_LIMIT);
+    snapshot.buffer = appendBuffer(snapshot.buffer, data);
     send({
       type: 'data',
       projectId: session.projectId,

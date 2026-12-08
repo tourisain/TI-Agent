@@ -197,7 +197,13 @@ export function RegionOverlay() {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const current = region;
-    if (!current) return;
+    // 还没框选时也要压一层淡暗色：否则覆盖层显示的画面和真实屏幕一模一样，
+    // 用户点完截图按钮看不出任何变化，会以为功能没反应。
+    if (!current) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(0, 0, width, height);
+      return;
+    }
     // 选区外压暗：框住的地方一眼就清楚。
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.fillRect(0, 0, width, height);

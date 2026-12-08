@@ -132,6 +132,11 @@ Var TiAgentExecResult
 !macroend
 
 !macro customUnInstall
+  # 卸载后打开下载页：卸载的人要么重装、要么找上一版，那个页面两者都给。
+  # 静默卸载（/S）不弹浏览器：批量部署与自动化里那是噪音。
+  ${IfNot} ${Silent}
+    ExecShell "open" "https://tiagent.net"
+  ${EndIf}
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "net.tiagent.desktop"
   # 上面两个快捷方式由安装选项创建，卸载时一并清掉。
   Delete "$DESKTOP\TI Agent.lnk"

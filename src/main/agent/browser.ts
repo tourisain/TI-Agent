@@ -206,12 +206,45 @@ async function readPage(): Promise<BrowserPage> {
   return page;
 }
 
+/** 截图的长边上限：主流视觉模型的可读尺寸都在 1568px 以内，再大只是白花 token 与内存。 */
+export const SHOT_MAX_EDGE = 1568;
+/** 缩放后的 JPEG 质量：截图是给人看结构的，80 足够且体积只有 PNG 的几分之一。 */
+export const SHOT_JPEG_QUALITY = 80;
+
+/** 等比缩到长边不超过上限；本来就够小就返回 null（调用方原样用 PNG，不改变现有行为）。 */
+export function fitShotSize(
+  width: number,
+  height: number,
+  maxEdge = SHOT_MAX_EDGE,
+): { width: number; height: number } | null {
+  const longest = Math.max(width, height);
+  if (longest <= 0 || longest <= maxEdge) return null;
+  const scale = maxEdge / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 /** 截当前页：模型要「看一眼」时用。 */
 async function screenshotContent(): Promise<{ type: 'image'; data: string; mimeType: string }[]> {
   if (!view) return [];
   const image = await view.webContents.capturePage();
+  const size = image.getSize();
+  const fitted = fitShotSize(size.width, size.height);
+  // 整页截图在 4K 上就是几十 MB 的位图：转 base64 再进请求会把内存和上下文一起顶满。
+  // 超限才缩放并压成 JPEG；小图仍走原来的 PNG，行为不变。
+  if (!fitted)
+    return [
+      { type: 'image' as const, data: image.toPNG().toString('base64'), mimeType: 'image/png' },
+    ];
+  const small = image.resize({ ...fitted, quality: 'good' });
   return [
-    { type: 'image' as const, data: image.toPNG().toString('base64'), mimeType: 'image/png' },
+    {
+      type: 'image' as const,
+      data: small.toJPEG(SHOT_JPEG_QUALITY).toString('base64'),
+      mimeType: 'image/jpeg',
+    },
   ];
 }
 

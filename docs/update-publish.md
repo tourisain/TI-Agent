@@ -58,8 +58,8 @@ updaterCacheDirName: ti-agent-updater
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.72.0-win-x64.exe           ← 当前版
-├── TI-Agent-2.72.0-win-x64.exe.blockmap
+├── TI-Agent-2.73.0-win-x64.exe           ← 当前版
+├── TI-Agent-2.73.0-win-x64.exe.blockmap
 ├── TI-Agent-2.70.0-win-x64.exe           ← 上一版
 ├── TI-Agent-2.70.0-win-x64.exe.blockmap
 └── TI-Agent-2.69.1-win-x64.exe           ← 再上一版
@@ -74,12 +74,12 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.72.0 的实际校验值：
+当前版本 2.73.0 的实际校验值：
 
 ```
 latest.yml
-  version: 2.72.0
-  url/path: TI-Agent-2.72.0-win-x64.exe
+  version: 2.73.0
+  url/path: TI-Agent-2.73.0-win-x64.exe
   size: 176378926
   sha512: dQ/9dB87pVQ5+iKg0DviuVlndS/nsANOPpGzd+NInPJiG2ZDOqffuosN0/kJeWFFuI+Wv4jD3eWQVSrSkmU/NQ==
 

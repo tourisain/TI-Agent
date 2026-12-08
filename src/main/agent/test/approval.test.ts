@@ -9,7 +9,13 @@ vi.mock('../../settings/prefs', () => ({
   },
 }));
 
-import { confirmAction, needsConfirmation, readApprovalMode, writeApprovalMode } from '../approval';
+import {
+  confirmationDetail,
+  confirmAction,
+  needsConfirmation,
+  readApprovalMode,
+  writeApprovalMode,
+} from '../approval';
 
 beforeEach(() => settings.clear());
 
@@ -52,6 +58,35 @@ describe('要不要问用户', () => {
       'mv a b',
     ])
       expect(needsConfirmation({ kind: 'bash', target: command }), command).toBe(true);
+  });
+});
+
+describe('确认卡片的原因与影响', () => {
+  it('按命令说出具体做了什么、会坏掉什么', () => {
+    expect(confirmationDetail({ kind: 'bash', target: 'rm -rf build' })).toBe(
+      '删除文件或目录：删掉的内容不进回收站，无法撤销。',
+    );
+    expect(confirmationDetail({ kind: 'bash', target: 'git push origin main' })).toContain(
+      '改写历史',
+    );
+    expect(confirmationDetail({ kind: 'bash', target: 'npm i left-pad' })).toContain(
+      'node_modules',
+    );
+  });
+
+  it('写文件与截屏也说清影响', () => {
+    expect(confirmationDetail({ kind: 'write', target: 'C:/work/a.md' })).toContain('不保留备份');
+    expect(confirmationDetail({ kind: 'screen', target: '整屏' })).toContain('模型服务商');
+  });
+
+  it('只因为引号没闭合才问的命令：说清判断依据，不编造副作用', () => {
+    expect(confirmationDetail({ kind: 'bash', target: 'python -c "print(1)' })).toContain(
+      '引号没有闭合',
+    );
+  });
+
+  it('没有已知副作用的命令返回 null', () => {
+    expect(confirmationDetail({ kind: 'bash', target: 'ls -la' })).toBeNull();
   });
 });
 

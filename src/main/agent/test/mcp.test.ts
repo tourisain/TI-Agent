@@ -20,6 +20,7 @@ import { closeDatabase, getDatabase } from '../../database';
 import {
   addMcpServer,
   executeMcpTool,
+  isSessionLostError,
   listMcpServers,
   mcpServerPatchSchema,
   mcpToolDefinitions,
@@ -57,6 +58,23 @@ afterAll(() => {
 beforeEach(async () => {
   for (const view of listMcpServers()) await removeMcpServer(view.id);
   getDatabase().prepare("DELETE FROM workspace_settings WHERE key='mcp-servers'").run();
+});
+
+describe('HTTP 会话失效判定', () => {
+  it('连接已关闭算失效', () => {
+    expect(isSessionLostError(true, '')).toBe(true);
+  });
+
+  it('服务器说会话不认了算失效（404/410/session）', () => {
+    expect(isSessionLostError(false, 'HTTP 404: session not found')).toBe(true);
+    expect(isSessionLostError(false, 'Session expired')).toBe(true);
+    expect(isSessionLostError(false, '410 Gone')).toBe(true);
+  });
+
+  it('普通上游错误不当成会话失效（不然会白白重连一次）', () => {
+    expect(isSessionLostError(false, '工具返回参数错误')).toBe(false);
+    expect(isSessionLostError(false, '请求超时')).toBe(false);
+  });
 });
 
 describe('工具描述投毒', () => {

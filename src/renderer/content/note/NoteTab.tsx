@@ -57,6 +57,8 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
   );
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  /** 上次因聚焦重读的时刻：切窗口、弹框回来都会触发 focus，短时间内不重复读同一份。 */
+  const lastFocusLoad = useRef(0);
 
   useEffect(() => {
     if (entryId === null) return;
@@ -72,7 +74,12 @@ export function NoteTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
     };
     refresh(false);
     // 笔记文件可能被外部编辑：窗口聚焦时强制重读（同样不覆盖未保存草稿）。
-    const refreshLocal = () => refresh(true);
+    // 聚焦会成对到来，1.5 秒内只读一次 —— 否则切几次窗口就把同一个文件读好几遍。
+    const refreshLocal = () => {
+      if (Date.now() - lastFocusLoad.current < 1500) return;
+      lastFocusLoad.current = Date.now();
+      refresh(true);
+    };
     window.addEventListener('focus', refreshLocal);
     return () => {
       active = false;
