@@ -7,6 +7,25 @@ import { checkCommand, checkCommandUrls, checkPath } from '../permissions';
 
 const roots = ['D:\\work\\项目', 'D:\\work\\资料 库'];
 
+describe('拒绝之后给得出下一步', () => {
+  it('越界路径指向「放进允许目录 / 调档位」', () => {
+    expect(checkPath('workspace', roots, 'C:\\secret\\a.md').hint).toContain('设置 › 执行权限');
+  });
+
+  it('只读档的写操作说明怎么调档位', () => {
+    expect(checkPath('read-only', roots, 'D:\\work\\项目\\a.md', 'write').hint).toContain(
+      '执行权限',
+    );
+    expect(checkCommand('read-only', roots, 'rm -rf build').hint).toContain('执行权限');
+  });
+
+  it('命令越界与破坏性命令各有各的下一步', () => {
+    const outside = checkCommand('workspace', roots, 'type "C:\\Program Files\\app\\a.txt"');
+    expect(outside.hint).toContain('完全');
+    expect(checkCommand('workspace', roots, 'rm -rf /').hint).toContain('具体目录');
+  });
+});
+
 describe('路径归属', () => {
   it('工作区内的路径放行', () => {
     expect(checkPath('workspace', roots, 'D:\\work\\项目\\a.md').allowed).toBe(true);

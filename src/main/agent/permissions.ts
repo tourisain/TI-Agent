@@ -66,6 +66,17 @@ const DESTRUCTIVE_COMMANDS: { pattern: RegExp; reason: string }[] = [
   { pattern: /\bchmod\s+(-R\s+)?777\s+\//i, reason: '把根目录权限改成任何人可写' },
 ];
 
+/**
+ * 档位拒绝之后的下一步。
+ *
+ * 档位是用户自己的选择，模型不能自己改，所以提示只说「怎么改、或者怎么办」——
+ * 原来只回一句「只读档不允许写」，模型要么原样重试，要么干脆放弃这一轮。
+ */
+const READ_ONLY_HINT =
+  '需要写入、删除或安装的话，把执行权限改成「工作区」或更高（设置 › 执行权限），或者请用户自己跑这条命令。';
+const OUT_OF_ROOTS_HINT =
+  '把文件放进允许的目录再操作，或改用其中的相对路径；确实要越界，就在设置 › 执行权限里把档位调成「完全」。';
+
 export interface PathDecision {
   allowed: boolean;
   reason?: string;
@@ -175,12 +186,13 @@ export function checkPath(
     };
   if (isUnlimited(tier)) return { allowed: true };
   if (access === 'write' && tier === 'read-only')
-    return { allowed: false, reason: '只读档不允许写入或删除文件' };
+    return { allowed: false, reason: '只读档不允许写入或删除文件', hint: READ_ONLY_HINT };
   const target = resolve(path);
   if (!roots.some((root) => insideRoot(resolve(root), target)))
     return {
       allowed: false,
       reason: `路径不在允许的目录内（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
+      hint: OUT_OF_ROOTS_HINT,
     };
   // 词法在根内不代表真实位置在根内：符号链接与 junction 能把根内的路径指到根外
   // （Windows 的 node_modules 里就是 junction），read/write/edit 会跟着穿出去。
@@ -191,6 +203,7 @@ export function checkPath(
     return {
       allowed: false,
       reason: `路径经符号链接指向允许目录之外：${real}（${tier === 'read-only' ? '只读档' : '工作区档'}只允许：${roots.join('、')}）`,
+      hint: '把文件复制到允许目录里再处理，或直接操作链接指向的真实文件所在的允许目录。',
     };
   }
   // 真实路径解析不出来（父目录不存在、权限不足等）：按词法判定放行，
@@ -291,7 +304,7 @@ export async function checkCommandUrls(tier: SandboxTier, command: string): Prom
     reason: `命令里的地址不在允许访问的公网范围：${target}（${
       error instanceof Error ? error.message : String(error)
     }）。只允许访问公网的 http/https 地址；本机与内网地址请改用应用内已配置的接口。`,
-    hint: '换用公网地址，或说明这个地址为什么必须访问、需要用户先放行。',
+    hint: '换用公网地址；确实要访问本机或内网服务，就在设置 › 执行权限里把档位调成「完全」。',
   });
   for (const match of command.matchAll(URL_PATTERN)) {
     try {
@@ -319,7 +332,12 @@ export async function checkCommandUrls(tier: SandboxTier, command: string): Prom
 export function checkDestructiveCommand(command: string, tier: SandboxTier): PathDecision {
   if (tier === 'unrestricted') return { allowed: true };
   for (const { pattern, reason } of DESTRUCTIVE_COMMANDS)
-    if (pattern.test(command)) return { allowed: false, reason };
+    if (pattern.test(command))
+      return {
+        allowed: false,
+        reason,
+        hint: '各档都硬拦这类命令：换成范围更小的写法（写明具体目录与文件名）再做。',
+      };
   return { allowed: true };
 }
 
@@ -343,13 +361,18 @@ export function checkCommand(tier: SandboxTier, roots: string[], command: string
       return {
         allowed: false,
         reason: `命令里出现「永不触碰」的路径（${never.label}）：${candidate}。它装着别处的登录态或本机凭据。`,
+        hint: '先把它复制到项目目录，再在项目里处理。',
       };
   }
   if (isUnlimited(tier)) return { allowed: true };
   if (tier === 'read-only')
     for (const pattern of WRITE_COMMANDS)
       if (pattern.test(command))
-        return { allowed: false, reason: '只读档不允许写、删或安装类命令' };
+        return {
+          allowed: false,
+          reason: '只读档不允许写、删或安装类命令',
+          hint: READ_ONLY_HINT,
+        };
   // 工作区档：命令里出现了允许根之外的绝对路径就拦下。
   //
   // 先按 shell 词法切词（引号里的空格属于路径），再判归属。
@@ -362,6 +385,7 @@ export function checkCommand(tier: SandboxTier, roots: string[], command: string
         return {
           allowed: false,
           reason: `命令里出现允许目录之外的路径：${candidate}。允许的目录只有：${roots.join('、')}`,
+          hint: OUT_OF_ROOTS_HINT,
         };
     }
   return { allowed: true };

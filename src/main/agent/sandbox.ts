@@ -18,7 +18,7 @@ import { auditWrite, hashOf } from './audit';
 import { writeFileAtomic } from './atomic-write';
 import { editFailureHints } from './edit-hints';
 import { createPatchTool } from './patch-tool';
-import { checkCommand, checkCommandUrls, checkPath } from './permissions';
+import { checkCommand, checkCommandUrls, checkPath, type PathDecision } from './permissions';
 import { confirmAction } from './approval';
 import type { SandboxTier } from '../../shared/permissions';
 import { describePathProblems, precheck as precheckFile } from './syntax-check';
@@ -78,6 +78,12 @@ function rootsOf(context: SandboxContext): string[] {
  */
 function rootsHint(roots: string[]): string {
   return `允许的目录：${roots.join('、')}。把文件写到这些目录里，或改用 read/write/edit 工具操作其中的路径。`;
+}
+
+/** 拒绝消息：理由 + 下一步。理由常以句号结尾，拼之前先剪掉，别出现「。。」。 */
+function denyText(action: string, decision: PathDecision, roots: string[]): string {
+  const reason = (decision.reason ?? '未通过权限判定').replace(/。+$/, '');
+  return `${action}已被 TI Agent 拦截：${reason}。${decision.hint ?? rootsHint(roots)}`;
 }
 
 /** 去掉 Pi 拼在命令前面的命令桥前缀，剩下用户真正写的那段。 */
@@ -152,7 +158,7 @@ export function sandboxBashOperations(
           reason,
           durationMs: Date.now() - started,
         });
-        throw new Error(`命令已被 TI Agent 拦截：${reason}。${decision.hint ?? rootsHint(roots)}`);
+        throw new Error(denyText('命令', { ...decision, reason }, roots));
       }
       rejectedCommands.delete(target);
       // 授权闸门：按会话的授权档位决定要不要用户点头（越界与破坏性命令已在上面拦下）。
@@ -306,7 +312,7 @@ export function sandboxReadOperations(context: SandboxContext) {
           allowed: false,
           reason: decision.reason,
         });
-        throw new Error(`读取已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
+        throw new Error(denyText('读取', decision, roots));
       }
       let content: Buffer;
       try {
@@ -328,8 +334,7 @@ export function sandboxReadOperations(context: SandboxContext) {
     },
     access: async (absolutePath: string) => {
       const decision = checkPath(context.tier, roots, absolutePath);
-      if (!decision.allowed)
-        throw new Error(`访问已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
+      if (!decision.allowed) throw new Error(denyText('访问', decision, roots));
       await access(absolutePath);
     },
   };
@@ -349,7 +354,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
         allowed: false,
         reason: decision.reason,
       });
-      throw new Error(`写入已被 TI Agent 拦截：${decision.reason}。${rootsHint(roots)}`);
+      throw new Error(denyText('写入', decision, roots));
     }
     // 写前预检：语法有问题就别落盘（坏文件留在磁盘上才是真麻烦）。
     const precheck = await precheckFile(absolutePath, content, context);
