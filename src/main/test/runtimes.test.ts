@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ ipcMain: { handle: () => {}, removeHandler: () => {} } }));
 vi.mock('../ipc', () => ({ checkWorkspaceSender: () => {} }));
 
-import { parseRuntimeVersion } from '../runtimes';
+import { isBrokenAliasOutput, parseRuntimeVersion } from '../runtimes';
 
 describe('parseRuntimeVersion', () => {
   it('python：Python 3.12.1', () => {
@@ -31,5 +31,28 @@ describe('parseRuntimeVersion', () => {
     expect(parseRuntimeVersion('python', '')).toBeNull();
     expect(parseRuntimeVersion('python', 'not a version')).toBeNull();
     expect(parseRuntimeVersion('java', '错误: 找不到或无法加载主类')).toBeNull();
+  });
+});
+
+// 占位别名：命令「成功执行」却吐提示而不是版本号，不能报成已安装。
+describe('isBrokenAliasOutput', () => {
+  it('认出微软商店占位和残留执行别名', () => {
+    expect(
+      isBrokenAliasOutput(
+        'Python was not found; run without arguments to install from the Microsoft Store',
+      ),
+    ).toBe(true);
+    // 本机实测：卸载 Python 后残留的 shim 原样输出这句。
+    expect(
+      isBrokenAliasOutput(
+        `No Python at '"C:\\Users\\x\\AppData\\Local\\Programs\\Python\\Python311\\python.exe'`,
+      ),
+    ).toBe(true);
+    expect(isBrokenAliasOutput("'node' 不是内部或外部命令，也不是可运行的程序")).toBe(false);
+  });
+
+  it('真正的版本输出不算别名', () => {
+    expect(isBrokenAliasOutput('Python 3.12.1')).toBe(false);
+    expect(isBrokenAliasOutput('openjdk version "21.0.1" 2023-10-17')).toBe(false);
   });
 });

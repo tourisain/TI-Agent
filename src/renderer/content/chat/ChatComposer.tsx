@@ -300,7 +300,12 @@ export function ChatComposer({
     };
   }, []);
 
-  // 打开 `/` 候选时才去问会话：扩展命令随会话实例加载，首次可能要等扩展启动。
+  // 挂载即预热一次：首次按下 `/` 时扩展命令已在路上，不必从零等扩展握手。
+  useEffect(() => {
+    void loadSessionCommands(sessionId);
+  }, [sessionId]);
+
+  // 打开 `/` 候选时再问会话；命中缓存（30 秒）时立即出结果。
   const slashOpen = menu?.kind === 'slash';
   useEffect(() => {
     if (!slashOpen) return;

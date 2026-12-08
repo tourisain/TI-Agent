@@ -32,12 +32,30 @@ export function useExtensionSessionState(sessionId: string | null): ExtensionSes
   return state;
 }
 
-/** `/` 打开候选时才问一次：扩展命令要等会话实例建好、扩展加载完才知道。 */
+/**
+ * 扩展命令要等会话实例建好、扩展加载完才知道，所以每次都问会重复付那份等待。
+ * 按会话缓存 30 秒：既省掉反复打开 `/` 的等待，又能让新装的扩展在下次打开时出现。
+ */
+const COMMAND_CACHE_MS = 30_000;
+const commandCache = new Map<string, { at: number; commands: ChatSlashCommand[] }>();
+// 连按 `/` 或会话切换会打出并发请求，这里合成一次，避免旧请求晚到把结果叠起来。
+const commandInflight = new Map<string, Promise<ChatSlashCommand[]>>();
+
 export async function loadSessionCommands(sessionId: string | null): Promise<ChatSlashCommand[]> {
   if (!sessionId || !window.tiAgent?.chat.listSessionCommands) return [];
-  try {
-    return await window.tiAgent.chat.listSessionCommands(sessionId);
-  } catch {
-    return [];
-  }
+  const cached = commandCache.get(sessionId);
+  if (cached && Date.now() - cached.at < COMMAND_CACHE_MS) return cached.commands;
+  const running = commandInflight.get(sessionId);
+  if (running) return running;
+  const request = window.tiAgent.chat
+    .listSessionCommands(sessionId)
+    .then((commands) => {
+      // 空列表不缓存：通常意味着扩展还没加载完，下次打开得重新问。
+      if (commands.length > 0) commandCache.set(sessionId, { at: Date.now(), commands });
+      return commands;
+    })
+    .catch(() => [] as ChatSlashCommand[])
+    .finally(() => commandInflight.delete(sessionId));
+  commandInflight.set(sessionId, request);
+  return request;
 }

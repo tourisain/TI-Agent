@@ -72,6 +72,19 @@ export function parseRuntimeVersion(id: RuntimeId, output: string): string | nul
   return /go(\d+\.\d+(?:\.\d+)?)/i.exec(text)?.[1] ?? null;
 }
 
+/**
+ * 命令能跑、但其实是占位或被破坏的别名。
+ *
+ * Windows 上很常见：Python 安装被卸载后残留的执行别名、Microsoft Store 的占位程序，
+ * 都会「成功执行」并吐一段提示而不是版本号。把它当成「已安装」会误导用户 ——
+ * 真正跑脚本时才发现没有解释器。
+ */
+export function isBrokenAliasOutput(text: string): boolean {
+  return /Microsoft Store|app execution alias|No Python at|was not found|无法找到|应用执行别名/i.test(
+    text,
+  );
+}
+
 /** 跑一条命令：成功返回合并后的输出，失败或超时返回 null。 */
 function runVersion(spec: { command: string; args: string[] }): Promise<string | null> {
   return new Promise((resolve) => {
@@ -93,11 +106,17 @@ function runVersion(spec: { command: string; args: string[] }): Promise<string |
 }
 
 async function probeOne(spec: RuntimeSpec): Promise<RuntimeStatus> {
+  let sawAlias = false;
   for (const attempt of spec.attempts) {
     const output = await runVersion(attempt);
     if (output === null) continue;
     const version = parseRuntimeVersion(spec.id, output);
     if (version) return { id: spec.id, name: spec.name, found: true, version, hint: null };
+    // 占位别名：当没装，继续试下一个命令名（python → python3）。
+    if (isBrokenAliasOutput(output)) {
+      sawAlias = true;
+      continue;
+    }
     // 跑得起来但认不出版本：算装了，版本留空，别谎报没装。
     return {
       id: spec.id,
@@ -107,6 +126,15 @@ async function probeOne(spec: RuntimeSpec): Promise<RuntimeStatus> {
       hint: '命令有输出但认不出版本号，可能是别的同名程序占着这个名字。',
     };
   }
+  if (sawAlias)
+    return {
+      id: spec.id,
+      name: spec.name,
+      found: false,
+      version: null,
+      // 说清真正的原因：用户照着装一遍也没用，得先关掉那个占位。
+      hint: `系统里有个同名的占位程序（执行别名或残留 shim），它不是真正的解释器。先在「设置 › 应用 › 应用执行别名」里关掉它，再装一个真正的版本。`,
+    };
   return { id: spec.id, name: spec.name, found: false, version: null, hint: spec.hint };
 }
 

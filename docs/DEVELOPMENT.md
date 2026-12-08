@@ -1080,3 +1080,13 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - 版本解析是纯函数 `parseRuntimeVersion`：python 的 `Python 3.12.1`、node 的 `v24.22.1`、java 写 stderr 的 `openjdk version "21.0.1"`、go 的 `go version go1.22.1 windows/amd64` 各自格式，5 条测试钉住。
 - 三态而不是两态：**没装**（给安装指引）/ **装了但认不出版本**（同名程序占位）/ **装了**。把「认不出版本」谎报成「没装」会让用户白装一遍。
 - 只读：固定参数子进程，不写文件、不改 PATH（与 `env-probe.ts` 同一原则，那个给模型看自由文本，这个给设置页看结构化结果）。
+
+## 26. 2.74.1 落点：运行时虚报与 `/` 候选缓存
+
+### 26.1 占位别名不算「已安装」（`src/main/runtimes.ts`）
+
+`execFile('python', ['--version'])` 在 Windows 上可能「成功」执行，但真正被执行的是微软商店占位程序或卸载后残留的 shim，吐出来的是 `No Python at '"C:\...\python.exe'` 这类提示。原先只要命令有输出、又认不出版本号，就报「已安装」，用户照着改 PATH 也无用。现在先用 `isBrokenAliasOutput()` 认出这类输出，当没装处理并继续试下一个命令名（`python` → `python3`）；所有命令名都只剩占位时，提示语直接指向「设置 › 应用 › 应用执行别名」。
+
+### 26.2 `/` 候选按会话缓存（`src/renderer/content/chat/extension-session.ts`）
+
+扩展命令要等会话实例建好、扩展加载完才知道，原先每次打开 `/` 都重新问一遍，首次打开必等一轮握手。现在按会话缓存 30 秒、并发请求合成一次；空结果不缓存（多半意味着扩展还没加载完），composer 挂载时预热一次。
