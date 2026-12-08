@@ -15,10 +15,14 @@ import { app } from 'electron';
 import type { RemoteChannelState, RemoteSetupProgress, RemoteTask } from '../../shared/remotes';
 import {
   exec,
+  freeKbFromDf,
+  isTransientSshFailure,
   locateSsh,
   shellQuote,
   sshBaseArguments,
   sshErrorMessage,
+  sshFailure,
+  SshFailureError,
   targetKey,
   type RemoteDirEntry,
   type RemoteTarget,
@@ -35,6 +39,9 @@ const UPLOAD_TIMEOUT_MS = 300_000;
 const REQUEST_TIMEOUT_MS = 120_000;
 const TUNNEL_READY_MS = 5_000;
 const STARTUP_WAIT_MS = 20_000;
+/** 上传 helper 之前的硬底线（KB）：低到这个程度就别连了，连上也装不下依赖。
+ *  比「余量提醒」的 512 MB 低得多 —— 提醒是建议，这里是拒绝。 */
+export const HELPER_MIN_FREE_KB = 64 * 1024;
 const PROBE_TIMEOUT_MS = 3_000;
 /** 心跳连续失败几次算隧道断了：一次失败可能只是隧道被大响应占着。 */
 const HEARTBEAT_FAILURES_BEFORE_LOST = 3;
@@ -565,7 +572,7 @@ async function ensureArtifact(
     ].join('\n'),
     { timeoutMs: BOOTSTRAP_TIMEOUT_MS },
   );
-  if (probe.code !== 0) throw new Error(sshErrorMessage(probe));
+  if (probe.code !== 0) throw sshFailure(probe);
   if (probe.stdout.toString().trim() === 'READY') {
     onProgress?.({ step: 'verify', ok: true, detail: '远端已有这一版产物，跳过上传' });
     return;
@@ -643,8 +650,11 @@ async function findOrStart(
   const text = result.stdout.toString();
   // REUSE 与 START 等长：去掉标记后是「run.json 一行 + token 一行」。
   const reused = text.startsWith('REUSE');
-  if (result.code !== 0 || !(reused || text.startsWith('START{')))
-    throw new Error(`helper 启动失败：${text.trim() || sshErrorMessage(result)}`);
+  if (result.code !== 0 || !(reused || text.startsWith('START{'))) {
+    // 保留分类：远端刚开机时这里是「连接被拒」，调用方据此退避重试。
+    const failure = sshFailure(result);
+    throw new SshFailureError(failure.kind, `helper 启动失败：${text.trim() || failure.message}`);
+  }
   const [state = '', remoteToken = ''] = text.slice('START'.length).split('\n');
   const port = (JSON.parse(state) as { port?: number }).port;
   if (!port || remoteToken.trim().length < 16) throw new Error('helper 未报告端口或 token');
@@ -669,10 +679,19 @@ async function bootstrap(
     }
   };
   const artifact = await step('probe', async () => {
-    const probe = await exec(target, 'uname -s; uname -m', { timeoutMs: BOOTSTRAP_TIMEOUT_MS });
-    if (probe.code !== 0) throw new Error(sshErrorMessage(probe));
-    const [system = '', machine = ''] = probe.stdout.toString().trim().split('\n');
+    // df 并在同一条 ssh 里：连上去一次就把「系统 + 架构 + 余量」都拿到，上传前才拦得住。
+    const probe = await exec(target, 'uname -s; uname -m; df -Pk ~ 2>/dev/null | tail -n 1', {
+      timeoutMs: BOOTSTRAP_TIMEOUT_MS,
+    });
+    if (probe.code !== 0) throw sshFailure(probe);
+    const [system = '', machine = '', diskLine = ''] = probe.stdout.toString().trim().split('\n');
     if (system.trim() !== 'Linux') throw new Error(`远程项目只支持 Linux，远端是 ${system.trim()}`);
+    const freeKb = freeKbFromDf(diskLine);
+    if (freeKb !== null && freeKb < HELPER_MIN_FREE_KB)
+      throw new SshFailureError(
+        'disk',
+        `远端家目录只剩 ${Math.max(0, Math.floor(freeKb / 1024))} MB：helper 与项目依赖都放不下，先清出空间（至少 ${HELPER_MIN_FREE_KB / 1024} MB）再连接`,
+      );
     const arch = helperArch(machine.trim());
     if (!arch) throw new Error(`没有 ${machine.trim()} 架构的 helper`);
     const artifact = helperArtifact(arch);
@@ -884,9 +903,11 @@ class Channel {
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         const backoff = reconnectDelay(attempt);
-        // 首次引导失败多半是确定性的（不支持的系统、noexec、认证失败），不必退避重试；
-        // 重连失败多半是网络还没恢复，在窗口内退避重试。
-        if (this.closed || state === 'connecting' || Date.now() + backoff > deadline) {
+        // 确定性失败（认证、指纹、DNS 写错、不支持的系统、noexec）立刻报；
+        // 暂时性失败（拒绝、超时、网络不可达）在窗口内退避重试 —— 首次连接也一样，
+        // 远端刚开机时 sshd 往往还没起来，用户不该为此手动点一次重试。
+        const retryable = state === 'reconnecting' || isTransientSshFailure(error);
+        if (this.closed || !retryable || Date.now() + backoff > deadline) {
           if (!this.closed) this.fail(reason.slice(0, 300));
           return;
         }
@@ -1265,6 +1286,18 @@ function channelFor(target: RemoteTarget): Channel {
  *  HelperUnavailableError 失败（带分类过的原因），没有别的退路。 */
 export function helperSession(target: RemoteTarget): HelperSession {
   return channelFor(target).session;
+}
+
+/**
+ * 添加连接后预热：不等人，先把 helper 连上。
+ *
+ * 向导那条路本来就会 prepare；设置页或纯保存路径也要「添加即连接」，
+ * 这样第一个项目打开时不必再等一轮引导。失败不外抛：通道自己会重试，
+ * 用户也能在设置里点重试。
+ */
+export function warmRemote(target: RemoteTarget): void {
+  const channel = channelFor(target);
+  if (channel.state === 'unavailable') void channel.connect('connecting').catch(() => {});
 }
 
 /** 手动重试一条通道，返回重试之后的状态。 */

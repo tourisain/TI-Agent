@@ -10,9 +10,11 @@ vi.mock('electron', () => ({
 }));
 
 import type { RemoteChannelState } from '../../../shared/remotes';
+import { SshFailureError } from '../transport';
 import {
   closeHelper,
   helperSession,
+  helperStates,
   HelperUnavailableError,
   onHelperState,
   readyHelper,
@@ -198,6 +200,31 @@ describe('通道状态机', () => {
     // 不可用后短时间内不会反复去起远端进程。
     expect(connects).toBe(1);
     stop();
+  });
+
+  it('首次连接遇到暂时性失败会退避重试：远端刚开机也算连得上', async () => {
+    let attempts = 0;
+    setConnectorForTesting(async () => {
+      attempts += 1;
+      if (attempts <= 2) throw new SshFailureError('refused', '目标端口没有服务在监听');
+      const tunnel = fakeTunnel();
+      tunnels.push(tunnel);
+      return { endpoint: { port: helper.port, token }, process: tunnel, home: '/home/u' };
+    });
+    await readyHelper(target);
+    expect(attempts).toBe(3);
+    expect(helperStates()[0]!.state).toBe('ready');
+  });
+
+  it('认证失败不重试：一次就判为不可用', async () => {
+    let attempts = 0;
+    setConnectorForTesting(async () => {
+      attempts += 1;
+      throw new SshFailureError('auth', '认证失败：确认公钥已加到远端 authorized_keys');
+    });
+    await expect(readyHelper(target)).rejects.toBeInstanceOf(HelperUnavailableError);
+    expect(attempts).toBe(1);
+    expect(helperStates()[0]!.state).toBe('unavailable');
   });
 
   it('手动重试不等自动重试的间隔，原因消失后恢复可用', async () => {

@@ -235,6 +235,31 @@ const SSH_FAILURE_MESSAGES: Record<Exclude<SshFailureKind, 'unknown'>, string> =
   sessions: '远端到了并发会话上限：关掉一些别的连接，或让管理员调高 sshd 的 MaxSessions',
 };
 
+/** 带分类的 SSH 失败：调用方按 kind 决定要不要重试 —— 认证与指纹重试只会把同一句话再说一遍。 */
+export class SshFailureError extends Error {
+  constructor(
+    readonly kind: SshFailureKind,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'SshFailureError';
+  }
+}
+
+/** 把一次失败的 ssh 结果包成带分类的错误。 */
+export function sshFailure(result: ExecResult): SshFailureError {
+  return new SshFailureError(classifySshFailure(result.stderr), sshErrorMessage(result));
+}
+
+/**
+ * 暂时性失败：远端刚开机、sshd 还没起来、网络刚抖了一下 —— 值得在窗口内退避重试。
+ * 认证、指纹、DNS 写错、磁盘满都不在此列。
+ */
+export function isTransientSshFailure(error: unknown): boolean {
+  if (!(error instanceof SshFailureError)) return false;
+  return error.kind === 'refused' || error.kind === 'timeout' || error.kind === 'network';
+}
+
 /** stderr 是英文原文；翻译成用户能动手的说明。归类不了就把原文给他。 */
 export function sshErrorMessage(result: ExecResult): string {
   const stderr = result.stderr.trim();
@@ -255,9 +280,16 @@ export async function remoteDiskFreeKb(target: RemoteTarget): Promise<number | n
     timeoutMs: 15_000,
   });
   if (result.code !== 0) return null;
-  // df -Pk 的列：Filesystem 1024-blocks Used Available Capacity Mounted-on，第 4 列才是可用。
-  const available = Number(result.stdout.toString().trim().split(/\s+/)[3]);
-  return Number.isFinite(available) ? available : null;
+  return freeKbFromDf(result.stdout.toString());
+}
+
+/** 从 df -Pk 的最后一行取可用 KB。
+ *  列序：Filesystem 1024-blocks Used Available Capacity Mounted-on —— 第 4 列才是可用。
+ *  读不出来（格式不认识、没有这一行）返回 null：拿不到余量不是连接失败的理由。 */
+export function freeKbFromDf(text: string): number | null {
+  const line = text.trim().split(/\r?\n/).at(-1) ?? '';
+  const available = Number(line.trim().split(/\s+/)[3]);
+  return Number.isFinite(available) && available >= 0 ? available : null;
 }
 
 /** 低于这个余量就值得提醒：一次依赖安装就可能吃掉几百 MB。 */

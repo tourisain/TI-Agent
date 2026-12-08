@@ -15,10 +15,16 @@ import type {
   SshConfigHost,
 } from '../../shared/remotes';
 import { withinRemotePath } from '../../shared/remotes';
-import { prepareHelper } from './helper';
+import { closeHelper, prepareHelper, warmRemote } from './helper';
 import { locateRemote, makeRemoteDirectory } from './operations';
 import { sshConfigHosts } from './ssh-config';
-import { probeRemote, REMOTE_DISK_WARN_KB, remoteDiskFreeKb, type RemoteTarget } from './transport';
+import {
+  probeRemote,
+  REMOTE_DISK_WARN_KB,
+  remoteDiskFreeKb,
+  targetKey,
+  type RemoteTarget,
+} from './transport';
 
 const hostPattern = /^[A-Za-z0-9._@:[\]-]+$/;
 
@@ -80,11 +86,15 @@ export function saveRemote(draft: RemoteDraft & { id?: string | null }): RemoteC
   const label = parsed.label?.trim() || parsed.host;
   const database = getDatabase();
   if (draft.id) {
-    remoteById(draft.id);
+    const before = remoteById(draft.id);
     database
       .prepare('UPDATE remotes SET label=?, host=?, port=?, key_path=? WHERE id=?')
       .run(label, parsed.host, parsed.port ?? null, parsed.keyPath ?? null, draft.id);
-    return remoteById(draft.id);
+    const after = remoteById(draft.id);
+    // 目的地改了就换一条通道：旧连接放掉，新目标立刻开始连。
+    if (targetKey(targetOf(before)) !== targetKey(targetOf(after))) closeHelper(targetOf(before));
+    warmRemote(targetOf(after));
+    return after;
   }
   const id = randomUUID();
   database
@@ -99,7 +109,10 @@ export function saveRemote(draft: RemoteDraft & { id?: string | null }): RemoteC
       parsed.keyPath ?? null,
       new Date().toISOString(),
     );
-  return remoteById(id);
+  const connection = remoteById(id);
+  // 添加即连接：向导与设置页都经这里保存，先把 helper 连上，打开第一个项目时不用再等引导。
+  warmRemote(targetOf(connection));
+  return connection;
 }
 
 /** 删除连接＝连同名下项目一起按「移除项目」语义带走（会话删、远端目录留）：
