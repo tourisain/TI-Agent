@@ -1414,6 +1414,7 @@ export const en: Record<string, string> = {
   'tasks.runNowTask': 'Run {{0}} now',
   'settings.keepAwake': 'Prevent sleep',
   'chat.forkHere': 'Fork from here',
+  'chat.toolRunning': 'Running {{0}} ({{1}}s)',
   'preview.markdownTooLarge':
     'This document is large; showing it as plain text to keep the UI responsive.',
   'screenRegion.copyColor': 'Copy colour {{0}}',

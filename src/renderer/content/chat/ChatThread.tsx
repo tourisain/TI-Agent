@@ -34,6 +34,29 @@ import { useNavigationStore } from '../../navigation/view';
 // 使用 Streamdown 默认淡入时长与积压上限；中文按字符渐显，不额外延迟真实数据。
 const textAnimation = { animation: 'fadeIn', sep: 'char' } as const;
 
+/**
+ * 运行中每秒跳一次的已用秒数。
+ *
+ * 只在一个工具跑着的时候计数：思考阶段不显示数字，免得读起来像卡住了在数秒。
+ */
+function useElapsedSeconds(startedAt: number | undefined, active: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active || !startedAt) {
+      setSeconds(0);
+      return;
+    }
+    // startedAt 是毫秒时间戳（不是 ISO 串）。
+    const start = startedAt;
+    if (!Number.isFinite(start)) return;
+    const tick = () => setSeconds(Math.max(0, Math.round((Date.now() - start) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [startedAt, active]);
+  return seconds;
+}
+
 /** 复制成功对勾的自动复位时长（消息复制按钮共用）。 */
 const COPY_FEEDBACK_MS = 1500;
 
@@ -375,6 +398,8 @@ const AssistantMessage = memo(function AssistantMessage({
   onRetry: (() => void) | undefined;
 }) {
   const reduced = useReducedMotion();
+  // 只有工具真的在跑时才数秒：思考阶段显示数字会像卡住了。
+  const elapsedSeconds = useElapsedSeconds(message.startedAt, Boolean(live && activeTool));
   const split = splitInterrupt(message.parts ?? []);
   const parts = split.parts;
   const reason = message.interrupted ? (split.reason ?? t('auto.13a46616', '未知错误')) : null;
@@ -393,7 +418,17 @@ const AssistantMessage = memo(function AssistantMessage({
       {live && empty && (
         <p className="flex items-center gap-3 text-13 leading-7" role="status">
           <ThinkingDots />
-          <Shimmer>{t('auto.24b3f404', '正在思考')}</Shimmer>
+          <Shimmer>
+            {
+              // 长工具（生成视频这类）要让人看见它还在动：工具名 + 已用秒数。
+              activeTool
+                ? t('chat.toolRunning', '正在执行 {{0}}（{{1}} 秒）', {
+                    0: activeTool,
+                    1: elapsedSeconds,
+                  })
+                : t('auto.24b3f404', '正在思考')
+            }
+          </Shimmer>
         </p>
       )}
       <ReplyTrace
