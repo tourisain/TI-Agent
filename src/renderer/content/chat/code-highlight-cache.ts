@@ -140,10 +140,14 @@ export function mergeAppend(
   plan: AppendPlan,
   tailResult: HighlightResult,
 ): HighlightResult | undefined {
-  const checked = previous.tokens[previous.tokens.length - KEEP_LINES];
   const tail = tailResult.tokens;
-  if (!checked || tail.length === 0) return undefined;
-  if (!sameLineColors(checked, tail[0]!)) return undefined;
+  if (plan.keepLines <= 0 || tail.length === 0) return undefined;
+  // 重叠的每一行都得对得上，不能只比第一行：上下文若只影响最后一行（流式正好停在
+  // 模板字符串中间就是这种），只比倒数第二行会放过一次错误的拼接。
+  for (let index = 0; index < Math.min(KEEP_LINES, tail.length); index += 1) {
+    const before = previous.tokens[previous.tokens.length - KEEP_LINES + index];
+    if (!before || !sameLineColors(before, tail[index]!)) return undefined;
+  }
   const shifted = tail.map((line) =>
     line.map((token) => ({ ...token, offset: token.offset + plan.offset })),
   );

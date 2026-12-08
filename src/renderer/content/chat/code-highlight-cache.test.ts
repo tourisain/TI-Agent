@@ -6,7 +6,7 @@ import {
   type HighlightOptions,
   type HighlightResult,
 } from '@streamdown/code';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   createIncrementalHighlighter,
   highlightCacheKey,
@@ -205,4 +205,36 @@ it('配色对不上：整块重算', () => {
   const result = plugin.highlight({ ...options, code: 'STATE\na\nb\nc\nd' });
   expect(calls).toEqual(['b\nc\nd', 'STATE\na\nb\nc\nd']);
   expect(result?.tokens).toHaveLength(5);
+});
+
+describe('mergeAppend 的一致性检查', () => {
+  const previous = {
+    code: 'line1\nline2\nline3',
+    tokens: [token('line1', '#111'), token('line2', '#222'), token('line3', '#333')],
+  };
+  const plan = { tail: 'line2\nline3', keepLines: 1, offset: 6 };
+
+  it('倒数第二行一致但最后一行不一致时放弃增量', () => {
+    // 流式停在模板字符串中间就是这种：上下文只影响最后一行。
+    // 只比第一行的话这里会被错误地拼起来，结果最后一行配色是错的。
+    const tail = {
+      tokens: [token('line2', '#222'), token('line3', '#999')],
+    } as unknown as HighlightResult;
+    expect(mergeAppend(previous, plan, tail)).toBeUndefined();
+  });
+
+  it('重叠行全都一致时才拼接，并把 offset 平移过去', () => {
+    const tail = {
+      tokens: [token('line2', '#222', 0), token('line3', '#333', 6)],
+    } as unknown as HighlightResult;
+    const merged = mergeAppend(previous, plan, tail);
+    expect(merged?.tokens).toHaveLength(3);
+    expect(merged?.tokens[2]?.[0]?.content).toBe('line3');
+    expect(merged?.tokens[2]?.[0]?.offset).toBe(12);
+  });
+
+  it('没有可沿用的行时不做增量', () => {
+    const tail = { tokens: [token('line1', '#111')] } as unknown as HighlightResult;
+    expect(mergeAppend(previous, { ...plan, keepLines: 0 }, tail)).toBeUndefined();
+  });
 });
