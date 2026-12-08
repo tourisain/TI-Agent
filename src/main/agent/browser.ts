@@ -17,9 +17,12 @@ import { onTaskStatus } from './task-status';
 import { savedIcon } from '../settings/prefs';
 import {
   EXTRACT_SCRIPT,
+  activeTargetScript,
   clickScript,
   fillScript,
+  focusScript,
   type BrowserPage,
+  type FillStatus,
 } from '../../shared/browser-page';
 
 const WINDOW_WIDTH = 1080;
@@ -289,6 +292,16 @@ function sendKey(contents: Electron.WebContents, key: string): void {
   }
 }
 
+/** 填字没成时说清楚是哪一种：不是所有失败都等于「找不到元素」。 */
+export function fillFailure(status: FillStatus | string, index: number, text: string): string {
+  if (status === 'not-found') return `没找到编号 ${index} 的元素（页面可能变了，先 read）。`;
+  if (status === 'not-editable')
+    return `编号 ${index} 的元素不能填字（不是输入框、文本域、下拉框或可编辑区域）。先 read 换一个编号。`;
+  if (status === 'no-option')
+    return `编号 ${index} 是下拉框，里面没有「${text}」这个选项：先 read 看可选项，或换一个值。`;
+  return `值写进了编号 ${index} 的元素，但页面把它改掉了（只读、数字框或长度限制）——实际没填成功，先 read 看当前值。`;
+}
+
 /** 浏览器工具：让模型看页面并操作它。 */
 export function createBrowserTool(sessionId?: string | null): ToolDefinition {
   return {
@@ -297,7 +310,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
     description:
       '内置浏览器：打开网页、读页面、点按钮、填输入框、按键、截图。' +
       '动作：open 打开网址；read 读页面（正文 + 可交互元素清单，元素带编号）；' +
-      'click 点某个编号；type 往某个编号里写字；press 按一个键；screenshot 截当前页；close 关掉。' +
+      'click 点某个编号；type 往某个编号里写字；press 按一个键（带 index 先聚焦那个元素）；screenshot 截当前页；close 关掉。' +
       '先 read 拿到元素编号，再 click/type —— 别猜编号。' +
       '页面内容会随请求发给模型服务商。',
     parameters: {
@@ -312,7 +325,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
         index: {
           type: 'integer',
           minimum: 0,
-          description: 'click / type 用的元素编号（read 给的）',
+          description: 'click / type / press 用的元素编号（read 给的）',
         },
         text: { type: 'string', description: 'type 要写进去的字' },
         key: {
@@ -408,16 +421,13 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               content: [{ type: 'text' as const, text: 'type 要给元素编号与要写的字。' }],
               details: undefined,
             };
-          const result = await view!.webContents.executeJavaScript(
+          const result = (await view!.webContents.executeJavaScript(
             fillScript(params.index, params.text),
-          );
+          )) as string;
           if (result !== 'filled')
             return {
               content: [
-                {
-                  type: 'text' as const,
-                  text: `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`,
-                },
+                { type: 'text' as const, text: fillFailure(result, params.index, params.text) },
               ],
               details: undefined,
             };
@@ -438,6 +448,37 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               content: [{ type: 'text' as const, text: 'press 要给一个键名。' }],
               details: undefined,
             };
+          // 按键发给了谁必须先确认：没有焦点时回车落在页面主体上，等于乱发。
+          if (params.index !== undefined) {
+            const focused = (await view!.webContents.executeJavaScript(
+              focusScript(params.index),
+            )) as string;
+            if (focused !== 'focused')
+              return {
+                content: [
+                  {
+                    type: 'text' as const,
+                    text:
+                      focused === 'not-found'
+                        ? `没找到编号 ${params.index} 的元素（页面可能变了，先 read）。`
+                        : `编号 ${params.index} 的元素无法聚焦，按键没法发给它。先 read 换一个编号。`,
+                  },
+                ],
+                details: undefined,
+              };
+          } else {
+            const target = await view!.webContents.executeJavaScript(activeTargetScript());
+            if (target === 'none')
+              return {
+                content: [
+                  {
+                    type: 'text' as const,
+                    text: '页面上没有聚焦的输入框：这时按键会发到页面主体上，多半不生效。先 click 点中输入框、用 type 填字，或给 press 传 index。',
+                  },
+                ],
+                details: undefined,
+              };
+          }
           sendKey(view!.webContents, key);
           await new Promise((resolve) => setTimeout(resolve, 600));
           const page = await readPage();

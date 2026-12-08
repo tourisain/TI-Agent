@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 // 内置浏览器跑在页面里的脚本：元素清单、点击、填字。
 import { describe, expect, it } from 'vitest';
-import { EXTRACT_SCRIPT, clickScript, fillScript, literal } from '../shared/browser-page';
+import {
+  EXTRACT_SCRIPT,
+  activeTargetScript,
+  clickScript,
+  fillScript,
+  focusScript,
+  literal,
+} from '../shared/browser-page';
 
 /** 在当前文档里跑一段页面脚本（脚本本身就是 IIFE）。 */
 function run<T>(script: string): T {
@@ -88,6 +95,47 @@ describe('点击与填字', () => {
     const dangerous = 'he said "hi" & \\ left';
     expect(run<string>(fillScript(page.elements[0]!.index, dangerous))).toBe('filled');
     expect((document.querySelector('#field') as HTMLInputElement).value).toBe(dangerous);
+  });
+});
+
+describe('填字与按键的边界', () => {
+  const indexOf = (name: string): number =>
+    run<{ elements: { index: number; name: string }[] }>(EXTRACT_SCRIPT).elements.find(
+      (element) => element.name === name,
+    )!.index;
+
+  it('下拉框按值选中，没有这个选项就说没有（而不是谎报填好）', () => {
+    setup('<select id="pick"><option value="a">甲</option><option value="b">乙</option></select>');
+    const index = run<{ elements: { index: number }[] }>(EXTRACT_SCRIPT).elements[0]!.index;
+    expect(run<string>(fillScript(index, 'b'))).toBe('filled');
+    expect((document.querySelector('#pick') as HTMLSelectElement).value).toBe('b');
+    expect(run<string>(fillScript(index, 'c'))).toBe('no-option');
+  });
+
+  it('可编辑区域写正文，不写 value 属性', () => {
+    setup('<div contenteditable="true" id="note">旧内容</div>');
+    const index = run<{ elements: { index: number }[] }>(EXTRACT_SCRIPT).elements[0]!.index;
+    expect(run<string>(fillScript(index, '新内容'))).toBe('filled');
+    expect(document.querySelector('#note')!.textContent).toBe('新内容');
+  });
+
+  it('不是输入控件就说不能填字', () => {
+    setup('<button>按钮</button>');
+    expect(run<string>(fillScript(indexOf('按钮'), '字'))).toBe('not-editable');
+  });
+
+  it('页面改写值时不谎报成功', () => {
+    setup('<input type="number" />');
+    const index = run<{ elements: { index: number }[] }>(EXTRACT_SCRIPT).elements[0]!.index;
+    expect(run<string>(fillScript(index, 'abc'))).toBe('mismatch');
+  });
+
+  it('按键前能看清焦点在哪：没有目标与有目标分得清', () => {
+    setup('<input id="field" /><button>按钮</button>');
+    expect(run<string>(activeTargetScript())).toBe('none');
+    expect(run<string>(focusScript(99))).toBe('not-found');
+    expect(run<string>(focusScript(indexOf('')))).toBe('focused');
+    expect(run<{ tag: string }>(activeTargetScript()).tag).toBe('input');
   });
 });
 

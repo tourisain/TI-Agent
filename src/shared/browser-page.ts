@@ -95,20 +95,58 @@ export function clickScript(index: number): string {
 })()`;
 }
 
-/** 往元素里填字：设值后补发 input/change 事件，页面的框架才认。 */
+/** 填字结果：页面可能拒收或改写（数字框滤字、maxlength 截断、只读、下拉里没有这个选项），
+ *  只有读回来与写入一致才算 filled —— 否则 Agent 会以为填好了，接着把回车发进一个空输入框。
+ *  shortcut: 只比对值本身；金额框这类「格式化后显示」的控件会被判成 mismatch，需按回读值再填一次。 */
+export type FillStatus = 'filled' | 'not-found' | 'not-editable' | 'no-option' | 'mismatch';
+
+/** 往元素里填字：按控件类型设值后补发 input/change 事件，页面的框架才认。 */
 export function fillScript(index: number, text: string): string {
   return `(() => {
   const el = document.querySelector('[data-ti-agent="${index}"]');
   if (!el) return 'not-found';
   const value = ${literal(text)};
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value');
-  if (setter && setter.set) setter.set.call(el, value);
-  else el.value = value;
+  const tag = el.tagName.toLowerCase();
+  const editable = el.isContentEditable || el.getAttribute('contenteditable') === 'true';
+  if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !editable)
+    return 'not-editable';
+  if (tag === 'select') el.value = value;
+  else if (editable) el.textContent = value;
+  else {
+    const proto = tag === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (setter && setter.set) setter.set.call(el, value);
+    else el.value = value;
+  }
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
   el.focus();
-  return 'filled';
+  const read = editable ? el.textContent || '' : el.value;
+  if (String(read) === value) return 'filled';
+  return tag === 'select' ? 'no-option' : 'mismatch';
+})()`;
+}
+
+/** 按编号把焦点放到元素上：press 之前先确定按键要发给谁。 */
+export function focusScript(index: number): string {
+  return `(() => {
+  const el = document.querySelector('[data-ti-agent="${index}"]');
+  if (!el) return 'not-found';
+  el.focus();
+  return document.activeElement === el ? 'focused' : 'not-focusable';
+})()`;
+}
+
+/** 当前焦点在哪个元素上：'none' 表示没有（按键会发给页面主体，回车等于乱发）。 */
+export function activeTargetScript(): string {
+  return `(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body || el === document.documentElement) return 'none';
+  const name = (el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.textContent || '')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  return { tag: el.tagName.toLowerCase(), name };
 })()`;
 }
 

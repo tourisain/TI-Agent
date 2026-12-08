@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 }));
 vi.mock('../../settings/prefs', () => ({ readSetting: () => undefined, writeSetting: () => {} }));
 
-import { fitShotSize, SHOT_JPEG_QUALITY, SHOT_MAX_EDGE } from '../browser';
+import { fillFailure, fitShotSize, SHOT_JPEG_QUALITY, SHOT_MAX_EDGE } from '../browser';
 
 describe('fitShotSize', () => {
   it('长边不超上限时返回 null（保持原来的 PNG 行为）', () => {
@@ -37,5 +37,20 @@ describe('fitShotSize', () => {
   it('常量与阈值', () => {
     expect(SHOT_MAX_EDGE).toBe(1568);
     expect(SHOT_JPEG_QUALITY).toBe(80);
+  });
+});
+
+describe('fillFailure（填字失败的真实原因）', () => {
+  it('找不到元素与不能填字分开说', () => {
+    expect(fillFailure('not-found', 3, '字')).toContain('没找到编号 3');
+    expect(fillFailure('not-editable', 3, '字')).toContain('不能填字');
+  });
+
+  it('下拉没有选项时带出要选的值', () => {
+    expect(fillFailure('no-option', 2, '乙')).toContain('乙');
+  });
+
+  it('其余情况说明是页面改写了值，不谎称成功', () => {
+    expect(fillFailure('mismatch', 1, '字')).toContain('没填成功');
   });
 });
