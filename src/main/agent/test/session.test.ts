@@ -1061,7 +1061,8 @@ describe('会话命令', () => {
       context: [],
       comments: [],
     });
-    await vi.waitFor(() => expect(state.prompts).toHaveLength(1));
+    // 全量并发跑 292 个 worker 时，默认 1 秒等不到落库：放宽到 10 秒，失败才是真失败。
+    await vi.waitFor(() => expect(state.prompts).toHaveLength(1), { timeout: 10_000 });
     await expect(runSessionCommand(chat.sessionId!, 'compact', '')).rejects.toThrow(
       '请等待当前回答完成',
     );

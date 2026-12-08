@@ -7,7 +7,9 @@
  * 分工：canvas 只有渲染进程有，裁剪与画笔都在覆盖层里做；主进程只负责
  * 抓整屏图、开置顶透明窗、把交回来的 PNG 落成聊天附件。
  */
-import { BrowserWindow, app, desktopCapturer, ipcMain, screen as electronScreen } from 'electron';
+import { BrowserWindow, app, ipcMain, screen as electronScreen } from 'electron';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chatImageToken } from '../../shared/chat-input';
 import type {
@@ -17,12 +19,10 @@ import type {
   ScreenRegionResult,
 } from '../../shared/screen-region';
 import { stageChatMedia } from './media';
+import { grabScreenToFile } from './screen-capture';
 
 /** 覆盖层最长开着多久：用户可能离开窗口，僵住的覆盖层比报错更糟。 */
 const OVERLAY_TIMEOUT_MS = 5 * 60 * 1000;
-/** 底图用 JPEG 传输：整屏 PNG 有十几 MB，走 IPC 太重（输出仍是 PNG）。 */
-const BACKDROP_QUALITY = 92;
-
 /** 屏幕坐标 → 图片像素的换算系数：图片宽度 ÷ 屏幕宽度（DIP）。 */
 export function regionScale(imageWidth: number, displayWidth: number): number {
   if (displayWidth <= 0) return 1;
@@ -77,34 +77,38 @@ function foregroundWindow(): BrowserWindow | null {
   return BrowserWindow.getAllWindows().find((window) => !window.isDestroyed()) ?? null;
 }
 
-/** 抓一张整屏图与它所在的显示器。 */
-async function captureScreen(): Promise<{
+/**
+ * 抓一张整屏底图（光标所在的显示器）。
+ *
+ * 用 PNG 而不是 JPEG：底图会被覆盖层裁完再编码成 PNG 交回来，底图先用有损压缩
+ * 会把振铃留在最终截图里 —— 截代码与文字时一眼能看出来。一张 2560×1600 的 PNG
+ * 约 800 KB，走进程内 IPC 不成问题，换来的是清晰的正文。
+ */
+async function captureBackdrop(): Promise<{
   image: string;
   width: number;
   height: number;
   display: Electron.Display;
 } | null> {
   // 用光标所在的显示器：焦点在副屏上点截图，覆盖层却出现在主屏时，
-  // 用户看到的是一块"没变化的屏幕"，会判定功能没反应。
+  // 用户看到的是一块「没变化的屏幕」，会判定功能没反应。
   const display = electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint());
   const bounds = display.bounds;
-  const sources = await desktopCapturer.getSources({
-    types: ['screen'],
-    // 按物理像素要图：默认缩略图尺寸不够，框选出来会糊。
-    thumbnailSize: {
+  const dir = mkdtempSync(join(tmpdir(), 'ti-agent-region-'));
+  const file = join(dir, 'backdrop.png');
+  try {
+    await grabScreenToFile(file, bounds, 'png');
+    return {
+      image: `data:image/png;base64,${readFileSync(file).toString('base64')}`,
       width: Math.round(bounds.width * display.scaleFactor),
       height: Math.round(bounds.height * display.scaleFactor),
-    },
-  });
-  const source = sources.find((item) => item.display_id === String(display.id)) ?? sources[0];
-  if (!source || source.thumbnail.isEmpty()) return null;
-  const size = source.thumbnail.getSize();
-  return {
-    image: `data:image/jpeg;base64,${source.thumbnail.toJPEG(BACKDROP_QUALITY).toString('base64')}`,
-    width: size.width,
-    height: size.height,
-    display,
-  };
+      display,
+    };
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** 等覆盖层交回选区（null = 用户取消或超时）。 */
@@ -157,7 +161,7 @@ export async function startRegionCapture(): Promise<ScreenRegionResult> {
   const owner = foregroundWindow();
   let overlay: BrowserWindow | null = null;
   try {
-    const shot = await captureScreen();
+    const shot = await captureBackdrop();
     if (!shot) return { ok: false, error: '没有拿到屏幕画面。' };
     const bounds = shot.display.bounds;
     const state: ScreenRegionOverlayState = {
