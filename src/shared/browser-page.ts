@@ -156,3 +156,59 @@ export function literal(value: string): string {
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 }
+
+/** 等一个条件成立：文字出现、元素可见、页面加载完。条件都是「用户能看见什么」，
+ *  不用固定的秒数去赌 —— 慢站上 800ms 不够，快点完的页面白等。
+ *  shortcut: 只在页面里轮询（120ms 一次）；闭合态 shadow root 里的文字与元素查不到。 */
+export type WaitCondition = { kind: 'text' | 'selector' | 'load'; value?: string };
+
+export function waitScript(condition: WaitCondition, timeoutMs: number): string {
+  return `(async () => {
+  const deadline = Date.now() + ${timeoutMs};
+  const value = ${literal(condition.value ?? '')};
+  const visible = (el) => {
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const met = () => {
+    if ('${condition.kind}' === 'text')
+      return ((document.body && (document.body.innerText || document.body.textContent)) || '').includes(value);
+    if ('${condition.kind}' === 'selector') {
+      const el = document.querySelector(value);
+      return !!el && visible(el);
+    }
+    return document.readyState === 'complete';
+  };
+  while (Date.now() < deadline) {
+    if (met()) return 'met';
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  return met() ? 'met' : 'timeout';
+})()`;
+}
+
+/**
+ * 点击/按键之后等页面安静下来：结构签名连续两次不变、文档已加载完。
+ *
+ * 固定等 800ms 是最糟的组合 —— 慢站还没回来就开始读，快站白等。
+ * 导航会把脚本上下文销毁（executeJavaScript 当场 reject），那种情况由调用方等 did-finish-load。
+ */
+export function settleScript(timeoutMs: number): string {
+  return `(async () => {
+  const deadline = Date.now() + ${timeoutMs};
+  const signature = () => [
+    location.href,
+    document.readyState,
+    document.querySelectorAll('[data-ti-agent]').length,
+    (document.body && (document.body.innerText || document.body.textContent || '').length) || 0,
+  ].join('|');
+  let last = signature();
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const next = signature();
+    if (next === last && document.readyState === 'complete') return 'settled';
+    last = next;
+  }
+  return 'timeout';
+})()`;
+}

@@ -8,6 +8,8 @@ import {
   fillScript,
   focusScript,
   literal,
+  settleScript,
+  waitScript,
 } from '../shared/browser-page';
 
 /** 在当前文档里跑一段页面脚本（脚本本身就是 IIFE）。 */
@@ -136,6 +138,59 @@ describe('填字与按键的边界', () => {
     expect(run<string>(focusScript(99))).toBe('not-found');
     expect(run<string>(focusScript(indexOf('')))).toBe('focused');
     expect(run<{ tag: string }>(activeTargetScript()).tag).toBe('input');
+  });
+});
+
+describe('条件等待（不再靠固定秒数）', () => {
+  it('等文字出现：已经在了就立刻满足', async () => {
+    setup('<p>加载完成</p>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'text', value: '加载完成' }, 500))).toBe(
+      'met',
+    );
+  });
+
+  it('等文字超时：如实说没出现', async () => {
+    setup('<p>别的内容</p>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'text', value: '不会出现' }, 250))).toBe(
+      'timeout',
+    );
+  });
+
+  it('等元素：display:none 不算出现，可见了才算', async () => {
+    setup('<div id="panel" style="display: none">面板</div>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'selector', value: '#panel' }, 250))).toBe(
+      'timeout',
+    );
+    setup('<div id="panel">面板</div>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'selector', value: '#panel' }, 250))).toBe(
+      'met',
+    );
+  });
+
+  it('等加载：文档已经 complete 就满足', async () => {
+    setup('<p>x</p>');
+    expect(await run<Promise<string>>(waitScript({ kind: 'load' }, 250))).toBe('met');
+  });
+
+  it('页面没变化时立刻判安静，不等满超时', async () => {
+    setup('<p>静止</p><button>好</button>');
+    const started = Date.now();
+    expect(await run<Promise<string>>(settleScript(3_000))).toBe('settled');
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it('页面一直在变就等到超时再报', async () => {
+    setup('<p id="text">x</p>');
+    let size = 1;
+    const timer = setInterval(() => {
+      size += 4;
+      document.querySelector('#text')!.textContent = 'x'.repeat(size);
+    }, 30);
+    try {
+      expect(await run<Promise<string>>(settleScript(400))).toBe('timeout');
+    } finally {
+      clearInterval(timer);
+    }
   });
 });
 

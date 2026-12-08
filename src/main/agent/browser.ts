@@ -21,6 +21,8 @@ import {
   clickScript,
   fillScript,
   focusScript,
+  settleScript,
+  waitScript,
   type BrowserPage,
   type FillStatus,
 } from '../../shared/browser-page';
@@ -209,6 +211,37 @@ async function readPage(): Promise<BrowserPage> {
   return page;
 }
 
+/** 点击/按键之后等页面安静的上限：超过就如实说「还没安静」，由模型决定要不要再 wait。 */
+const SETTLE_TIMEOUT_MS = 5_000;
+/** 显式 wait 的上限：等文字/元素出现，等不到就说等不到。 */
+const WAIT_TIMEOUT_MS = 10_000;
+
+/**
+ * 等页面自己安静下来：点完链接会导航（脚本上下文被销毁，executeJavaScript 当场 reject），
+ * 那种情况先等这一页加载完再读。
+ */
+async function waitForSettle(
+  contents: Electron.WebContents,
+  timeoutMs = SETTLE_TIMEOUT_MS,
+): Promise<'settled' | 'timeout'> {
+  try {
+    const result = (await contents.executeJavaScript(settleScript(timeoutMs))) as string;
+    return result === 'settled' ? 'settled' : 'timeout';
+  } catch {
+    // 点击触发了导航：等新页面加载完。加载超时也继续 —— 至少比固定等 800ms 更接近真相。
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        contents.off('did-finish-load', done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      contents.once('did-finish-load', done);
+    });
+    return 'settled';
+  }
+}
+
 /** 截图的长边上限：主流视觉模型的可读尺寸都在 1568px 以内，再大只是白花 token 与内存。 */
 export const SHOT_MAX_EDGE = 1568;
 /** 缩放后的 JPEG 质量：截图是给人看结构的，80 足够且体积只有 PNG 的几分之一。 */
@@ -310,7 +343,8 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
     description:
       '内置浏览器：打开网页、读页面、点按钮、填输入框、按键、截图。' +
       '动作：open 打开网址；read 读页面（正文 + 可交互元素清单，元素带编号）；' +
-      'click 点某个编号；type 往某个编号里写字；press 按一个键（带 index 先聚焦那个元素）；screenshot 截当前页；close 关掉。' +
+      'click 点某个编号（点完自动等页面安静）；type 往某个编号里写字；press 按一个键（带 index 先聚焦那个元素）；' +
+      'wait 等一段文字或一个元素出现（都不给就等页面加载完）；screenshot 截当前页；close 关掉。' +
       '先 read 拿到元素编号，再 click/type —— 别猜编号。' +
       '页面内容会随请求发给模型服务商。',
     parameters: {
@@ -318,7 +352,7 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
       properties: {
         action: {
           type: 'string',
-          enum: ['open', 'read', 'click', 'type', 'press', 'screenshot', 'close'],
+          enum: ['open', 'read', 'click', 'type', 'press', 'wait', 'screenshot', 'close'],
           description: '要做什么',
         },
         url: { type: 'string', description: 'open 用的网址（含 https://）' },
@@ -332,13 +366,24 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           type: 'string',
           description: 'press 要按的键（Enter / Tab / Escape / ArrowDown …）',
         },
+        selector: {
+          type: 'string',
+          description: 'wait 要等出现的 CSS 选择器（与 text 二选一）',
+        },
       },
       required: ['action'],
       additionalProperties: false,
     } as unknown as ToolDefinition['parameters'],
     execute: async (
       _id,
-      params: { action: string; url?: string; index?: number; text?: string; key?: string },
+      params: {
+        action: string;
+        url?: string;
+        index?: number;
+        text?: string;
+        key?: string;
+        selector?: string;
+      },
     ) => {
       // 一动手就亮：用户看着页面就知道 Agent 正在里面操作。
       void setAgentGlow(true);
@@ -408,10 +453,19 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               ],
               details: undefined,
             };
-          await new Promise((resolve) => setTimeout(resolve, 800));
+          const settled = await waitForSettle(view!.webContents);
           const page = await readPage();
           return {
-            content: [{ type: 'text' as const, text: describePage(page) }],
+            content: [
+              {
+                type: 'text' as const,
+                text:
+                  describePage(page) +
+                  (settled === 'timeout'
+                    ? `\n\n（点击后 ${SETTLE_TIMEOUT_MS / 1000} 秒内页面没有安静下来：内容可能还在加载，下一步可以先 wait 等具体文字或元素。）`
+                    : ''),
+              },
+            ],
             details: undefined,
           };
         }
@@ -480,10 +534,60 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
               };
           }
           sendKey(view!.webContents, key);
-          await new Promise((resolve) => setTimeout(resolve, 600));
+          const settled = await waitForSettle(view!.webContents);
           const page = await readPage();
           return {
-            content: [{ type: 'text' as const, text: describePage(page) }],
+            content: [
+              {
+                type: 'text' as const,
+                text:
+                  describePage(page) +
+                  (settled === 'timeout'
+                    ? `\n\n（按键后 ${SETTLE_TIMEOUT_MS / 1000} 秒内页面没有安静下来：内容可能还在加载，下一步可以先 wait 等具体文字或元素。）`
+                    : ''),
+              },
+            ],
+            details: undefined,
+          };
+        }
+        if (action === 'wait') {
+          const text = params.text?.trim();
+          const selector = params.selector?.trim();
+          const condition = text
+            ? { kind: 'text' as const, value: text }
+            : selector
+              ? { kind: 'selector' as const, value: selector }
+              : { kind: 'load' as const };
+          const label = text ? `文字「${text}」` : selector ? `元素 ${selector}` : '页面加载';
+          let result: string;
+          try {
+            result = (await view!.webContents.executeJavaScript(
+              waitScript(condition, WAIT_TIMEOUT_MS),
+            )) as string;
+          } catch (error) {
+            // 选择器写错、或等的中途页面导航了：如实说是哪一种，别让模型以为等到了。
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `等待${label}时出错：${error instanceof Error ? error.message : String(error)}。选择器要写合法 CSS，页面导航会打断等待。`,
+                },
+              ],
+              details: undefined,
+            };
+          }
+          const page = await readPage();
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text:
+                  (result === 'met'
+                    ? `${label}已出现。`
+                    : `${label}在 ${WAIT_TIMEOUT_MS / 1000} 秒内没有出现：可能还要等，或条件写错了。`) +
+                  `\n\n${describePage(page)}`,
+              },
+            ],
             details: undefined,
           };
         }
