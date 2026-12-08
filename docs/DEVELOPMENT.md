@@ -1013,3 +1013,25 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - **远端 SSH 路径归一化**：远端是 POSIX，路径里的反斜杠是合法文件名字符，不能一律换成 `/`（`src/main/workspace/api.ts`）。
 - **暂停/阻塞时的目标上下文**：计划文件按「行首的已知标题」切小节（`src/main/agent/notes.ts`），正文里的 markdown 标题不再把目标截没；目标也不再只取第一行。
 - **脚本语法错误时的命令提取与审批**：词法器补上「引号没闭合」的判断（`src/main/agent/shell-lex.ts`），这种命令一律先问用户 —— 看不懂的命令不能当成没有风险。
+## 23. 2.72.0 落点：Excalidraw 画布
+
+.excalidraw 是 Excalidraw 的 JSON（{ type, elements, appState, files }）。不引 @excalidraw/excalidraw 包（体积大、自带整套 React 运行时），自实现「够用画布」。
+
+### 23.1 格式层（渲染层纯函数）
+
+- src/renderer/content/excalidraw/excalidraw-format.ts：解析/序列化/边界与编辑操作。
+- **只动改过的元素**：元素对象（raw）原样保留，编辑时替换 raw 里少数几何字段（x/y/text…），未知类型与未知字段（frame、embed、files…）照原样写回 —— 画布来回 Excalidraw 不丢数据。
+- 支持的几何：rectangle / ellipse / diamond / line / arrow / text / freedraw；其余类型跳过渲染但保留。
+- 判定：src/shared/files.ts 的 formatByName 认 .excalidraw，opensInEditor 对它返回 false（走预览而不是文本编辑器）。
+
+### 23.2 查看与编辑
+
+- src/renderer/content/excalidraw/ExcalidrawView.tsx：SVG 渲染 + 选择/矩形/椭圆/直线/箭头/文字六种工具；可拖动（存抓取偏移，落点不跳）、Delete 删除、双击文字编辑、ctrl+滚轮缩放、保存把序列化结果写回。
+- 预览标签：previewBranchOf 新增 excalidraw 分支，ContentLoader 新增可选 saveText(tabKey, text, revision)（WorkbenchShell 实现，只对本地文件条目），保存后把主进程返回的新 revision 记回，下次保存不用重新打开。
+- Obsidian：listVaultTreeAt 现在列 .md 与 .excalidraw 两类（VaultTree 的显示名对画布保留后缀）；NoteView 按路径后缀分流到画布视图，保存走既有 vault:write。
+
+### 23.3 保存通道
+
+- workspace:save-excalidraw（src/main/workspace/api.ts 的 saveWorkspaceExcalidraw）：只放行扩展名是 .excalidraw 的条目，内容必须是 { elements: [...] } 结构的 JSON，上限 2 MB；revision 校验与笔记同一条 writeLocalText 链路。主进程是信任边界，不做完整画布语义校验。
+- 远程文件只有「查看」没有保存：saveText 对远端条目直接拒绝，界面上明确提示。
+

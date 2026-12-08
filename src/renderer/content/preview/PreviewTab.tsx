@@ -11,6 +11,7 @@ import { errorText } from '../../workspace/store';
 import type { TabId } from '../../../shared/layout';
 import { CodeViewer } from './CodeViewer';
 import { useContentLoader, type LoadedDocument } from './loader';
+import { ExcalidrawView } from '../excalidraw/ExcalidrawView';
 import { OfficeExportBanner, OfficePromptCard } from './OfficePrompt';
 import { parsePreviewTabId } from './tab-id';
 import { t } from '../../app/i18n';
@@ -28,7 +29,16 @@ const SheetPreview = lazy(() =>
 /** 分流决策（纯函数）：按 DocumentContent.format 分流到各预览器。
  *  预览里的文本都是只读的（远端、资料）：本地文本文件走 note: 编辑标签，不进这里。 */
 export type PreviewBranch =
-  'html' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'pptx' | 'markdown' | 'text' | 'binary';
+  | 'html'
+  | 'pdf'
+  | 'image'
+  | 'docx'
+  | 'xlsx'
+  | 'pptx'
+  | 'excalidraw'
+  | 'markdown'
+  | 'text'
+  | 'binary';
 
 export function previewBranchOf(doc: LoadedDocument): PreviewBranch {
   const { format } = doc.content;
@@ -39,6 +49,7 @@ export function previewBranchOf(doc: LoadedDocument): PreviewBranch {
     format === 'docx' ||
     format === 'xlsx' ||
     format === 'pptx' ||
+    format === 'excalidraw' ||
     format === 'markdown' ||
     format === 'binary'
   )
@@ -252,6 +263,44 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
       {branch === 'image' && (
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {blobUrl && <img src={blobUrl} alt={content.title} className="max-w-full" />}
+        </div>
+      )}
+      {branch === 'excalidraw' && (
+        <div className="min-h-0 flex-1 bg-checker">
+          <ExcalidrawView
+            key={content.url ?? content.title}
+            filename={content.title}
+            text={content.text ?? ''}
+            readOnly={content.readOnly}
+            onSave={
+              loader.saveText
+                ? async (text) => {
+                    try {
+                      const next = await loader.saveText!(tabId, text, content.revision ?? '');
+                      // 保存后 revision 变了：不更新的话下一次保存会被当成外部修改拒绝。
+                      setDoc((current) =>
+                        current
+                          ? {
+                              ...current,
+                              content: { ...current.content, revision: next },
+                            }
+                          : current,
+                      );
+                      showToast({
+                        variant: 'success',
+                        title: t('excalidraw.saved', '画布已保存'),
+                      });
+                    } catch (cause) {
+                      showToast({
+                        variant: 'error',
+                        title: errorTitle.save,
+                        description: errorText(cause),
+                      });
+                    }
+                  }
+                : undefined
+            }
+          />
         </div>
       )}
       {(branch === 'docx' || branch === 'xlsx') &&

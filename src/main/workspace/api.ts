@@ -760,7 +760,7 @@ export async function readWorkspaceEntry(id: string): Promise<DocumentContent> {
   const format = localFileFormat(path);
   const stats = statSync(path);
   const version = `${stats.mtimeMs}-${stats.size}`;
-  if (format === 'markdown' || format === 'text') {
+  if (format === 'markdown' || format === 'text' || format === 'excalidraw') {
     const read = readLocalText(path, format);
     if (read.kind === 'binary') return { title: item.name, format: 'binary', revision: version };
     return {
@@ -807,6 +807,36 @@ export function saveWorkspaceNote(id: string, text: string, revision: string): s
   const path = entryLocalPath(item);
   const format = localFileFormat(path);
   if (format !== 'markdown' && format !== 'text') throw new Error('只有文本文件可以编辑');
+  const next = writeLocalText(path, text, revision);
+  if (!isAbsolute(id))
+    getDatabase()
+      .prepare('UPDATE workspace_entries SET updated_at=? WHERE id=?')
+      .run(new Date().toISOString(), id);
+  return next;
+}
+
+/** 画布 JSON 的体积上限：比笔记稍宽，画布元素一多体积涨得很快。 */
+const EXCALIDRAW_MAX_CHARS = 2 * 1024 * 1024;
+
+/**
+ * 保存 .excalidraw 画布：与笔记同一条文本覆写链路，但只放行画布文件，
+ * 且内容必须是结构完整的画布 JSON —— 别的扩展名和普通文本都进不来。
+ */
+export function saveWorkspaceExcalidraw(id: string, text: string, revision: string): string {
+  prepareStorage();
+  const item = entry(id);
+  if (item.kind !== 'file') throw new Error('只有文件可以保存画布');
+  const path = entryLocalPath(item);
+  if (localFileFormat(path) !== 'excalidraw') throw new Error('只有 .excalidraw 画布可以保存');
+  if (text.length > EXCALIDRAW_MAX_CHARS)
+    throw new Error('画布超过 ' + EXCALIDRAW_MAX_CHARS / 1024 / 1024 + ' MB，无法保存');
+  const parsed: unknown = JSON.parse(text);
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !Array.isArray((parsed as { elements?: unknown }).elements)
+  )
+    throw new Error('不是 Excalidraw 画布文件');
   const next = writeLocalText(path, text, revision);
   if (!isAbsolute(id))
     getDatabase()

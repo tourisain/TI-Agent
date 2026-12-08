@@ -16,6 +16,7 @@ import { dialogOverlay, dialogPanel } from '../../components/ui/motion';
 import { cn } from '../../lib/utils';
 import { t } from '../../app/i18n';
 import { remarkObsidian, splitFrontmatter, WIKI_LINK_SCHEME } from './obsidian-remark';
+import { ExcalidrawView } from '../excalidraw/ExcalidrawView';
 
 /** remark 插件的类型从 react-markdown 的 props 里取：unified 的类型不在仓库根的依赖里。 */
 type MarkdownPlugin = NonNullable<ComponentProps<typeof ReactMarkdown>['remarkPlugins']>[number];
@@ -131,6 +132,42 @@ export function NoteView({
         {t('vault.pickNote', '从左边选一篇笔记')}
       </div>
     );
+
+  if (path.toLowerCase().endsWith('.excalidraw')) {
+    const saveCanvas = async (value: string) => {
+      const api = vaultApi();
+      if (!api) throw new Error(t('vault.notWired', 'Vault 能力尚未接入'));
+      try {
+        await api.write(path, value);
+        setSaved(value);
+        showToast({ variant: 'success', title: t('excalidraw.saved', '画布已保存') });
+      } catch (cause) {
+        showToast({
+          variant: 'error',
+          title: errorTitle.save,
+          description: errorText(cause),
+        });
+        throw cause;
+      }
+    };
+    if (loading)
+      return (
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6 text-13 text-ink-3">
+          <LoaderCircle className="size-4 animate-spin" />
+          <span className="ml-2">{t('vault.opening', '正在打开…')}</span>
+        </div>
+      );
+    return (
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {error && (
+          <p role="alert" className="shrink-0 border-b border-line px-4 py-2 text-xs text-red">
+            {error}
+          </p>
+        )}
+        <ExcalidrawView filename={path} text={text} onSave={(value) => saveCanvas(value)} />
+      </section>
+    );
+  }
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

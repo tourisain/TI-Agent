@@ -128,7 +128,7 @@ export function writeNote(relPath: string, text: string): Promise<void> {
 }
 
 /**
- * 列出 Vault 下的 Markdown 笔记：相对路径、字节数、修改时间。
+ * 列出 Vault 下的 Markdown 笔记与 .excalidraw 画布：相对路径、字节数、修改时间。
  * 深度与条数有上限，超出时 truncated 为 true（清单不完整，界面要说明）。
  */
 export async function listVaultTreeAt(
@@ -161,7 +161,9 @@ export async function listVaultTreeAt(
         await walk(join(dir, name), prefix ? `${prefix}/${name}` : name, depth + 1);
         continue;
       }
-      if (!entry.isFile() || !name.toLowerCase().endsWith('.md')) continue;
+      const lowerName = name.toLowerCase();
+      if (!entry.isFile() || (!lowerName.endsWith('.md') && !lowerName.endsWith('.excalidraw')))
+        continue;
       let size = 0;
       let modified = 0;
       try {

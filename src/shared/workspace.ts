@@ -99,6 +99,8 @@ export interface WorkspaceApi {
   read(id: string): Promise<DocumentContent>;
   /** 原地覆写文本文件；revision 与磁盘不一致时拒绝。 */
   saveNote(id: string, text: string, revision: string): Promise<string>;
+  /** 保存 .excalidraw 画布 JSON；只放行画布文件，revision 与磁盘不一致时拒绝。 */
+  saveExcalidraw(id: string, text: string, revision: string): Promise<string>;
   /** 把新插入的本地图片存入 Markdown 文件同目录的 assets/，返回相对路径。 */
   saveNoteImage(id: string, name: string, bytes: Uint8Array): Promise<string>;
   /** 打开项目目录，main 验证项目身份并解析本地路径。 */

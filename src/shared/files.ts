@@ -4,7 +4,7 @@
 // 纯字符串/字节实现：renderer 也要用，不能引 node:path / Buffer。
 
 export type FileFormat =
-  'markdown' | 'text' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'pptx' | 'binary';
+  'markdown' | 'text' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'pptx' | 'excalidraw' | 'binary';
 
 /** 编辑上限（与 GitHub 网页端不再渲染的阈值同量级）：再大的文本交给外部编辑器更合适。 */
 export const TEXT_EDIT_MAX_BYTES = 1024 * 1024;
@@ -30,6 +30,8 @@ const byExtension: Record<string, FileFormat> = {
   '.docx': 'docx',
   '.xlsx': 'xlsx',
   '.pptx': 'pptx',
+  // 画布是 JSON 文本，但用户打开它总是想看画布而不是 JSON。
+  '.excalidraw': 'excalidraw',
   // svg 是文本，但用户打开它几乎总是想看图；图片插入与资源协议也按图片处理。
   ...Object.fromEntries(Object.keys(imageMime).map((ext) => [ext, 'image' as const])),
 };

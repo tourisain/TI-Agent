@@ -287,6 +287,18 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
     };
     return {
       loadDocument,
+      saveText: async (tabKey, text, revision) => {
+        const target = parsePreviewTabId(tabKey);
+        if (!target) throw new Error(t('excalidraw.invalidTab', '无效的预览标签'));
+        const entry = useWorkspaceStore
+          .getState()
+          .workspace.entries.find((item) => item.id === target.entryId);
+        // 远端文件不在条目树里：远端预览是只读的。
+        if (!entry || entry.kind !== 'file')
+          throw new Error(t('excalidraw.remoteReadOnly', '远端画布只能查看，不能保存'));
+        const next = await window.tiAgent!.workspace.saveExcalidraw(entry.id, text, revision);
+        return next;
+      },
       openLink: (url) => {
         const open = () =>
           void window.tiAgent?.workspace.openExternalLink(url).catch((cause: unknown) =>

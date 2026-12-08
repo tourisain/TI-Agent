@@ -12,6 +12,7 @@ import {
   workspaceFilePath,
   readWorkspaceEntry,
   saveWorkspaceNote,
+  saveWorkspaceExcalidraw,
   saveNoteImage,
 } from './api';
 import { projectGitStatus } from './git-status';
@@ -224,6 +225,13 @@ export function registerWorkspaceIpc(
   handle('read', (id) => readWorkspaceEntry(workspaceEntryIdSchema.parse(id)));
   handle('save-note', (id, text, revision) =>
     saveWorkspaceNote(
+      workspaceEntryIdSchema.parse(id),
+      z.string().max(2_000_000).parse(text),
+      z.string().length(64).parse(revision),
+    ),
+  );
+  handle('save-excalidraw', (id, text, revision) =>
+    saveWorkspaceExcalidraw(
       workspaceEntryIdSchema.parse(id),
       z.string().max(2_000_000).parse(text),
       z.string().length(64).parse(revision),

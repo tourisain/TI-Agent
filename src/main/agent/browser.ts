@@ -144,7 +144,12 @@ function ensureWindow(): BrowserWindow {
     view = null;
   });
   void window.loadFile(join(__dirname, '../renderer/browser.html'));
-  view.webContents.on('did-navigate', publishState);
+  // 导航会丢注入样式：insertCSS 的句柄在页面换掉后也不再生效，先清掉，
+  // 否则下一次 setAgentGlow(true) 会以为光还在而不注入。
+  view.webContents.on('did-navigate', () => {
+    glowKey = null;
+    publishState();
+  });
   view.webContents.on('page-title-updated', publishState);
   // 捏合缩放与 ctrl+滚轮：Chromium 在 Electron 里不替子视图做这件事。
   view.webContents.on('input-event', (event, input) => {

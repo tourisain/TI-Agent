@@ -23,6 +23,8 @@ export interface ContentLoader {
   loadDocument(tabKey: TabId): Promise<LoadedDocument>;
   /** 文档内链接分流：交主进程走系统浏览器。 */
   openLink(url: string): void;
+  /** 保存 .excalidraw 画布（只对可写来源实现）；返回新 revision，下次保存要用它。 */
+  saveText?(tabKey: TabId, text: string, revision: string): Promise<string>;
   /** pptx 导出完成通知（如刷新目录树）；文档重读由 PreviewTab 自理。 */
   onExported?(tabKey: TabId): void;
 }

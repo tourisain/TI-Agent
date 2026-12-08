@@ -28,6 +28,8 @@ export const workspace = {
   read: (id: string) => invoke('workspace:read', id),
   saveNote: (id: string, text: string, revision: string) =>
     invoke('workspace:save-note', id, text, revision),
+  saveExcalidraw: (id: string, text: string, revision: string) =>
+    invoke('workspace:save-excalidraw', id, text, revision) as Promise<string>,
   saveNoteImage: (id: string, name: string, bytes: Uint8Array) =>
     invoke('workspace:save-note-image', id, name, bytes) as Promise<string>,
   openProjectDirectory: (id: string, target: 'vscode' | 'explorer') =>

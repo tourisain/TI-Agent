@@ -64,15 +64,20 @@ describe('Vault 路径安全', () => {
 });
 
 describe('笔记清单', () => {
-  it('只列 .md，跳过 Obsidian 与 git 的目录', async () => {
+  it('只列 .md 与 .excalidraw，跳过 Obsidian 与 git 的目录', async () => {
     writeFileSync(join(root, 'a.md'), 'a');
     writeFileSync(join(root, 'b.txt'), 'b');
+    writeFileSync(join(root, 'sheet.excalidraw'), JSON.stringify({ elements: [] }));
     mkdirSync(join(root, '.obsidian'), { recursive: true });
     writeFileSync(join(root, '.obsidian', 'c.md'), 'c');
+    writeFileSync(join(root, '.obsidian', 'c.excalidraw'), '{}');
     mkdirSync(join(root, 'sub'), { recursive: true });
     writeFileSync(join(root, 'sub', 'd.md'), 'd');
     const tree = await listVaultTreeAt(root);
-    expect(tree.notes.map((note) => note.path)).toEqual(['a.md', 'sub/d.md']);
+    expect(tree.notes.map((note) => note.path)).toEqual(
+      expect.arrayContaining(['a.md', 'sub/d.md', 'sheet.excalidraw']),
+    );
+    expect(tree.notes).toHaveLength(3);
     expect(tree.truncated).toBe(false);
   });
 
