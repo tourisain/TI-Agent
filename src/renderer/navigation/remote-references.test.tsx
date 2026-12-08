@@ -60,6 +60,29 @@ it('没有远程项目时不请求', async () => {
   expect(references.remoteReferences).not.toHaveBeenCalled();
 });
 
+it('切换项目时上一个项目的候选立刻消失（新索引还没回来也不显示）', async () => {
+  await render('p-one');
+  expect(container.textContent).toBe('src/a.ts,README.md');
+  let release: (items: { key: string; title: string }[]) => void = () => {};
+  references.remoteReferences.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  await act(async () => root.render(<Probe projectId="p-two" />));
+  expect(container.textContent).toBe('');
+  await act(async () => release([{ key: '/home/u/other/b.md', title: 'b.md' }]));
+  expect(container.textContent).toBe('b.md');
+});
+
+it('新项目索引失败时也不残留上一个项目的候选', async () => {
+  await render('p-one');
+  references.remoteReferences.mockRejectedValue(new Error('连接失败'));
+  await render('p-bad');
+  expect(container.textContent).toBe('');
+});
+
 it('索引失败时给出空候选且不抛错', async () => {
   references.remoteReferences.mockRejectedValue(new Error('连接失败'));
   await render('p-failed');

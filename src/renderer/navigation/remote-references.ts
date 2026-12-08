@@ -13,6 +13,8 @@ export interface RemoteReference {
 const pending = new Map<string, Promise<RemoteReference[]>>();
 const loaded = new Map<string, RemoteReference[]>();
 const noLocalFiles: WorkspaceEntry[] = [];
+/** 空候选的稳定引用：每次渲染给同一个数组，订阅方不会因为新数组白跑一遍。 */
+const noRemoteReferences: RemoteReference[] = [];
 /** 已经提示过的目录：同一处失败不反复弹。 */
 const failedCwd = new Set<string>();
 
@@ -81,17 +83,21 @@ export function useLocalReferences(cwd: string | null): WorkspaceEntry[] {
 }
 
 export function useRemoteReferences(projectId: string | null): RemoteReference[] {
-  const [entries, setEntries] = useState<RemoteReference[]>([]);
+  // 候选带归属项目：切到另一个远端项目（或新索引还没回来/失败）时，
+  // 上一个项目的文件绝不能被当成这个项目的候选列出来。
+  const [result, setResult] = useState<{ projectId: string; entries: RemoteReference[] } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!projectId) {
       // 传同一个空数组回去，避免每次渲染都触发一次状态更新。
-      setEntries((prev) => (prev.length ? [] : prev));
+      setResult((prev) => (prev === null ? prev : null));
       return;
     }
     const cached = loaded.get(projectId);
     if (cached) {
-      setEntries(cached);
+      setResult({ projectId, entries: cached });
       return;
     }
     const workspace = window.tiAgent?.workspace;
@@ -102,11 +108,12 @@ export function useRemoteReferences(projectId: string | null): RemoteReference[]
     void request.then(
       (items) => {
         loaded.set(projectId, items);
-        if (live) setEntries(items);
+        if (live) setResult({ projectId, entries: items });
       },
       () => {
         // 索引只是便利：失败时留空，不打扰用户。
         pending.delete(projectId);
+        if (live) setResult({ projectId, entries: [] });
       },
     );
     return () => {
@@ -114,5 +121,5 @@ export function useRemoteReferences(projectId: string | null): RemoteReference[]
     };
   }, [projectId]);
 
-  return entries;
+  return result?.projectId === projectId ? result.entries : noRemoteReferences;
 }
