@@ -1109,3 +1109,24 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 - 归类顺序有意义：并发的认证失败（`Too many authentication failures`）算 auth，不能落到 sessions。
 - 磁盘满与会话上限是「连上之后」的问题，说明后附 stderr 第一行，便于定位。
 - `remoteDiskFreeKb` 走 `df -Pk ~`，`probeConnection` 在连上后立刻查一次，低于 `REMOTE_DISK_WARN_KB`（512 MB）就在结果里提醒。**并发连接无法在连接前检查**（要连上才看得见），所以只做失败时的归类归因。
+
+## 28. 2.76.0 落点：定时任务从「能跑」到「可管」
+
+### 28.1 契约（`src/shared/tasks.ts`）
+
+`TaskItem` 增加 `lastSessionId` 与 `runs`（最近 5 条 `{ at, ok, error, sessionId }`）。`TasksApi` 增加 `rename(id, name)` 与 `runNow(id)`。
+
+- 两个新字段在 `taskSchema` 里带 `.default()`：老数据没有它们，升级后照样读得出来，不会因为「字段缺失」把已有任务丢掉。
+- `finishTaskRun` 的 `sessionId` 是可选参数：既有调用点不必都改签名。
+
+### 28.2 存储与调度（`src/main/tasks/store.ts`、`scheduler.ts`）
+
+- `listTasks()` 按 id 去重（后写的胜）：库里真有重复时界面会画两张一样的卡片，这层保证不出现。
+- `renameTask()` 只改名字，调度、提示词、运行记录、下次执行时间都不动 —— 改名不该重排任务。
+- `finishTaskRun()` 在新的在前的位置插一条记录并裁到 5 条，同时写 `lastSessionId`。
+- `runTaskNow()` 复用调度器的 `running` 集合：同一任务不会并发跑两遍，重复点击会被明确拒绝。
+- 失败才弹系统提醒（`systemNotifyToast`），成功安静留在会话里。
+
+### 28.3 界面（`src/renderer/features/tasks/TasksView.tsx`）
+
+卡片新增「立即运行」「查看结果」两个图标按钮；点任务名就地改名（Enter 提交、Esc 取消）；底部显示最近 3 次执行的 ✓/✗。查看结果走既有的 `useNavigationStore.openChat(sessionId, projectId)`，不新造导航通道。

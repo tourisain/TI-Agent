@@ -19,6 +19,15 @@ const scheduleSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+const RUN_HISTORY_MAX = 5;
+
+const runSchema = z.object({
+  at: z.string(),
+  ok: z.boolean(),
+  error: z.string().nullable(),
+  sessionId: z.string().nullable().default(null),
+});
+
 const taskSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -29,6 +38,9 @@ const taskSchema = z.object({
   lastRunAt: z.string().nullable(),
   nextRunAt: z.string().nullable(),
   lastError: z.string().nullable(),
+  // 老数据没有这两个字段：给默认值，别因为升级打不开已有任务。
+  lastSessionId: z.string().nullable().default(null),
+  runs: z.array(runSchema).max(RUN_HISTORY_MAX).default([]),
 });
 
 const saveSchema = z.object({
@@ -50,12 +62,13 @@ export function listTasks(): TaskItem[] {
     return [];
   }
   if (!Array.isArray(parsed)) return [];
-  const tasks: TaskItem[] = [];
+  // 同 id 只留最后一条：历史数据里若出现重复，界面上会画成两张一样的卡片。
+  const byId = new Map<string, TaskItem>();
   for (const item of parsed) {
     const result = taskSchema.safeParse(item);
-    if (result.success) tasks.push(result.data);
+    if (result.success) byId.set(result.data.id, result.data);
   }
-  return tasks;
+  return [...byId.values()];
 }
 
 function writeTasks(tasks: TaskItem[]): void {
@@ -88,6 +101,8 @@ export function saveTask(input: unknown): TaskItem {
     // 调度改了就得重排：停用的任务没有下次执行时间。
     nextRunAt: (current?.enabled ?? true) ? toIso(nextRunAt(parsed.schedule, new Date())) : null,
     lastError: current?.lastError ?? null,
+    lastSessionId: current?.lastSessionId ?? null,
+    runs: current?.runs ?? [],
   };
   if (index >= 0) tasks[index] = task;
   else tasks.push(task);
@@ -114,20 +129,46 @@ export function setTaskEnabled(id: string, enabled: boolean): TaskItem {
   return task;
 }
 
-/** 调度器回写一次执行的结果：记下执行时间并排下一次；一次任务没有下一次，跑完即停用。 */
-export function finishTaskRun(id: string, result: { at: Date; error: string | null }): void {
+/** 只改名：调度、提示词、运行记录都不动。 */
+export function renameTask(id: string, name: string): TaskItem {
+  const trimmed = name.trim().slice(0, 120);
+  if (!trimmed) throw new Error('请输入任务名称');
+  const tasks = listTasks();
+  const index = tasks.findIndex((task) => task.id === id);
+  if (index < 0) throw new Error('任务不存在');
+  const task: TaskItem = { ...tasks[index]!, name: trimmed };
+  tasks[index] = task;
+  writeTasks(tasks);
+  return task;
+}
+
+/**
+ * 调度器回写一次执行的结果：记下执行时间、留一条运行记录并排下一次；
+ * 一次任务没有下一次，跑完即停用。
+ */
+export function finishTaskRun(
+  id: string,
+  result: { at: Date; error: string | null; sessionId?: string | null },
+): void {
   const tasks = listTasks();
   const index = tasks.findIndex((task) => task.id === id);
   if (index < 0) return;
   const current = tasks[index]!;
   const next = advanceAfterRun(current.schedule, result.at);
   const enabled = current.enabled && next !== null;
+  const at = result.at.toISOString();
   tasks[index] = {
     ...current,
     enabled,
-    lastRunAt: result.at.toISOString(),
+    lastRunAt: at,
     nextRunAt: enabled ? toIso(next) : null,
     lastError: result.error,
+    lastSessionId: result.sessionId ?? null,
+    // 新的在前，超出上限的旧记录丢掉。
+    runs: [
+      { at, ok: result.error === null, error: result.error, sessionId: result.sessionId ?? null },
+      ...current.runs,
+    ].slice(0, RUN_HISTORY_MAX),
   };
   writeTasks(tasks);
 }

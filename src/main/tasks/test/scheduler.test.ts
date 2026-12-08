@@ -43,6 +43,8 @@ function task(patch: Partial<TaskItem>): TaskItem {
     lastRunAt: null,
     nextRunAt: null,
     lastError: null,
+    lastSessionId: null,
+    runs: [],
     ...patch,
   };
 }

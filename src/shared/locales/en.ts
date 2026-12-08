@@ -1407,6 +1407,11 @@ export const en: Record<string, string> = {
   'auto.bfc0af56': '⋯ {{0}} unchanged lines (click to expand all)',
   'auto.b50446cd': 'Once · {{0}}',
   'auto.9a53515b': 'The last run failed: {{0}}',
+  'tasks.openResult': 'Open result',
+  'tasks.rename': 'Rename',
+  'tasks.runHistory': 'Recent runs: {{0}}',
+  'tasks.runNow': 'Run now',
+  'tasks.runNowTask': 'Run {{0}} now',
   'auto.77783695': 'Next {{0}}',
   'auto.ad302ea3':
     "The connection to {{0}} dropped and is reconnecting; commands still running on the remote host aren't affected",

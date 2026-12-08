@@ -1,5 +1,14 @@
 /** 定时任务：到点后应用自己建一条会话，把提示词交给模型执行。 */
 
+/** 一次执行的留档：只留最近几次，用来判断「上次到底成没成、结果在哪」。 */
+export interface TaskRunRecord {
+  readonly at: string;
+  readonly ok: boolean;
+  readonly error: string | null;
+  /** 这次执行创建的会话；点一下就能打开结果。 */
+  readonly sessionId: string | null;
+}
+
 const MINUTE_MS = 60_000;
 
 /** 调度方式：一次指定时刻、每天某时刻，或每隔一段时间。 */
@@ -21,6 +30,10 @@ export interface TaskItem {
   readonly nextRunAt: string | null;
   /** 上次执行的失败原因；成功时为 null。 */
   readonly lastError: string | null;
+  /** 上次执行创建的会话；没跑过为 null。 */
+  readonly lastSessionId: string | null;
+  /** 最近几次执行（新的在前，最多 5 条）。 */
+  readonly runs: readonly TaskRunRecord[];
 }
 
 export interface TaskSaveInput {
@@ -37,6 +50,10 @@ export interface TasksApi {
   save(input: TaskSaveInput): Promise<TaskItem>;
   remove(id: string): Promise<void>;
   setEnabled(id: string, enabled: boolean): Promise<TaskItem>;
+  /** 只改名，不动调度与提示词。 */
+  rename(id: string, name: string): Promise<TaskItem>;
+  /** 立刻跑一次：不受调度与启用状态限制，同一任务不会并发跑两遍。 */
+  runNow(id: string): Promise<void>;
   /** 任务列表变化（含后台定时任务跑完）：界面据此刷新上次/下次执行时间。 */
   onChanged(listener: () => void): () => void;
 }

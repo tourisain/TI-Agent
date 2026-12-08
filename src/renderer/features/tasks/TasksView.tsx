@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import type { TaskItem } from '../../../shared/api';
 import { TimetableView } from '../timetable';
 import { Button } from '../../components/ui/button';
 import { DesktopOnlyNotice } from '../../components/ui/desktop-only-notice';
 import { Switch } from '../../components/ui/beautifului/atoms/Switch';
 import { cn } from '../../lib/utils';
+import { useNavigationStore } from '../../navigation/view';
 import { errorText, useWorkspaceStore } from '../../workspace/store';
 import { errorTitle, showToast } from '../../app/toasts';
 import { TaskDialog } from './TaskDialog';
@@ -42,6 +43,9 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<TaskItem | null>(null);
   const [creating, setCreating] = useState(false);
+  // 立即运行要挡住重复点击：一轮模型回答可能要跑很久。
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -75,6 +79,32 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
       await refresh();
     } catch (reason) {
       showToast({ variant: 'error', title: errorTitle.delete, description: errorText(reason) });
+    }
+  };
+
+  const runNow = async (task: TaskItem) => {
+    setRunningId(task.id);
+    try {
+      await api.runNow(task.id);
+    } catch (reason) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(reason) });
+    } finally {
+      setRunningId(null);
+      await refresh();
+    }
+  };
+
+  const submitRename = async () => {
+    const pending = renaming;
+    if (!pending) return;
+    const name = pending.value.trim();
+    setRenaming(null);
+    if (!name) return;
+    try {
+      await api.rename(pending.id, name);
+      await refresh();
+    } catch (reason) {
+      showToast({ variant: 'error', title: errorTitle.save, description: errorText(reason) });
     }
   };
 
@@ -139,9 +169,39 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
             {tasks.map((task) => (
               <li className="grid gap-1 rounded-card border border-line px-3 py-2" key={task.id}>
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-13 font-medium text-ink">
-                    {task.name}
-                  </span>
+                  {renaming?.id === task.id ? (
+                    <input
+                      aria-label={t('tasks.rename', '重命名')}
+                      autoFocus
+                      className="min-w-0 flex-1 rounded border border-line bg-surface px-1.5 py-0.5 text-13 text-ink"
+                      onBlur={() => setRenaming(null)}
+                      onChange={(event) => setRenaming({ id: task.id, value: event.target.value })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') void submitRename();
+                        if (event.key === 'Escape') setRenaming(null);
+                      }}
+                      value={renaming.value}
+                    />
+                  ) : (
+                    <button
+                      className="min-w-0 flex-1 truncate text-left text-13 font-medium text-ink hover:underline"
+                      onClick={() => setRenaming({ id: task.id, value: task.name })}
+                      title={t('tasks.rename', '重命名')}
+                      type="button"
+                    >
+                      {task.name}
+                    </button>
+                  )}
+                  <Button
+                    aria-label={t('tasks.runNowTask', '立即运行 {{0}}', { 0: task.name })}
+                    disabled={runningId === task.id}
+                    onClick={() => void runNow(task)}
+                    size="icon-xs"
+                    title={t('tasks.runNow', '立即运行')}
+                    variant="ghost"
+                  >
+                    <Play />
+                  </Button>
                   <Switch
                     checked={task.enabled}
                     label={t('auto.fc8feec0', '启用 {{0}}', { 0: task.name })}
@@ -165,6 +225,19 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                   >
                     <Trash2 />
                   </Button>
+                  {task.lastSessionId ? (
+                    <Button
+                      aria-label={t('tasks.openResult', '查看结果')}
+                      onClick={() =>
+                        useNavigationStore.getState().openChat(task.lastSessionId!, task.projectId)
+                      }
+                      size="icon-xs"
+                      title={t('tasks.openResult', '查看结果')}
+                      variant="ghost"
+                    >
+                      <ExternalLink />
+                    </Button>
+                  ) : null}
                 </div>
                 <p className="text-2xs text-ink-3">
                   {[
@@ -182,6 +255,16 @@ function DesktopTasksView({ onOpenTodo }: { onOpenTodo?: (todoId: string) => voi
                 {task.lastError ? (
                   <p className="text-2xs text-red">
                     {t('auto.9a53515b', '上次执行失败：{{0}}', { 0: task.lastError })}
+                  </p>
+                ) : null}
+                {task.runs.length ? (
+                  <p className="text-2xs text-ink-3">
+                    {t('tasks.runHistory', '最近执行：{{0}}', {
+                      0: task.runs
+                        .slice(0, 3)
+                        .map((run) => `${formatMoment(run.at)} ${run.ok ? '✓' : '✗'}`)
+                        .join(' · '),
+                    })}
                   </p>
                 ) : null}
               </li>
