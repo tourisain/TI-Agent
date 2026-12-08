@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Folder } from 'lucide-react';
 import type { WorkbenchLayout } from '../../../../shared/layout';
+import type { RuntimeStatus } from '../../../../shared/runtimes';
 import { Button } from '../../../components/ui/button';
 import { SectionHeader } from '../SectionHeader';
 import { SettingRow } from '../SettingRow';
 import { SettingsGroup } from '../SettingsGroup';
 import { errorText, useWorkspaceStore } from '../../../workspace/store';
 import { errorTitle, showToast } from '../../../app/toasts';
+import { cn } from '../../../lib/utils';
 import { t } from '../../../app/i18n';
 
 /** 重置后的默认布局：单组空标签（workbench 的 createDefaultLayout 同构）。 */
@@ -28,6 +30,25 @@ export function WorkspaceSection() {
   const directory = useWorkspaceStore((state) => state.workspace.directory);
   const [busy, setBusy] = useState(false);
   const [resetConfirm, setResetConfirm] = useState(false);
+  // 运行时检测结果：null = 还没检测过；空数组 = 检测中。
+  const [runtimes, setRuntimes] = useState<RuntimeStatus[] | null>(null);
+  const [probing, setProbing] = useState(false);
+
+  const probeRuntimes = async () => {
+    if (!window.tiAgent || probing) return;
+    setProbing(true);
+    try {
+      setRuntimes(await window.tiAgent.runtimes.probe());
+    } catch (cause) {
+      showToast({
+        variant: 'error',
+        title: t('runtimes.failed', '检测运行时失败'),
+        description: errorText(cause),
+      });
+    } finally {
+      setProbing(false);
+    }
+  };
 
   const chooseDirectory = () => {
     void window.tiAgent?.workspace
@@ -106,6 +127,49 @@ export function WorkspaceSection() {
             )}
           </div>
         </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingRow
+          settingId="dev-runtimes"
+          title={t('runtimes.title', '开发运行时')}
+          description={t(
+            'runtimes.description',
+            '检测本机的 Python、Node.js、Java 与 Go。只读取版本号，不改任何环境。',
+          )}
+        >
+          <Button
+            disabled={probing || !window.tiAgent}
+            onClick={() => void probeRuntimes()}
+            size="sm"
+            variant="secondary"
+          >
+            {probing ? t('runtimes.probing', '检测中…') : t('runtimes.probe', '检测')}
+          </Button>
+        </SettingRow>
+        {runtimes?.map((runtime) => (
+          <div
+            className="flex items-start justify-between gap-3 border-t border-line px-4 py-2.5"
+            key={runtime.id}
+          >
+            <div className="min-w-0">
+              <p className="text-13 text-ink">{runtime.name}</p>
+              {/* 没装或跑不起来时直接给下一步：只报「没装」等于把问题丢回给用户。 */}
+              {runtime.hint && (
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-3">{runtime.hint}</p>
+              )}
+            </div>
+            <span
+              className={cn(
+                'shrink-0 font-mono text-xs',
+                runtime.found ? 'text-ink-2' : 'text-ink-3',
+              )}
+            >
+              {runtime.found
+                ? (runtime.version ?? t('runtimes.noVersion', '已安装'))
+                : t('runtimes.missing', '未检测到')}
+            </span>
+          </div>
+        ))}
       </SettingsGroup>
     </div>
   );

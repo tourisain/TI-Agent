@@ -1066,3 +1066,17 @@ docker run --rm -v "$PWD/dist-linux:/app/dist" ti-agent-linux
 ### 24.5 安装与卸载
 
 - 卸载段执行完打开 https://tiagent.net；静默卸载（/S）不弹浏览器。
+
+## 25. 2.74.0 落点：副屏截图与开发运行时
+
+### 25.1 截图覆盖层跟随鼠标所在的显示器
+
+- 原先 `captureScreen()` 固定 `getPrimaryDisplay()`：用户在副屏点截图，覆盖层出现在主屏，看到的是"一块没变化的屏幕"，判定功能没反应。2.73.0 修了压暗层，这一条修位置。
+- 现在用 `getDisplayNearestPoint(getCursorScreenPoint())`：点在哪个屏幕就在哪个屏幕框选。
+
+### 25.2 开发运行时检测（`src/main/runtimes.ts`）
+
+- 每秒都不该让用户等：4 个检测并发跑，单条 4 秒上限，`python` 失败再试 `python3`（Windows 上 python 常被 Store 别名占着）。
+- 版本解析是纯函数 `parseRuntimeVersion`：python 的 `Python 3.12.1`、node 的 `v24.22.1`、java 写 stderr 的 `openjdk version "21.0.1"`、go 的 `go version go1.22.1 windows/amd64` 各自格式，5 条测试钉住。
+- 三态而不是两态：**没装**（给安装指引）/ **装了但认不出版本**（同名程序占位）/ **装了**。把「认不出版本」谎报成「没装」会让用户白装一遍。
+- 只读：固定参数子进程，不写文件、不改 PATH（与 `env-probe.ts` 同一原则，那个给模型看自由文本，这个给设置页看结构化结果）。

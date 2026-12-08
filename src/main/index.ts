@@ -69,6 +69,7 @@ import { registerScreenRegionIpc } from './agent/screen-region';
 import { registerVaultIpc } from './agent/vault';
 import { registerProjectMemoryIpc } from './agent/project-memory';
 import { registerPromptIpc } from './agent/prompt-optimize';
+import { registerRuntimeIpc } from './runtimes';
 import { applyPythonEnvironment } from './python';
 import {
   applyTheme,
@@ -324,6 +325,7 @@ app
     registerVaultIpc();
     registerProjectMemoryIpc();
     registerPromptIpc();
+    registerRuntimeIpc();
     initializeNotifications();
     // 回收未被任何会话引用的内联图片（上次运行遗留的草稿图片等）。
     // 不 await：这里要把全部历史会话文件读一遍，放在启动关键路径上会把白屏拉长。

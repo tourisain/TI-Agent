@@ -44,6 +44,7 @@ import type { ScreenRegionApi } from './screen-region';
 import type { VaultApi } from './layout';
 import type { ProjectMemoryApi } from './project-memory';
 import type { PromptApi } from './prompt';
+import type { RuntimeApi } from './runtimes';
 import type { VoiceApi } from './voice';
 import type { WindowApi } from './window';
 import type { WorkspaceApi } from './workspace';
@@ -69,6 +70,8 @@ export interface TiAgentApi {
   readonly llm: LlmApi;
   readonly chat: ChatApi;
   readonly media: MediaApi;
+  /** 本地开发运行时检测（Python / Node.js / Java / Go）。 */
+  readonly runtimes: RuntimeApi;
   /** 语音输入：录音转写。 */
   readonly voice: VoiceApi;
   readonly tasks: TasksApi;

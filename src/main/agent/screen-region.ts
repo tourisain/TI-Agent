@@ -80,7 +80,9 @@ async function captureScreen(): Promise<{
   height: number;
   display: Electron.Display;
 } | null> {
-  const display = electronScreen.getPrimaryDisplay();
+  // 用光标所在的显示器：焦点在副屏上点截图，覆盖层却出现在主屏时，
+  // 用户看到的是一块"没变化的屏幕"，会判定功能没反应。
+  const display = electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint());
   const bounds = display.bounds;
   const sources = await desktopCapturer.getSources({
     types: ['screen'],
