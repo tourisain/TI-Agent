@@ -26,6 +26,7 @@ import { ChatMarkdown } from './markdown';
 import { ReplyCommentLayer } from './reply-comment';
 import { ensureChatMediaPreview, getChatMediaPreview } from './media';
 import { TurnChangesCard } from './TurnChangesCard';
+import { CompactionProgress } from './CompactionProgress';
 import { t } from '../../app/i18n';
 
 // 使用 Streamdown 默认淡入时长与积压上限；中文按字符渐显，不额外延迟真实数据。
@@ -415,16 +416,12 @@ function ExtensionMessage({ content, customType }: { content: string; customType
   );
 }
 
-function CompactionDivider({ pending }: { pending?: boolean }) {
+function CompactionDivider() {
   return (
     <div className="my-6 flex items-center gap-3 text-xs text-ink-3" role="status">
       <span className="h-px flex-1 bg-line" />
       <Archive aria-hidden className="size-3.5 shrink-0" />
-      {pending ? (
-        <Shimmer>{t('auto.97ac8003', '正在压缩上下文')}</Shimmer>
-      ) : (
-        <span>{t('auto.72a4f362', '上下文已自动压缩')}</span>
-      )}
+      <span>{t('auto.72a4f362', '上下文已自动压缩')}</span>
       <span className="h-px flex-1 bg-line" />
     </div>
   );
@@ -582,7 +579,8 @@ export const ChatThread = memo(function ChatThread({
               />
             ),
           )}
-          {chat.compacting && <CompactionDivider pending />}
+          {/* 压缩进度：一行提示，压完即消失（主进程清空进度）。 */}
+          {chat.compactionProgress && <CompactionProgress view={chat.compactionProgress} />}
         </div>
       </div>
       {!atBottom && messages.length > 0 && (

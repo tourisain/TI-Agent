@@ -1,5 +1,6 @@
 import { app, ipcMain, type WebContents } from 'electron';
 import { spawn, type IPty } from 'node-pty';
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { locateSsh, shellQuote } from '../remotes/transport';
 import { COMMAND_BRIDGE } from '../agent/commands';
 import { domainBridge } from '../agent';
 import { MINGIT_BYTES, bundledBash, installMinGit, mingitBash } from './mingit';
+import { changeDirectoryCommand, pickReusable } from './reuse';
 import type {
   BashInstallSnapshot,
   BashStatus,
@@ -124,6 +126,10 @@ const sessions = new Map<
     owner: WebContents;
     pty: IPty;
     snapshot: TerminalSession;
+    /** shell 当前的目录：复用时按它决定要不要改目录。 */
+    cwd: string;
+    /** 最后一次有动静的时刻：用来判断会话是不是空闲。 */
+    lastActivity: number;
     /** rcfile 临时目录随会话回收。 */
     cleanup: () => void;
   }
@@ -160,8 +166,137 @@ function writeRcfile(): { path: string; cleanup: () => void } {
   return { path, cleanup: () => rmSync(directory, { force: true, recursive: true }) };
 }
 
+/**
+ * 起一个终端会话：本地用 Git Bash，远程用 ssh 申请远端 PTY。
+ *
+ * cwd 是 shell 一开始待着的目录：复用旧会话时只改目录，不新开窗口。
+ */
+async function spawnTerminal(
+  owner: WebContents,
+  id: string,
+  projectId: string,
+  location: ReturnType<typeof projectLocation>,
+  cwd: string,
+): Promise<TerminalSession> {
+  let pty: IPty;
+  let title: string;
+  let cleanup = () => {};
+  if (location.kind === 'remote') {
+    // 远程终端：本地 ssh -tt 申请远端 PTY，远端不需要部署 node-pty。
+    // 这里刻意不加 BatchMode：交互终端可以让 ssh 自己问密码或询问主机指纹。
+    const connection = remoteById(location.remoteId);
+    const sshArgs = [
+      '-tt',
+      '-o',
+      `ConnectTimeout=${SSH_CONNECT_TIMEOUT_SECONDS}`,
+      ...(connection.port ? ['-p', String(connection.port)] : []),
+      ...(connection.keyPath ? ['-i', connection.keyPath] : []),
+      connection.host,
+      `cd ${shellQuote(cwd)} && exec bash -li`,
+    ];
+    pty = spawn(locateSsh(), sshArgs, {
+      name: 'xterm-256color',
+      cwd: app.getPath('home'),
+      cols: 80,
+      rows: 24,
+      ...(process.platform === 'win32' ? { useConptyDll: true } : {}),
+      env: { ...process.env, TERM: 'xterm-256color' },
+    });
+    title = connection.label;
+  } else {
+    const bash = locateBash();
+    const bridge = await domainBridge();
+    const rcfile = writeRcfile();
+    cleanup = rcfile.cleanup;
+    try {
+      pty = spawn(bash, ['--rcfile', rcfile.path, '-i'], {
+        name: 'xterm-256color',
+        cwd,
+        cols: 80,
+        rows: 24,
+        // 与 VS Code 默认一致，使用随包分发的 ConPTY，避免系统版本的关闭竞态。
+        ...(process.platform === 'win32' ? { useConptyDll: true } : {}),
+        env: {
+          ...process.env,
+          TERM: 'xterm-256color',
+          // 对齐 Git Bash 快捷方式的行为（登录 shell 由 profile 处理 MSYSTEM）。
+          ...(process.platform === 'win32' ? { MSYSTEM: 'MINGW64' } : {}),
+          TI_AGENT_COMMAND_URL: bridge.url,
+          TI_AGENT_COMMAND_TOKEN: bridge.token,
+        },
+      });
+    } catch (error) {
+      cleanup();
+      throw error;
+    }
+    title = process.platform === 'darwin' ? 'Bash' : 'Git Bash';
+  }
+  const snapshot: TerminalSession = { id, title, buffer: '', sequence: 0, exitCode: null };
+  const session = {
+    projectId,
+    owner,
+    pty,
+    snapshot,
+    cwd,
+    lastActivity: Date.now(),
+    cleanup,
+  };
+  sessions.set(id, session);
+  const send = (event: TerminalEvent) => {
+    if (sessions.get(id) === session && !owner.isDestroyed()) owner.send('terminal:event', event);
+  };
+  // ConPTY 高吞吐时每个小块一条 IPC，主进程回放缓冲与渲染端都要逐块拼接；
+  // 8ms 合并成批：对交互延迟无感，IPC 频率与重复拼接都降一个数量级以上。
+  let pendingData = '';
+  let dataFlushTimer: ReturnType<typeof setTimeout> | undefined;
+  const flushData = () => {
+    dataFlushTimer = undefined;
+    if (!pendingData) return;
+    const data = pendingData;
+    pendingData = '';
+    snapshot.buffer = (snapshot.buffer + data).slice(-BUFFER_LIMIT);
+    send({
+      type: 'data',
+      projectId: session.projectId,
+      id,
+      sequence: ++snapshot.sequence,
+      data,
+    });
+  };
+  pty.onData((data) => {
+    session.lastActivity = Date.now();
+    pendingData += data;
+    if (dataFlushTimer === undefined) dataFlushTimer = setTimeout(flushData, 8);
+  });
+  pty.onExit(({ exitCode }) => {
+    if (dataFlushTimer !== undefined) {
+      clearTimeout(dataFlushTimer);
+      // 退出前先冲刷积压数据，保证渲染端按序收到全部输出。
+      flushData();
+    }
+    snapshot.exitCode = exitCode;
+    send({
+      type: 'exit',
+      projectId: session.projectId,
+      id,
+      sequence: ++snapshot.sequence,
+      exitCode,
+    });
+  });
+  if (!owners.has(owner.id)) {
+    owners.add(owner.id);
+    owner.once('destroyed', () => {
+      owners.delete(owner.id);
+      for (const [id, session] of sessions) if (session.owner === owner) closeSession(id);
+    });
+  }
+  return { ...snapshot };
+}
+
+/** 已经登记过会话的窗口：窗口关掉时把它名下的会话一起收掉。 */
+const owners = new Set<number>();
+
 export function registerTerminalIpc() {
-  const owners = new Set<number>();
   const handle = (name: string, fn: (owner: WebContents, ...args: unknown[]) => unknown) =>
     ipcMain.handle(`terminal:${name}`, (event, ...args) => {
       checkWorkspaceSender(event);
@@ -180,127 +315,46 @@ export function registerTerminalIpc() {
     const location = projectLocation(projectId);
     const parsedId = idSchema.parse(id);
     if (sessions.has(parsedId)) throw new Error('终端会话已存在');
-    let pty: IPty;
-    let title: string;
-    let cleanup = () => {};
-    if (location.kind === 'remote') {
-      // 远程终端：本地 ssh -tt 申请远端 PTY，远端不需要部署 node-pty。
-      // 这里刻意不加 BatchMode：交互终端可以让 ssh 自己问密码或询问主机指纹。
-      const connection = remoteById(location.remoteId);
-      const sshArgs = [
-        '-tt',
-        '-o',
-        `ConnectTimeout=${SSH_CONNECT_TIMEOUT_SECONDS}`,
-        ...(connection.port ? ['-p', String(connection.port)] : []),
-        ...(connection.keyPath ? ['-i', connection.keyPath] : []),
-        connection.host,
-        `cd ${shellQuote(location.path)} && exec bash -li`,
-      ];
-      pty = spawn(locateSsh(), sshArgs, {
-        name: 'xterm-256color',
-        cwd: app.getPath('home'),
-        cols: 80,
-        rows: 24,
-        ...(process.platform === 'win32' ? { useConptyDll: true } : {}),
-        env: { ...process.env, TERM: 'xterm-256color' },
-      });
-      title = connection.label;
-    } else {
-      const bash = locateBash();
-      const bridge = await domainBridge();
-      const rcfile = writeRcfile();
-      cleanup = rcfile.cleanup;
-      try {
-        pty = spawn(bash, ['--rcfile', rcfile.path, '-i'], {
-          name: 'xterm-256color',
-          cwd: location.path,
-          cols: 80,
-          rows: 24,
-          // 与 VS Code 默认一致，使用随包分发的 ConPTY，避免系统版本的关闭竞态。
-          ...(process.platform === 'win32' ? { useConptyDll: true } : {}),
-          env: {
-            ...process.env,
-            TERM: 'xterm-256color',
-            // 对齐 Git Bash 快捷方式的行为（登录 shell 由 profile 处理 MSYSTEM）。
-            ...(process.platform === 'win32' ? { MSYSTEM: 'MINGW64' } : {}),
-            TI_AGENT_COMMAND_URL: bridge.url,
-            TI_AGENT_COMMAND_TOKEN: bridge.token,
-          },
-        });
-      } catch (error) {
-        cleanup();
-        throw error;
+    return spawnTerminal(owner, parsedId, idSchema.parse(projectId), location, location.path);
+  });
+  /**
+   * 取一个能用的终端：同项目里有空闲的就复用，目录不同就只改 shell 的当前目录。
+   *
+   * Windows 上每开一个 PTY 都是一个新窗口 —— 能复用就别新开。
+   */
+  handle('acquire', async (owner, projectId, cwd) => {
+    const location = projectLocation(projectId);
+    const parsedProject = idSchema.parse(projectId);
+    const target = typeof cwd === 'string' && cwd ? cwd : location.path;
+    const pool = [...sessions.values()].filter(
+      (session) => session.projectId === parsedProject && session.owner === owner,
+    );
+    const reusable = pickReusable(
+      pool.map((session) => ({
+        id: session.snapshot.id,
+        cwd: session.cwd,
+        lastActivity: session.lastActivity,
+        exitCode: session.snapshot.exitCode,
+      })),
+      target,
+      Date.now(),
+    );
+    if (reusable) {
+      const session = sessions.get(reusable.id)!;
+      const command = changeDirectoryCommand(session.cwd, target);
+      if (command) {
+        // 自己发的 cd 不算「有动静」：shell 刚才停在提示符上，换完目录还是能接着用。
+        session.pty.write(command);
+        session.cwd = target;
       }
-      title = process.platform === 'darwin' ? 'Bash' : 'Git Bash';
+      return { ...session.snapshot };
     }
-    const snapshot: TerminalSession = {
-      id: parsedId,
-      title,
-      buffer: '',
-      sequence: 0,
-      exitCode: null,
-    };
-    const session = {
-      projectId: idSchema.parse(projectId),
-      owner,
-      pty,
-      snapshot,
-      cleanup,
-    };
-    sessions.set(parsedId, session);
-    const send = (event: TerminalEvent) => {
-      if (sessions.get(parsedId) === session && !owner.isDestroyed())
-        owner.send('terminal:event', event);
-    };
-    // ConPTY 高吞吐时每个小块一条 IPC，主进程回放缓冲与渲染端都要逐块拼接；
-    // 8ms 合并成批：对交互延迟无感，IPC 频率与重复拼接都降一个数量级以上。
-    let pendingData = '';
-    let dataFlushTimer: ReturnType<typeof setTimeout> | undefined;
-    const flushData = () => {
-      dataFlushTimer = undefined;
-      if (!pendingData) return;
-      const data = pendingData;
-      pendingData = '';
-      snapshot.buffer = (snapshot.buffer + data).slice(-BUFFER_LIMIT);
-      send({
-        type: 'data',
-        projectId: session.projectId,
-        id: parsedId,
-        sequence: ++snapshot.sequence,
-        data,
-      });
-    };
-    pty.onData((data) => {
-      pendingData += data;
-      if (dataFlushTimer === undefined) dataFlushTimer = setTimeout(flushData, 8);
-    });
-    pty.onExit(({ exitCode }) => {
-      if (dataFlushTimer !== undefined) {
-        clearTimeout(dataFlushTimer);
-        // 退出前先冲刷积压数据，保证渲染端按序收到全部输出。
-        flushData();
-      }
-      snapshot.exitCode = exitCode;
-      send({
-        type: 'exit',
-        projectId: session.projectId,
-        id: parsedId,
-        sequence: ++snapshot.sequence,
-        exitCode,
-      });
-    });
-    if (!owners.has(owner.id)) {
-      owners.add(owner.id);
-      owner.once('destroyed', () => {
-        owners.delete(owner.id);
-        for (const [id, session] of sessions) if (session.owner === owner) closeSession(id);
-      });
-    }
-    return { ...snapshot };
+    return spawnTerminal(owner, randomUUID(), parsedProject, location, target);
   });
   handle('write', (owner, id, data) => {
     const session = ownedSession(owner, id);
     if (session.snapshot.exitCode !== null) throw new Error('终端进程已结束');
+    session.lastActivity = Date.now();
     session.pty.write(z.string().max(2_000_000).parse(data));
   });
   handle('resize', (owner, id, cols, rows) => {

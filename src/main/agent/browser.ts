@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { confirmAction } from './approval';
 import { offlineMode } from './offline';
+import { onTaskStatus } from './task-status';
 import { savedIcon } from '../settings/prefs';
 import {
   EXTRACT_SCRIPT,
@@ -28,6 +29,64 @@ const BAR_HEIGHT = 44;
 
 let window: BrowserWindow | null = null;
 let view: WebContentsView | null = null;
+
+/**
+ * Agent 正在操作浏览器时，页面四周亮起蓝色呼吸光。
+ *
+ * 用注入样式实现（不碰页面自己的脚本）：一圈跟着呼吸的内阴影，
+ * 告诉用户「它在忙，别急着点」。轮末或停止时熄灭。
+ */
+const GLOW_CSS = [
+  'html::after {',
+  "  content: '';",
+  '  position: fixed;',
+  '  inset: 0;',
+  '  pointer-events: none;',
+  '  z-index: 2147483647;',
+  '  box-shadow: inset 0 0 26px 6px rgba(59, 130, 246, 0.5);',
+  '  animation: ti-agent-busy 1.6s ease-in-out infinite;',
+  '}',
+  '@keyframes ti-agent-busy {',
+  '  0%, 100% { opacity: 0.35; }',
+  '  50% { opacity: 1; }',
+  '}',
+].join('\n');
+
+/** 注入样式的句柄：用来在结束时撤掉。 */
+let glowKey: string | null = null;
+
+/** 呼吸光的开关。页面关了就当没开过。 */
+async function setAgentGlow(active: boolean): Promise<void> {
+  if (!view || view.webContents.isDestroyed()) return;
+  if (active) {
+    if (glowKey) return;
+    try {
+      glowKey = await view.webContents.insertCSS(GLOW_CSS);
+    } catch {
+      glowKey = null;
+    }
+    return;
+  }
+  if (!glowKey) return;
+  const key = glowKey;
+  glowKey = null;
+  try {
+    await view.webContents.removeInsertedCSS(key);
+  } catch {
+    // 页面已经关了：样式跟着页面一起没了。
+  }
+}
+
+/** 捏合缩放：触控板捏合在 Chromium 里就是 ctrl+滚轮。 */
+const ZOOM_STEP = 0.1;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 3;
+
+function zoomBy(delta: number): void {
+  if (!view || view.webContents.isDestroyed()) return;
+  const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.webContents.getZoomFactor() + delta));
+  view.webContents.setZoomFactor(next);
+}
 
 function viewBounds(): { x: number; y: number; width: number; height: number } {
   const content = window?.getContentBounds();
@@ -87,6 +146,19 @@ function ensureWindow(): BrowserWindow {
   void window.loadFile(join(__dirname, '../renderer/browser.html'));
   view.webContents.on('did-navigate', publishState);
   view.webContents.on('page-title-updated', publishState);
+  // 捏合缩放与 ctrl+滚轮：Chromium 在 Electron 里不替子视图做这件事。
+  view.webContents.on('input-event', (event, input) => {
+    const wheel = input as { type: string; modifiers?: string[]; deltaY?: number };
+    if (wheel.type !== 'mouseWheel' || !(wheel.modifiers ?? []).includes('control')) return;
+    event.preventDefault();
+    zoomBy((wheel.deltaY ?? 0) < 0 ? ZOOM_STEP : -ZOOM_STEP);
+  });
+  view.webContents.on('before-input-event', (_event, input) => {
+    if (input.type !== 'keyDown' || !input.modifiers.includes('control')) return;
+    if (input.key === '+' || input.key === '=') zoomBy(ZOOM_STEP);
+    else if (input.key === '-') zoomBy(-ZOOM_STEP);
+    else if (input.key === '0') view?.webContents.setZoomFactor(1);
+  });
   return window;
 }
 
@@ -97,6 +169,10 @@ export function openInSystemBrowser(url: string): void {
 
 /** 地址栏那几个按钮的 IPC。 */
 export function registerBrowserIpc(): void {
+  // 轮末熄灭：Agent 不在这一轮里操作浏览器了，光就该灭。
+  onTaskStatus((status) => {
+    if (status.state !== 'running') void setAgentGlow(false);
+  });
   ipcMain.on('browser:navigate', (_event, url: unknown) => {
     const value = String(url ?? '').trim();
     if (!value) return;
@@ -213,6 +289,8 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
       _id,
       params: { action: string; url?: string; index?: number; text?: string; key?: string },
     ) => {
+      // 一动手就亮：用户看着页面就知道 Agent 正在里面操作。
+      void setAgentGlow(true);
       try {
         const action = params.action;
         if (action === 'close') {

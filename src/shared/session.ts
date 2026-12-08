@@ -52,6 +52,22 @@ export interface ContextUsageView {
   behavior?: SessionBehaviorView;
 }
 
+/**
+ * 上下文压缩进度：对话流里的一行提示。
+ *
+ * 只带结构（种类 + 数字），文案由渲染层按 t() 拼 —— 主进程不产出界面文案。
+ */
+export interface CompactionProgressView {
+  /** 进度种类：压缩中 / 已转存过长的工具输出 / 正在重建上下文。 */
+  kind: 'compacting' | 'spilled' | 'rebuilding';
+  /** kind=spilled：已转存到本机的工具输出份数。 */
+  count?: number;
+  /** kind=rebuilding：第几次重建。 */
+  attempt?: number;
+  /** kind=rebuilding：重建次数上限。 */
+  max?: number;
+}
+
 /** 会话行为统计：模型这一路找东西找得怎么样。 */
 export interface SessionBehaviorView {
   /** 工具调用次数。 */
@@ -92,6 +108,8 @@ export interface WorkspaceChat {
   activeTool?: string;
   /** 上下文压缩进行中（低干扰状态，压缩期间短暂为 true）。 */
   compacting?: boolean;
+  /** 压缩进度：对话流里的一行提示；压缩结束即清空。 */
+  compactionProgress?: CompactionProgressView;
   /** 至少有一个启用且带密钥的提供商。 */
   configured: boolean;
   /** 会话的模型选择；从未选择过的会话沿用最近发过消息的会话。 */

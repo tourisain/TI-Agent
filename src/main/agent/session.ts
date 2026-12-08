@@ -38,6 +38,18 @@ import { decide, DECISION_THRESHOLD } from './decision';
 import { noteRunFinished, noteRunStarted } from './task-status';
 import { openPiSession, resolveModel, type SessionModel } from './pi';
 import { COMPACTION_INSTRUCTIONS } from './rules';
+import {
+  CompactionProgressReporter,
+  EMPTY_REPLY_MAX_RETRIES,
+  EMPTY_REPLY_RETRY_DELAY_MS,
+  isContextOverflowError,
+  isEmptyAssistantReply,
+  isOversizedToolOutput,
+  OVERFLOW_MAX_REBUILD_ATTEMPTS,
+  overflowDiagnosticText,
+  spillPointerText,
+} from './compaction-progress';
+import { indexOutput } from './output-index';
 import { isLoopbackUrl } from '../../shared/llm';
 import { llmModelSettings } from '../../shared/llm-presets';
 import type { StoredLlmProvider } from '../credentials';
@@ -119,6 +131,8 @@ interface Live {
   stale?: boolean;
   /** 最近一次压缩后 Pi 估计的上下文 token 数：模型还没回复、实际用量未知时代替它显示。 */
   compactedTokens?: number;
+  /** 压缩进度：对话流里的一行提示（压缩结束即消失）。 */
+  progress: CompactionProgressReporter;
 }
 
 const live = new Map<string, Live>();
@@ -498,6 +512,8 @@ async function ensureLive(id: string): Promise<Live> {
     model: selection.model,
     auto: choice.auto,
     unsubscribe: () => {},
+    // 压缩进度：随快照下发给界面，压完即消失。
+    progress: new CompactionProgressReporter(() => publish(id)),
   };
   entry.unsubscribe = session.subscribe((event) => onEvent(id, entry, event));
   live.set(id, entry);
@@ -764,6 +780,7 @@ function snapshot(id: string): WorkspaceChat {
     running: Boolean(entry?.run),
     activeTool: entry?.run?.tool,
     compacting: entry?.session.isCompacting ?? false,
+    compactionProgress: entry?.progress.view,
   };
 }
 
@@ -944,6 +961,8 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
     case 'compaction_end':
       if (event.result?.estimatedTokensAfter !== undefined)
         entry.compactedTokens = event.result.estimatedTokensAfter;
+      // 压完即消失：对话流里不留一行过期的提示。
+      entry.progress.end();
       touch(id, entry);
       publish(id);
       break;
@@ -961,8 +980,13 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
       }
       break;
     }
-    case 'message_end':
     case 'compaction_start':
+      // 压缩开始：对话流里出现一行「正在压缩上下文」。
+      entry.progress.start();
+      touch(id, entry);
+      publish(id);
+      break;
+    case 'message_end':
       touch(id, entry);
       publish(id);
       break;
@@ -1258,23 +1282,18 @@ async function failoverToNextProvider(
   prompt: string,
   images: ImageContent[],
   reason: string,
-): Promise<boolean> {
+): Promise<AssistantMessage | undefined> {
   const policy = savedRoutingPolicy();
-  if (policy === 'manual') return false;
+  if (policy === 'manual') return undefined;
   const failed = entry.providerId;
   const failedName = llmProviders().find(({ id }) => id === failed)?.name ?? failed;
   markProviderUnhealthy(failed);
   const next = routeCandidates(policy).find((provider) => provider.id !== failed);
   const nextModel = next?.models[0];
-  if (!next || !nextModel) return false;
+  if (!next || !nextModel) return undefined;
   // 退回到用户消息之前：重发同一条消息不留下两条。
-  const branch = entry.session.sessionManager.getBranch();
-  const lastUser = [...branch]
-    .reverse()
-    .find((item) => item.type === 'message' && item.message.role === 'user');
-  if (lastUser?.parentId) entry.session.sessionManager.branch(lastUser.parentId);
-  else entry.session.sessionManager.resetLeaf();
-  entry.session.agent.state.messages = entry.session.sessionManager.buildSessionContext().messages;
+  rewindToLastUser(entry);
+  const since = entry.session.messages.length;
   const resolved = await resolveModel(
     { provider: next, model: nextModel, effort: null },
     getContextBudget(),
@@ -1292,7 +1311,215 @@ async function failoverToNextProvider(
     undefined,
     `「${next.name}」接替「${failedName}」处理了这次请求（原因：${reason}）。`,
   );
-  return true;
+  return turnReply(entry, since);
+}
+
+/** 短等待：重试之间别把端点打爆，也别让人看着像卡住。 */
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 本轮的助手回复：这一轮（起点之后）新产生的回复。
+ *
+ * 起点是「这一轮之前有多少条消息」：扩展命令可能一条消息都不发（不拿上一轮的回复充数），
+ * 重发退回历史后起点会变小，所以起点由调用方按当下的消息数给。
+ */
+function turnReply(entry: Live, since: number): AssistantMessage | undefined {
+  return entry.session.messages.slice(since).findLast((message) => message.role === 'assistant') as
+    AssistantMessage | undefined;
+}
+
+/** 退回最后一条用户消息之前：重发同一轮时历史里不留两条用户消息。 */
+function rewindToLastUser(entry: Live): void {
+  const branch = entry.session.sessionManager.getBranch();
+  const lastUser = [...branch]
+    .reverse()
+    .find((item) => item.type === 'message' && item.message.role === 'user');
+  if (lastUser?.parentId) entry.session.sessionManager.branch(lastUser.parentId);
+  else entry.session.sessionManager.resetLeaf();
+  entry.session.agent.state.messages = entry.session.sessionManager.buildSessionContext().messages;
+}
+
+/**
+ * 发一轮：空回复自动重试。
+ *
+ * 重试前先告诉模型上一条是空的 —— 不然它会以为自己已经答过，白跑一轮。
+ * 用只给模型看的自定义消息（界面不多一条气泡），重发的是同一轮，不留两条用户消息。
+ */
+async function runTurn(
+  entry: Live,
+  prompt: string,
+  images: ImageContent[],
+  since: number,
+): Promise<void> {
+  await entry.session.prompt(prompt, images.length ? { images } : undefined);
+  for (let retry = 0; retry < EMPTY_REPLY_MAX_RETRIES; retry += 1) {
+    // 用户叫停了就别再重试。
+    if (entry.run?.cancelled) return;
+    if (!isEmptyAssistantReply(turnReply(entry, since))) return;
+    await entry.session.sendCustomMessage(
+      {
+        customType: 'empty-reply',
+        content: '上一条回复是空的：没有正文，也没有工具调用。请直接给出答案，或调用工具继续。',
+        display: false,
+      },
+      { triggerTurn: true },
+    );
+    await delay(EMPTY_REPLY_RETRY_DELAY_MS);
+  }
+}
+
+/** 这一轮是不是超了上下文上限。 */
+function isOverflowReply(entry: Live, id: string, last: AssistantMessage | undefined): boolean {
+  if (last?.stopReason !== 'error') return false;
+  const usage = usageOf(entry, entry.model, id);
+  return isContextOverflowError(last.errorMessage ?? '', usage?.percent ?? null);
+}
+
+/** 工具结果正文的长度与文本（判断「太大」与转存用）。 */
+function toolResultSize(message: { content?: unknown }): { chars: number; text: string } {
+  const content = message.content as { type: string; text?: string; data?: string }[] | undefined;
+  if (!Array.isArray(content)) return { chars: 0, text: '' };
+  let chars = 0;
+  const parts: string[] = [];
+  for (const block of content) {
+    if (block.type === 'text' && block.text) {
+      chars += block.text.length;
+      parts.push(block.text);
+    } else chars += block.data?.length ?? 0;
+  }
+  return { chars, text: parts.join('\n') };
+}
+
+/** 一次自愈最多转存几份工具输出：再多也救不回来，先把最占地方的转掉。 */
+const MAX_SPILLED_OUTPUTS = 5;
+
+/**
+ * 把过大的工具输出转存本机索引，模型上下文里只留一行指针。
+ *
+ * 走会话树的 context_edit：历史本身不改写（界面上的原文还在），只改它对模型的贡献。
+ * 返回转存了几份。
+ */
+function spillOversizedOutputs(entry: Live, id: string): number {
+  const window = entry.session.model?.contextWindow ?? 0;
+  if (window <= 0) return 0;
+  const candidates = entry.session.sessionManager
+    .getBranch()
+    .flatMap((item) =>
+      item.type === 'message' && item.message.role === 'toolResult'
+        ? [{ id: item.id, message: item.message }]
+        : [],
+    )
+    .map((item) => ({ ...item, ...toolResultSize(item.message) }))
+    .filter((item) => isOversizedToolOutput(item.chars, window))
+    .sort((left, right) => right.chars - left.chars)
+    .slice(0, MAX_SPILLED_OUTPUTS);
+  let spilled = 0;
+  for (const item of candidates) {
+    const stored = indexOutput({
+      project: entry.cwd,
+      session: row(id).file,
+      tool: item.message.toolName,
+      text: item.text,
+    });
+    entry.session.sessionManager.appendContextEdit(item.id, {
+      content: [
+        { type: 'text', text: spillPointerText(item.message.toolName, item.chars, stored) },
+      ],
+    });
+    spilled += 1;
+  }
+  // 改了会话树就刷一次上下文：下一轮请求用的是裁剪后的消息。
+  if (spilled) entry.session.refreshContext();
+  return spilled;
+}
+
+/** 最大的那份工具输出（诊断超限时告诉用户是哪一份占地方）。 */
+function biggestToolOutput(entry: Live): { tool: string; chars: number } | null {
+  let biggest: { tool: string; chars: number } | null = null;
+  for (const item of entry.session.sessionManager.getBranch()) {
+    if (item.type !== 'message' || item.message.role !== 'toolResult') continue;
+    const { chars } = toolResultSize(item.message);
+    if (!biggest || chars > biggest.chars) biggest = { tool: item.message.toolName, chars };
+  }
+  return biggest;
+}
+
+/**
+ * 接着跑这一轮：历史还在就 nudge 一次，历史被压掉了就重发原问题。
+ */
+async function continueTurn(
+  entry: Live,
+  id: string,
+  prompt: string,
+  images: ImageContent[],
+  resent: boolean,
+): Promise<{ overflow: boolean; last: AssistantMessage | undefined }> {
+  if (resent) {
+    rewindToLastUser(entry);
+    const since = entry.session.messages.length;
+    await entry.session.prompt(prompt, images.length ? { images } : undefined);
+    const last = turnReply(entry, since);
+    return { overflow: isOverflowReply(entry, id, last), last };
+  }
+  const since = entry.session.messages.length;
+  await entry.session.sendCustomMessage(
+    {
+      customType: 'context-overflow',
+      content:
+        '上一轮的请求超出了上下文上限，上下文已被压缩或裁剪。过长工具输出的原文在本机索引里，用 search_output 按关键字找回。请接着完成刚才的任务。',
+      display: false,
+    },
+    { triggerTurn: true },
+  );
+  const last = turnReply(entry, since);
+  return { overflow: isOverflowReply(entry, id, last), last };
+}
+
+/**
+ * 请求超出上下文上限时的自愈：先压缩；压缩救不回来就重建（裁掉过长的工具输出、
+ * 把历史压到最小可跑），接着跑这一轮，而不是把错误原样抛给用户。
+ *
+ * 重建有上限：不然一个坏端点能把会话拖死。每次重建都留痕（进度提示 + 计数）。
+ */
+async function recoverOverflow(
+  entry: Live,
+  id: string,
+  prompt: string,
+  images: ImageContent[],
+): Promise<{ ok: boolean; rebuilds: number; last: AssistantMessage | undefined }> {
+  let rebuilds = 0;
+  let last: AssistantMessage | undefined;
+  // 第 1 步：压缩上下文。压得动就不用重建。
+  entry.progress.start();
+  try {
+    await entry.session.compact(COMPACTION_INSTRUCTIONS);
+    const result = await continueTurn(entry, id, prompt, images, false);
+    last = result.last;
+    if (!result.overflow) {
+      entry.progress.end();
+      return { ok: true, rebuilds, last };
+    }
+  } catch {
+    // 压缩失败（没有可压缩的内容 / 压缩报错）：继续往下走重建。
+  }
+  // 第 2 步起是重建：第 1 次裁掉过大的工具输出（历史留着），第 2 次把历史压到最小。
+  for (let attempt = 1; attempt <= OVERFLOW_MAX_REBUILD_ATTEMPTS; attempt += 1) {
+    if (entry.run?.cancelled) break;
+    rebuilds = attempt;
+    if (attempt === 1) {
+      const spilled = spillOversizedOutputs(entry, id);
+      if (spilled) entry.progress.spilled(spilled);
+    }
+    entry.progress.rebuilding(attempt, OVERFLOW_MAX_REBUILD_ATTEMPTS);
+    const result = await continueTurn(entry, id, prompt, images, attempt > 1);
+    last = result.last;
+    if (!result.overflow) {
+      entry.progress.end();
+      return { ok: true, rebuilds, last };
+    }
+  }
+  entry.progress.end();
+  return { ok: false, rebuilds, last };
 }
 
 /** 一轮对话：文本直接入上下文，文档附件仅传本地引用，由 skill 按需解析。 */
@@ -1416,33 +1643,56 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
         captureError = error instanceof Error ? error.message : String(error);
       }
     }
-    // 只看本轮新产生的回复：扩展命令可能一条消息都不发，不能拿上一轮的结果来判本轮成败。
-    const priorCount = entry.session.messages.length;
+    // 本轮的起点：这一轮之前有多少条消息。扩展命令可能一条消息都不发，
+    // 所以回复只看这条线之后新产生的，不沿用上一轮的。
+    let since = entry.session.messages.length;
     // 策略每轮生效：改过设置不必等会话重建。
     if (!run.cancelled) await syncRouting(entry);
+    const extension = extensionCommand(entry.session, userText);
     if (run.cancelled) status = 'stopped';
-    else if (extensionCommand(entry.session, userText))
+    else if (extension)
       // 扩展命令与 prompt 模板要以 `/name` 开头才认得：去掉 TI Agent 的 meta 前缀原样交给 Pi，
       // 命令由扩展处理（可能根本不发消息），模板由 Pi 展开后照常进入对话。
       await entry.session.prompt(userText, images.length ? { images } : undefined);
-    else await entry.session.prompt(prompt, images.length ? { images } : undefined);
-    let last = entry.session.messages.slice(priorCount).findLast((m) => m.role === 'assistant');
+    else await runTurn(entry, prompt, images, since);
+    let last = turnReply(entry, since);
+    // 第几轮对话：诊断超限时要说清超在哪一轮。
+    const round = entry.session.messages.filter((message) => message.role === 'user').length;
+    // 空回复重试用尽：如实告诉用户，不静默卡住。
+    if (last && isEmptyAssistantReply(last)) {
+      last.stopReason = 'error';
+      last.errorMessage = `模型连续返回空回复（已重试 ${EMPTY_REPLY_MAX_RETRIES} 次），这一轮没有产出。`;
+    }
+    // 请求超出上下文上限：自愈（压缩 → 裁掉过长的工具输出 → 重建），救不回来才报错。
+    // 扩展命令不走自愈：重发的是用户原话，不是命令。
+    else if (!extension && isOverflowReply(entry, id, last)) {
+      const recovery = await recoverOverflow(entry, id, prompt, images);
+      last = recovery.last;
+      if (!recovery.ok && last) {
+        const usage = usageOf(entry, entry.model, id);
+        last.stopReason = 'error';
+        last.errorMessage = overflowDiagnosticText({
+          round,
+          rebuilds: recovery.rebuilds,
+          tokens: usage?.tokens ?? null,
+          limit: usage?.contextWindow ?? entry.session.model?.contextWindow ?? 0,
+          biggest: biggestToolOutput(entry),
+        });
+      }
+    }
     // 端点不通时的降级：只在本轮第一个请求就失败、且还没跑过工具时换一家重试一次。
     // 跑过工具就不换 —— 重发会让已经执行过的副作用再来一遍。
     if (
-      last?.role === 'assistant' &&
-      last.stopReason === 'error' &&
+      last?.stopReason === 'error' &&
       entry.auto &&
       isTransientProviderFailure(last.errorMessage ?? '') &&
-      !entry.session.messages.slice(priorCount).some((m) => m.role === 'toolResult')
+      !entry.session.messages.slice(since).some((m) => m.role === 'toolResult')
     ) {
-      if (await failoverToNextProvider(id, entry, prompt, images, last.errorMessage ?? '')) {
-        last = entry.session.messages.slice(priorCount).findLast((m) => m.role === 'assistant');
-      }
+      last =
+        (await failoverToNextProvider(id, entry, prompt, images, last.errorMessage ?? '')) ?? last;
     }
-    if (run.cancelled || (last?.role === 'assistant' && last.stopReason === 'aborted'))
-      status = 'stopped';
-    else if (last?.role === 'assistant' && last.stopReason === 'error') status = 'failed';
+    if (run.cancelled || last?.stopReason === 'aborted') status = 'stopped';
+    else if (last?.stopReason === 'error') status = 'failed';
     // 执行-验证-迭代：这一轮改完代码后自动验一次，没过就把结果交回模型改，改完再验。
     // 验证本身出问题（命令跑不起来、模型回合异常）不该把这一轮判成失败。
     // 只读不改的一轮不验：项目自带的测试与本轮无关，跑一遍既慢，

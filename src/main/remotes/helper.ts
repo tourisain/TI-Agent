@@ -39,9 +39,27 @@ const PROBE_TIMEOUT_MS = 3_000;
 /** 心跳连续失败几次算隧道断了：一次失败可能只是隧道被大响应占着。 */
 const HEARTBEAT_FAILURES_BEFORE_LOST = 3;
 /** 重连退避：1、2、4…秒，封顶 8 秒；整个重连窗口 60 秒，过了就判为不可用。 */
-const RECONNECT_MIN_MS = 1_000;
-const RECONNECT_MAX_MS = 8_000;
-const RECONNECT_WINDOW_MS = 60_000;
+export const RECONNECT_MIN_MS = 1_000;
+export const RECONNECT_MAX_MS = 8_000;
+export const RECONNECT_WINDOW_MS = 60_000;
+/**
+ * 进行中的请求等通道回来的上限（毫秒）。
+ *
+ * 5 秒：够跑完前两轮重连（1 秒、2 秒），又不至于让界面干等一分钟。
+ * 过了就给出明确原因 —— 后台的重连照旧继续，用户可以再试。
+ */
+export const RESUME_WAIT_MS = 5_000;
+
+/** 重连的退避间隔：翻倍，封顶 RECONNECT_MAX_MS。 */
+export function reconnectDelay(attempt: number): number {
+  return Math.min(RECONNECT_MIN_MS * 2 ** Math.max(0, attempt), RECONNECT_MAX_MS);
+}
+
+/** 重试之间的间隔（毫秒）：翻倍，封顶 2 秒。
+ *  通道看着是好的、请求却失败时最怕空转 —— 每次之间让一下。 */
+export function retryPause(attempt: number): number {
+  return Math.min(250 * 2 ** Math.max(0, attempt - 1), 2_000);
+}
 /** 不可用之后，下一次调用距上次尝试超过这么久就自动再试一次（不定时轮询远端）。 */
 const RETRY_AFTER_MS = 30_000;
 /** 任务输出流多久没有字节算隧道半死：helper 在安静的流上每 30 秒发一条保活注释。 */
@@ -766,12 +784,18 @@ class Channel {
     this.session = createSession(this);
   }
 
-  /** 拿一个可用端点：ready 立刻给；连接中排队；不可用时距上次尝试够久就再试一次，否则直接报错。 */
-  endpointFor(signal?: AbortSignal): Promise<Endpoint> {
+  /**
+   * 拿一个可用端点：ready 立刻给；连接中排队；不可用时距上次尝试够久就再试一次，否则直接报错。
+   *
+   * resume 是给「进行中」的请求用的：命令已经在远端跑着，通道断了不该直接判它失败，
+   * 等通道回来接着看。新请求仍走快速失败 —— 别为一个不确定的远端一直占着调用方。
+   */
+  endpointFor(signal?: AbortSignal, options: { resume?: boolean } = {}): Promise<Endpoint> {
     if (this.closed)
       return Promise.reject(new HelperUnavailableError(this.target.host, '通道已关闭'));
     if (this.state === 'ready' && this.endpoint) return Promise.resolve(this.endpoint);
     if (this.state === 'unavailable') {
+      if (options.resume) return this.resume();
       if (Date.now() - this.lastAttempt < RETRY_AFTER_MS)
         return Promise.reject(new HelperUnavailableError(this.target.host, this.reason));
       this.connect('connecting');
@@ -794,6 +818,28 @@ class Channel {
       signal?.addEventListener('abort', onAbort, { once: true });
       this.waiters.push(waiter);
     });
+  }
+
+  /**
+   * 等通道回来：触发一轮重连，最多等 RESUME_WAIT_MS。
+   *
+   * 等不到也要说清原因（远端为什么连不上），不能只丢一句「不可用」。
+   */
+  private async resume(): Promise<Endpoint> {
+    const connecting = this.connect('reconnecting');
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), RESUME_WAIT_MS);
+    });
+    const outcome = await Promise.race([connecting.then(() => 'ready' as const), expired]);
+    if (timer) clearTimeout(timer);
+    if (this.state === 'ready' && this.endpoint) return this.endpoint;
+    throw new HelperUnavailableError(
+      this.target.host,
+      outcome === 'timeout'
+        ? `通道在 ${RESUME_WAIT_MS / 1000} 秒内没有恢复${this.reason ? `（${this.reason}）` : ''}`
+        : this.reason || '通道没有恢复',
+    );
   }
 
   /** 手动重试：不可用时立刻重新引导，不等自动重试的间隔；其余状态什么都不做。 */
@@ -829,7 +875,7 @@ class Channel {
     onProgress?: (p: RemoteSetupProgress) => void,
   ): Promise<void> {
     const deadline = Date.now() + RECONNECT_WINDOW_MS;
-    let backoff = RECONNECT_MIN_MS;
+    let attempt = 0;
     for (;;) {
       this.lastAttempt = Date.now();
       try {
@@ -837,6 +883,7 @@ class Channel {
         return;
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
+        const backoff = reconnectDelay(attempt);
         // 首次引导失败多半是确定性的（不支持的系统、noexec、认证失败），不必退避重试；
         // 重连失败多半是网络还没恢复，在窗口内退避重试。
         if (this.closed || state === 'connecting' || Date.now() + backoff > deadline) {
@@ -845,7 +892,7 @@ class Channel {
         }
         console.warn(`[remotes] ${this.target.host} 重连失败，${backoff}ms 后重试`, reason);
         await new Promise((resolve) => setTimeout(resolve, backoff));
-        backoff = Math.min(backoff * 2, RECONNECT_MAX_MS);
+        attempt += 1;
       }
     }
   }
@@ -948,13 +995,18 @@ async function retrying<T>(
   signal: AbortSignal | undefined,
   work: (endpoint: Endpoint) => Promise<T>,
 ): Promise<T> {
+  let attempt = 0;
   for (;;) {
-    const endpoint = await channel.endpointFor(signal);
+    // 第二次起就是「进行中」的请求：通道不可用时等它回来，而不是直接失败。
+    const endpoint = await channel.endpointFor(signal, { resume: attempt > 0 });
     try {
       return await work(endpoint);
     } catch (error) {
       if (!(error instanceof HelperTransportError) || signal?.aborted) throw error;
       await channel.suspect(endpoint);
+      attempt += 1;
+      // 退避一下：通道看着是好的、请求却失败时，别在这里空转。
+      await new Promise((resolve) => setTimeout(resolve, retryPause(attempt)));
     }
   }
 }
@@ -1118,11 +1170,14 @@ async function runTask(
       const response = await sendRequest(endpoint, 'POST', '/v1/tasks', { body, signal });
       assertOk(response, '执行命令');
     });
+    // 命令已经在远端跑起来了：任务中心据此开始盯它。
+    for (const listener of remoteTaskListeners) listener(channel.target, id);
     let offset = 0;
     let lost = 0;
     let exit: TaskFrame | null = null;
     while (!exit) {
-      const endpoint = await channel.endpointFor(signal);
+      // 命令已经在远端跑着了：通道不可用时等它回来接着读输出。
+      const endpoint = await channel.endpointFor(signal, { resume: true });
       try {
         await openSse(
           endpoint,
@@ -1167,6 +1222,17 @@ export function setConnectorForTesting(next: Connector | null): void {
 }
 
 const stateListeners = new Set<(states: RemoteChannelState[]) => void>();
+
+/** 远端刚起了一条命令时的通知：任务中心据此开始盯这条命令。 */
+const remoteTaskListeners = new Set<(target: RemoteTarget, taskId: string) => void>();
+
+/** 订阅「远端起了一条命令」；返回退订函数。 */
+export function onRemoteTaskStarted(
+  listener: (target: RemoteTarget, taskId: string) => void,
+): () => void {
+  remoteTaskListeners.add(listener);
+  return () => remoteTaskListeners.delete(listener);
+}
 
 /** 全部通道的状态快照。 */
 export function helperStates(): RemoteChannelState[] {

@@ -87,8 +87,13 @@ export function remoteProjectOf(id: string): RemoteRoot | null {
     return owner && underRemoteRoot(owner.path, node.path) ? owner : null;
   }
   // 裸远端路径只在唯一匹配时归属：多个项目都装得下它时宁可报错也不猜。
-  const normalized = id.replace(/\\/g, '/');
-  const matches = roots.filter((root) => underRemoteRoot(root.path, normalized));
+  //
+  // 远端是 POSIX：路径里的反斜杠是文件名的合法字符，不能一律换成 /。
+  // 但登记的根也可能写成 Windows 形式（用户手填），所以两种写法都试。
+  const candidates = new Set([id, id.replace(/\\/g, '/')]);
+  const matches = roots.filter((root) =>
+    [...candidates].some((candidate) => underRemoteRoot(root.path, candidate)),
+  );
   if (matches.length > 1) throw new Error('远端路径同时属于多个项目，无法确定归属');
   return matches[0] ?? null;
 }

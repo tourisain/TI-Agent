@@ -15,6 +15,7 @@ import { search } from './search';
 import { screenRegion } from './screen-region-bridge';
 import { vault } from './vault-bridge';
 import { projectMemory } from './project-memory-bridge';
+import { prompt } from './prompt';
 import { session } from './session';
 import { settings } from './settings';
 import { tasks } from './tasks';
@@ -58,4 +59,5 @@ contextBridge.exposeInMainWorld('tiAgent', {
   screenRegion,
   vault,
   projectMemory,
+  prompt,
 } satisfies TiAgentApi);

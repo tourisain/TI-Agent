@@ -43,6 +43,7 @@ import type { UpdateApi } from './update';
 import type { ScreenRegionApi } from './screen-region';
 import type { VaultApi } from './layout';
 import type { ProjectMemoryApi } from './project-memory';
+import type { PromptApi } from './prompt';
 import type { VoiceApi } from './voice';
 import type { WindowApi } from './window';
 import type { WorkspaceApi } from './workspace';
@@ -85,6 +86,8 @@ export interface TiAgentApi {
   readonly vault: VaultApi;
   /** 项目记忆：每个项目一份，可读可改，外加会话扫描给出的建议。 */
   readonly projectMemory: ProjectMemoryApi;
+  /** 提示词优化：把随手写的一句话改写成更清楚的请求。 */
+  readonly prompt: PromptApi;
 }
 
 export type { WindowState, TrayAction, WindowApi } from './window';
@@ -120,7 +123,12 @@ export type {
 export type { TaskItem, TaskSaveInput, TaskSchedule, TasksApi } from './tasks';
 export { advanceAfterRun, nextRunAt, scheduleIntervalMinutes } from './tasks';
 
-export type { CheckpointRestoreView, CheckpointView, SessionBehaviorView } from './session';
+export type {
+  CheckpointRestoreView,
+  CheckpointView,
+  CompactionProgressView,
+  SessionBehaviorView,
+} from './session';
 
 export type {
   ThemePreference,

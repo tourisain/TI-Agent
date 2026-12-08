@@ -39,6 +39,9 @@ export const GLOBAL_RULES: readonly string[] = [
   'Implement only what the request asks for; do not add features, options, or abstractions it does not need, unless the request clearly implies them',
   // 撞见不相关的问题就说出来，别顺手改：用户没让改的地方被改了，是最难查的一类问题。
   'When you notice problems outside the scope of the request, report them instead of fixing them',
+  // 搜索要有边界：大范围扫盘既慢又烧上下文。先限定范围（当前项目、已知目录），
+  // 真的需要全盘搜索时先说清楚要扫哪里、为什么。
+  'Search narrowly: prefer the current project and the directories you already know over scanning the whole disk or the whole home directory; if a broad search is really needed, say what you are about to scan and why before starting it',
   // 浏览器/桌面任务收尾要看最终状态：弹窗、报错、没走完的流程，截图才算真的看见了。
   'Before reporting a browser or desktop task as finished, observe the final screen state and capture a screenshot to confirm it: pop-ups, error dialogs and unfinished flows must be dealt with first',
 ];

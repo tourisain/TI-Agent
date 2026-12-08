@@ -1,13 +1,24 @@
 // 设置 › 内置能力：Pi 内置工具的开关。停用名单存 workspace_settings('tools-disabled')，
 // 新建会话时作为 excludeTools 交给 Pi；read/write/edit/bash 是 agent 最小工具集，不可关闭。
-// 联网搜索默认关闭：它要求用户自备搜索服务，未注册时调用只会报错。
+// 联网搜索：用户注册了搜索服务就默认开着（公开资料检索是基本能力，
+// 不该还要用户自己去翻开关）；没注册才停用 —— 调用只会报错引导，白白浪费一轮。
 // 读取网页默认开启：它不依赖任何注册，只受 web_fetch 自身的安全边界约束。
 import { z } from 'zod';
 import type { AgentCapabilityView } from '../../shared/capabilities';
 import { getDatabase } from '../database';
+import { loadSealedJson, sealedRoot } from '../sealed-store';
 
 const KEY = 'tools-disabled';
-const DEFAULT_DISABLED = ['web_search'];
+
+/** 默认停用的工具：没注册搜索服务时，联网搜索先停着。 */
+function defaultDisabledTools(): string[] {
+  try {
+    const registry = loadSealedJson<{ selectedId?: string | null }>(sealedRoot(), 'web-search');
+    return registry?.selectedId ? [] : ['web_search'];
+  } catch {
+    return ['web_search'];
+  }
+}
 
 const tools: Omit<AgentCapabilityView, 'enabled'>[] = [
   {
@@ -92,7 +103,9 @@ const tools: Omit<AgentCapabilityView, 'enabled'>[] = [
 export function readDisabledTools(): Set<string> {
   const row = getDatabase().prepare('SELECT value FROM workspace_settings WHERE key=?').get(KEY) as
     { value: string } | undefined;
-  const parsed = z.array(z.string()).safeParse(row ? JSON.parse(row.value) : DEFAULT_DISABLED);
+  const parsed = z
+    .array(z.string())
+    .safeParse(row ? JSON.parse(row.value) : defaultDisabledTools());
   const names = new Set(tools.filter((tool) => !tool.lockedReason).map((tool) => tool.name));
   return new Set((parsed.success ? parsed.data : []).filter((name) => names.has(name)));
 }

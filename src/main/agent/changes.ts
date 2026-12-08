@@ -59,6 +59,19 @@ export interface DirectorySnapshot {
   /** 无法读取的路径不能被误判为删除。 */
   unreadable: string[];
   warnings: string[];
+  /**
+   * git 仓库的轮前基线：只记「有改动的文件」，其余文件按 git 的版本算没变。
+   * 没有这一项就是非 git 目录，走整目录快照。
+   */
+  git?: GitBaseline;
+}
+
+/** git 仓库的轮前基线。 */
+export interface GitBaseline {
+  /** 仓库根。 */
+  root: string;
+  /** 轮前的 HEAD：拿它取「轮前的内容」，用户中途提交也不受影响。 */
+  head: string | null;
 }
 
 interface SavedChange {
@@ -98,34 +111,104 @@ async function command(cwd: string, executable: string, args: string[]) {
 }
 
 /**
+ * 单条 git 命令的上限（毫秒）。
+ *
+ * 3 秒：扫工作树的命令（status / diff / ls-files）在大仓库上要 stat 整棵树，
+ * 慢的时候还会等索引锁。等下去只会把一整轮对话卡住 —— 超时就按「没有变更」
+ * 处理，并留一句说明。
+ */
+export const GIT_TIMEOUT_MS = 3_000;
+
+/** git 命令的结果：失败时带上原因，并说清是不是超时。 */
+interface GitResult {
+  ok: boolean;
+  out: string;
+  timeout: boolean;
+  reason: string;
+}
+
+/** 跑一条 git 命令：超时与出错都如实带回来，不抛异常（兜底由调用方决定）。 */
+async function git(cwd: string, args: string[]): Promise<GitResult> {
+  try {
+    const { stdout } = await execute('git', args, {
+      cwd,
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      // 超大仓库的文件清单动辄几十 MB：上限放宽到 64 MB，别让大仓库直接失败成空清单。
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' },
+    });
+    return { ok: true, out: String(stdout), timeout: false, reason: '' };
+  } catch (error) {
+    const failure = error as { stderr?: Buffer | string; message?: string };
+    const stderr = String(failure.stderr ?? '').trim();
+    const timeout = isGitTimeout(error);
+    return {
+      ok: false,
+      out: '',
+      timeout,
+      reason: timeout
+        ? `git ${args[0]} 超时（${GIT_TIMEOUT_MS / 1000} 秒）`
+        : stderr || failure.message || String(error),
+    };
+  }
+}
+
+/** git 命令是不是超时了（execFile 超时会给错误带上 killed）。 */
+export function isGitTimeout(error: unknown): boolean {
+  return (error as { killed?: boolean } | null)?.killed === true;
+}
+
+/** 取一个 blob 的原始字节（二进制文件不能按 utf8 解）。 */
+async function gitBlob(cwd: string, spec: string): Promise<Buffer | null> {
+  try {
+    const { stdout } = await execute('git', ['cat-file', 'blob', spec], {
+      cwd,
+      encoding: 'buffer',
+      timeout: GIT_TIMEOUT_MS,
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' },
+    });
+    return stdout as Buffer;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 仓库根目录的进程内记忆。
  *
  * `git rev-parse --show-toplevel` 一次 spawn 要几十毫秒，而同一个 cwd 的仓库根
  * 不会变 —— 记下来，别每回都问 git。
  */
-const repoRoots = new Map<string, { root: string | null; missing: boolean }>();
+const repoRoots = new Map<string, { root: string | null; missing: boolean; failed: boolean }>();
 
-async function resolveRepository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
+async function resolveRepository(
+  cwd: string,
+): Promise<{ root: string | null; missing: boolean; failed: boolean }> {
   await realpath(cwd);
-  try {
-    return {
-      root: (await command(cwd, 'git', ['rev-parse', '--show-toplevel'])).toString('utf8').trim(),
-      missing: false,
-    };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { root: null, missing: true };
-    // 只将 Git 明确报告的非仓库视为隐藏入口，权限等错误继续上报。
-    if (String((error as { stderr?: Buffer }).stderr).includes('not a git repository'))
-      return { root: null, missing: false };
-    throw error;
-  }
+  const result = await git(cwd, ['rev-parse', '--show-toplevel']);
+  if (result.ok) return { root: result.out.trim(), missing: false, failed: false };
+  // git 没装：明确知道「这里没有 git」，与「不是仓库」分开。
+  if (/ENOENT|not recognized/i.test(result.reason))
+    return { root: null, missing: true, failed: false };
+  // 只将 Git 明确报告的非仓库视为隐藏入口，权限等错误继续上报。
+  if (result.reason.includes('not a git repository'))
+    return { root: null, missing: false, failed: false };
+  // 超时这类不确定的情况不当成「不是仓库」：否则这一轮会退回全量扫盘。
+  return { root: null, missing: false, failed: true };
 }
 
-async function repository(cwd: string): Promise<{ root: string | null; missing: boolean }> {
+async function repository(
+  cwd: string,
+): Promise<{ root: string | null; missing: boolean; failed: boolean }> {
   const cached = repoRoots.get(cwd);
   if (cached) return cached;
   const result = await resolveRepository(cwd);
-  repoRoots.set(cwd, result);
+  // 不确定的结果不缓存：下一轮还要再问一次 git。
+  if (!result.failed) repoRoots.set(cwd, result);
   return result;
 }
 
@@ -160,25 +243,17 @@ export async function projectFileList(
   const repo = await repository(cwd);
   const failures: string[] = [];
   if (repo.root) {
-    try {
-      const paths = (
-        await command(cwd, 'git', [
-          'ls-files',
-          '-z',
-          '--cached',
-          '--others',
-          '--exclude-standard',
-          '--',
-          '.',
-        ])
-      )
-        .toString('utf8')
-        .split('\0')
-        .filter(Boolean);
-      return limited(paths, 'git ls-files', limit);
-    } catch (error) {
-      failures.push(`git ls-files：${errorText(error)}`);
-    }
+    const listed = await git(cwd, [
+      'ls-files',
+      '-z',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--',
+      '.',
+    ]);
+    if (listed.ok) return limited(listed.out.split('\0').filter(Boolean), 'git ls-files', limit);
+    failures.push(`git ls-files：${listed.reason}`);
   }
   try {
     const args = ['--files', '--hidden', '--no-require-git', '-0'];
@@ -284,11 +359,131 @@ async function unchangedSince(cwd: string, path: string, state: FileState): Prom
   }
 }
 
+/**
+ * git 仓库里有改动的文件（相对会话目录）：索引、工作区与未跟踪文件都算。
+ *
+ * 只列改动的，不列整个工作树 —— 大仓库上这一步是唯一还需要的全量扫描，
+ * 由 git 自己 stat（有索引缓存），并且有 3 秒上限。
+ */
+async function dirtyPaths(cwd: string, root: string): Promise<{ paths: string[]; reason: string }> {
+  const result = await git(cwd, ['status', '--porcelain=v1', '-z', '-uall', '--', '.']);
+  if (!result.ok) return { paths: [], reason: result.reason };
+  const prefix = slash(relative(root, cwd));
+  const paths: string[] = [];
+  const tokens = result.out.split('\0');
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]!;
+    if (token.length < 4) continue;
+    const code = token.slice(0, 2);
+    const raw = token.slice(3);
+    // 重命名与复制的旧路径在 -z 格式里是紧跟的下一个字段，跳过它。
+    if (code.includes('R') || code.includes('C')) index += 1;
+    const path = prefix ? (raw.startsWith(`${prefix}/`) ? raw.slice(prefix.length + 1) : '') : raw;
+    if (!path || !included(path)) continue;
+    paths.push(path);
+  }
+  return { paths, reason: '' };
+}
+
+/**
+ * 轮前基线：git 仓库只记有改动的文件。
+ *
+ * 其余文件轮前是干净的，它们的「轮前内容」就是当时 HEAD 里的那份 —— 轮末再取，
+ * 不用现在就逐个读文件算哈希。大仓库上这一下就是分钟级与秒级的差别。
+ */
+async function captureGitBaseline(cwd: string, root: string): Promise<DirectorySnapshot> {
+  const head = await git(cwd, ['rev-parse', '--verify', 'HEAD']);
+  const baseline: GitBaseline = { root, head: head.ok ? head.out.trim() || null : null };
+  const dirty = await dirtyPaths(cwd, root);
+  if (dirty.reason)
+    return {
+      files: {},
+      unreadable: [],
+      warnings: [`${dirty.reason}：本轮按没有变更处理`],
+      git: baseline,
+    };
+  const files: Record<string, FileState> = Object.create(null);
+  const unreadable: string[] = [];
+  const warnings = new Set<string>();
+  const budget = { remaining: TEXT_BUDGET };
+  for (const path of dirty.paths.slice(0, FILE_LIMIT)) {
+    try {
+      const state = await diskState(cwd, path, budget);
+      if (state) files[path] = state;
+    } catch (error) {
+      unreadable.push(path);
+      warnings.add(`${path}: ${errorText(error)}`);
+    }
+  }
+  if (dirty.paths.length > FILE_LIMIT) warnings.add('改动文件超过 10,000 个，本轮记录不完整');
+  return { files, unreadable, warnings: [...warnings], git: baseline };
+}
+
+/**
+ * 轮末的变更清单：与轮前基线比，只报真正变了的内容。
+ *
+ * 轮前干净的文件，轮前内容就是 HEAD 里的那份（用轮前记下的 HEAD 取，
+ * 用户中途提交也不影响）；轮前就改过的文件，比的是记下来的那份内容。
+ */
+async function freezeGitTurn(
+  baseline: GitBaseline,
+  cwd: string,
+  before: Record<string, FileState>,
+): Promise<{ files: SavedChange[]; warnings: string[] }> {
+  const dirty = await dirtyPaths(cwd, baseline.root);
+  if (dirty.reason) return { files: [], warnings: [`${dirty.reason}：本轮按没有变更处理`] };
+  const candidates = new Set([...Object.keys(before), ...dirty.paths]);
+  const files: SavedChange[] = [];
+  const warnings: string[] = [];
+  const budget = { remaining: TEXT_BUDGET };
+  for (const path of [...candidates].slice(0, FILE_LIMIT)) {
+    try {
+      const original = before[path] ?? (await trackedContent(cwd, baseline, path, budget));
+      const current = await diskState(cwd, path, budget);
+      if (!original && !current) continue;
+      if (
+        original &&
+        current &&
+        original.fingerprint === current.fingerprint &&
+        original.mode === current.mode
+      )
+        continue;
+      files.push({ path, before: original, after: current });
+    } catch (error) {
+      warnings.push(`${path}: ${errorText(error)}`);
+    }
+  }
+  if (candidates.size > FILE_LIMIT) warnings.push('本轮改动超过 10,000 个文件，记录不完整');
+  return { files, warnings };
+}
+
+/** 轮前没改过的文件：内容就是轮前 HEAD 里的那份（不在 HEAD 里就是新文件）。 */
+async function trackedContent(
+  cwd: string,
+  baseline: GitBaseline,
+  path: string,
+  budget: { remaining: number },
+): Promise<FileState | null> {
+  if (!baseline.head) return null;
+  const rootPath = slash(join(relative(baseline.root, cwd), path));
+  const bytes = await gitBlob(baseline.root, `${baseline.head}:${rootPath}`);
+  if (!bytes) return null;
+  const state = stateOf(bytes, budget);
+  state.mode = 0o644;
+  return state;
+}
+
 export async function captureDirectory(
   cwd: string,
   previousPaths: string[] = [],
 ): Promise<DirectorySnapshot> {
   cwd = await realpath(cwd);
+  const repo = await repository(cwd);
+  // git 说不清（超时等）：不退回全量扫盘 —— 那正是大仓库拖垮对话的原因。
+  if (repo.failed)
+    return { files: {}, unreadable: [], warnings: ['git 命令超时，本轮按没有变更处理'] };
+  // git 仓库：只记有改动的文件，其余按 git 的版本算没变。
+  if (repo.root) return captureGitBaseline(cwd, repo.root);
   const files: Record<string, FileState> = Object.create(null);
   const unreadable: string[] = [];
   const warnings = new Set<string>();
@@ -429,7 +624,13 @@ export async function freezeTurnChanges(
   let files: SavedChange[] = [],
     warnings = before?.warnings ?? [],
     state: TurnChanges['state'] = 'unavailable';
-  if (before) {
+  if (before?.git) {
+    // git 仓库：轮末按需比一次改动清单，不再全量扫工作树。
+    const result = await freezeGitTurn(before.git, cwd, before.files);
+    files = result.files;
+    warnings = [...new Set([...warnings, ...result.warnings])];
+    state = warnings.length ? 'partial' : 'complete';
+  } else if (before) {
     try {
       const after = await captureDirectory(cwd, Object.keys(before.files));
       files = changesBetween(before, after);
@@ -544,60 +745,64 @@ async function uncommitted(
     files: [],
   };
   if (!repo.root) return { summary, files: [] };
-  try {
-    summary.head = (await command(cwd, 'git', ['rev-parse', '--verify', 'HEAD']))
-      .toString('utf8')
-      .trim();
-  } catch {
+  const head = await git(cwd, ['rev-parse', '--verify', 'HEAD']);
+  if (head.ok) summary.head = head.out.trim();
+  else {
     // 只有尚无首个提交可用空树；损坏的 HEAD 等错误不伪装为新仓库。
-    await command(cwd, 'git', ['symbolic-ref', 'HEAD']);
+    const symbolic = await git(cwd, ['symbolic-ref', 'HEAD']);
+    if (symbolic.timeout) {
+      summary.warnings.push(`${symbolic.reason}：本轮按没有变更处理`);
+      return { summary, files: [] };
+    }
+    if (!symbolic.ok) throw new Error(symbolic.reason);
   }
-  const paths = summary.head
-    ? [
-        ...(
-          await command(cwd, 'git', [
-            'diff',
-            '--relative',
-            '--no-ext-diff',
-            '--no-textconv',
-            '--no-renames',
-            '--name-only',
-            '-z',
-            summary.head,
-            '--',
-            pathspec,
-          ])
-        )
-          .toString('utf8')
-          .split('\0'),
-        ...(
-          await command(cwd, 'git', [
-            'ls-files',
-            '--others',
-            '--exclude-standard',
-            '-z',
-            '--',
-            pathspec,
-          ])
-        )
-          .toString('utf8')
-          .split('\0'),
-      ]
-    : requestedPath === undefined
-      ? await projectFilePaths(cwd)
-      : (
-          await command(cwd, 'git', [
-            'ls-files',
-            '--cached',
-            '--others',
-            '--exclude-standard',
-            '-z',
-            '--',
-            pathspec,
-          ])
-        )
-          .toString('utf8')
-          .split('\0');
+  const paths: string[] = [];
+  if (summary.head) {
+    const changed = await git(cwd, [
+      'diff',
+      '--relative',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '--name-only',
+      '-z',
+      summary.head,
+      '--',
+      pathspec,
+    ]);
+    if (!changed.ok) {
+      summary.warnings.push(`${changed.reason}：本轮按没有变更处理`);
+      return { summary, files: [] };
+    }
+    paths.push(...changed.out.split('\0'));
+    const untracked = await git(cwd, [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      pathspec,
+    ]);
+    if (untracked.ok) paths.push(...untracked.out.split('\0'));
+    else summary.warnings.push(`${untracked.reason}：未跟踪文件没有列出来`);
+  } else if (requestedPath === undefined) {
+    paths.push(...(await projectFilePaths(cwd)));
+  } else {
+    const listed = await git(cwd, [
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      pathspec,
+    ]);
+    if (!listed.ok) {
+      summary.warnings.push(`${listed.reason}：本轮按没有变更处理`);
+      return { summary, files: [] };
+    }
+    paths.push(...listed.out.split('\0'));
+  }
   const before: DirectorySnapshot = { files: Object.create(null), unreadable: [], warnings: [] };
   const after: DirectorySnapshot = { files: Object.create(null), unreadable: [], warnings: [] };
   const oldBudget = { remaining: TEXT_BUDGET },
@@ -614,25 +819,25 @@ async function uncommitted(
       if (current) after.files[path] = current;
       if (!summary.head) continue;
       const gitPath = slash(relative(repo.root!, resolve(cwd, path)));
-      const entry = (
-        await command(repo.root!, 'git', [
-          'ls-tree',
-          '-z',
-          summary.head,
-          '--',
-          `:(literal)${gitPath}`,
-        ])
-      ).toString('utf8');
-      if (!entry) continue;
-      const [mode, type, objectId] = entry.slice(0, entry.indexOf('\t')).split(' ');
+      const entry = await git(repo.root!, [
+        'ls-tree',
+        '-z',
+        summary.head,
+        '--',
+        `:(literal)${gitPath}`,
+      ]);
+      if (!entry.ok) throw new Error(entry.reason);
+      if (!entry.out) continue;
+      const [mode, type, objectId] = entry.out.slice(0, entry.out.indexOf('\t')).split(' ');
       if (type !== 'blob' || mode === '120000') {
         before.unreadable.push(path);
         summary.warnings.push(`${path}: 符号链接或子模块暂不提供 diff`);
         continue;
       }
-      const size = Number(
-        (await command(cwd, 'git', ['cat-file', '-s', objectId!])).toString('utf8'),
-      );
+      const measured = await git(cwd, ['cat-file', '-s', objectId!]);
+      if (!measured.ok) throw new Error(measured.reason);
+      const size = Number(measured.out.trim());
+      const blob = size > HASH_BYTE_LIMIT ? null : await gitBlob(cwd, objectId!);
       const old =
         size > HASH_BYTE_LIMIT
           ? {
@@ -642,7 +847,7 @@ async function uncommitted(
               text: null,
               note: '文件超过 16 MiB，不提供文本 diff',
             }
-          : stateOf(await command(cwd, 'git', ['cat-file', 'blob', objectId!]), oldBudget);
+          : stateOf(blob ?? Buffer.alloc(0), oldBudget);
       old.mode = mode === '100755' ? 0o755 : 0o644;
       // Git 在 Windows 不追踪 POSIX 权限，避免每个文件都因 mode 显示为改动。
       if (process.platform === 'win32' && current) current.mode = old.mode;
@@ -677,20 +882,19 @@ export async function readUncommittedFileChange(
   if (!file) throw new Error('此文件当前没有未提交改动');
   if (summary.head && file.before && fileSummary(file).textDiff) {
     // Git 对已跟踪文件按仓库属性比较，避免把工作树 CRLF 与 blob LF 当作整文件替换。
-    const patch = (
-      await command(summary.cwd, 'git', [
-        'diff',
-        '--no-ext-diff',
-        '--no-textconv',
-        '--no-renames',
-        '--no-color',
-        '--unified=3',
-        summary.head,
-        '--',
-        `:(literal)${file.path}`,
-      ])
-    ).toString('utf8');
-    return detail(file, patch);
+    const patch = await git(summary.cwd, [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '--no-color',
+      '--unified=3',
+      summary.head,
+      '--',
+      `:(literal)${file.path}`,
+    ]);
+    // git 超时：退回本地算差异（前后文本还在），不假装有 git 补丁。
+    return detail(file, patch.ok ? patch.out : undefined);
   }
   return detail(file);
 }

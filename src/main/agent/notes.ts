@@ -168,22 +168,30 @@ export function readPlan(root: string, sessionId: string): Plan | undefined {
   } catch {
     return undefined;
   }
+  // 小节边界只认行首的已知标题。
+  //
+  // 原来按「下一个 # 」截断：目标正文里只要有一行 markdown 标题（# 备注），
+  // 这一节就被截短 —— 目标被截没了，整份计划读不出来，这一轮就完全没有目标上下文。
+  const HEADINGS = ['目标', '约束', '步骤', '备注'];
+  const fileLines = text.split('\n');
   const section = (name: string): string[] => {
-    const start = text.indexOf(`# ${name}`);
+    const start = fileLines.findIndex((line) => line.trim() === `# ${name}`);
     if (start < 0) return [];
-    const rest = text.slice(start + name.length + 2);
-    const end = rest.search(/\n# /);
-    return (end < 0 ? rest : rest.slice(0, end))
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('（无）'));
+    const body: string[] = [];
+    for (let index = start + 1; index < fileLines.length; index += 1) {
+      const line = fileLines[index]!.trim();
+      if (HEADINGS.some((heading) => line === `# ${heading}`)) break;
+      body.push(line);
+    }
+    return body.filter((line) => line && !line.startsWith('（无）'));
   };
   const steps = section('步骤')
     .map((line) => /^- \[(todo|doing|done|blocked)\]\s*(.+)$/.exec(line))
     .filter((match): match is RegExpExecArray => Boolean(match))
     .map((match) => ({ status: match[1] as PlanStepStatus, text: match[2]! }));
   const parsed = planSchema.safeParse({
-    goal: section('目标')[0] ?? '',
+    // 目标可能是多行：整段都算目标，只取第一行会把目标说漏。
+    goal: section('目标').join('\n'),
     constraints: section('约束').map((line) => line.replace(/^-\s*/, '')),
     steps,
     notes: section('备注').map((line) => line.replace(/^-\s*/, '')),

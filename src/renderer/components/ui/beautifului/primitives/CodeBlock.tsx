@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { t } from '../../../../app/i18n';
 
 const FILE = "churn.ts";
@@ -157,7 +157,7 @@ export type CodeBlockProps = {
   tone?: "error";
 };
 
-export default function CodeBlock({
+export default memo(function CodeBlock({
   variant = "Code",
   lines = CODE_LINES,
   code,
@@ -174,12 +174,17 @@ export default function CodeBlock({
   // diff 视图默认折叠未改动的行：一次改动通常只碰几行，整份文件铺开既慢又看不出改在哪。
   const [showAllContext, setShowAllContext] = useState(false);
   const isDiff = variant === "Diff";
-  const diffRows = useMemo(
-    () => (showAllContext ? diff : collapseContext(diff)),
-    [diff, showAllContext],
-  );
+  // 改动行数跟展示行一起算：diff 视图每次渲染都要扫一遍 diff，别扫两遍。
+  const { rows: diffRows, added, removed } = useMemo(() => {
+    const rows = showAllContext ? diff : collapseContext(diff);
+    return {
+      rows,
+      added: diff.filter((row) => row.type === "add").length,
+      removed: diff.filter((row) => row.type === "del").length,
+    };
+  }, [diff, showAllContext]);
   const text = { ...DEFAULT_LABELS, ...labels };
-  const raw = code ?? lines.join("\n");
+  const raw = useMemo(() => code ?? lines.join("\n"), [code, lines]);
 
   const copy = useCallback(() => {
     navigator.clipboard.writeText(raw).then(() => {
@@ -188,9 +193,6 @@ export default function CodeBlock({
       setTimeout(() => setCopied(false), 1500);
     });
   }, [raw, onCopy]);
-
-  const added = diff.filter((r) => r.type === "add").length;
-  const removed = diff.filter((r) => r.type === "del").length;
 
   return (
     <div
@@ -286,4 +288,4 @@ export default function CodeBlock({
       </div>
     </div>
   );
-}
+});

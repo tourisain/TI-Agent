@@ -1645,10 +1645,8 @@ export const en: Record<string, string> = {
     'One proper noun per line. The transcription engine is hinted with them, and polishing follows the same spelling.',
   'settings.voicePolishDictionaryPlaceholder': 'TI Agent\nPi Coding Agent\nbetter-sqlite3',
   // 语音输入。
-  'voice.start': 'Voice input',
-  'voice.stop': 'Stop recording',
-  'voice.transcribing': 'Transcribing…',
-  'voice.noSession': 'Voice input needs an open chat',
+  'voice.hold': 'Hold to talk',
+  'voice.holdHint': 'Hold to talk, release to turn it into text',
   'voice.note': 'How the speech was recognized',
   'voice.empty': "Couldn't make that out",
   'voice.emptyHint': 'Get closer to the microphone and speak a little slower.',
@@ -1772,4 +1770,10 @@ export const en: Record<string, string> = {
   'usage.refreshHint': 'The balance comes live from the provider; press refresh to query it again.',
   'usage.unitTenThousand': 'w',
   'usage.unitHundredMillion': 'hundred M',
+  'prompt.optimize': 'Improve prompt',
+  'prompt.optimizeTitle': 'Rewrite this so it says exactly what you want',
+  'compaction.inProgress': 'Compacting context',
+  'compaction.spilled': 'Compacting: released {{0}} old tool outputs',
+  'compaction.rebuilding': 'Rebuilding context (attempt {{0}}/{{1}})',
+  'preview.zoomReset': 'Back to 100%',
 };

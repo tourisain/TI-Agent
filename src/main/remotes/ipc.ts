@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { checkWorkspaceSender } from '../ipc';
 import { onRemoteChange } from './events';
 import { helperSession, helperStates, onHelperState, retryHelper } from './helper';
+import { closeRemoteTask, remoteTasks } from './tasks';
 import {
   browseRemote,
   createRemoteDirectory,
@@ -86,10 +87,14 @@ export function registerRemoteIpc() {
     for (const window of BrowserWindow.getAllWindows())
       if (!window.isDestroyed()) window.webContents.send('workspace:remote-change', path);
   });
-  handle('tasks', (id) => helperSession(targetById(id)).listTasks());
-  handle('cancel-task', (id, taskId) =>
-    helperSession(targetById(id)).cancelTask(taskIdSchema.parse(taskId)),
-  );
+  handle('tasks', (id) => remoteTasks(targetById(id)));
+  handle('cancel-task', (id, taskId) => {
+    const target = targetById(id);
+    const task = taskIdSchema.parse(taskId);
+    // 先本地记一笔：用户关掉的命令不再问远端它还在不在。
+    closeRemoteTask(target, task);
+    return helperSession(target).cancelTask(task);
+  });
   handle('retry', (id) => retryHelper(targetById(id)));
   // 订阅方刚挂上监听时拿不到之前的推送：先回一次当前快照，之后按变化推。
   handle('helper-states', () => helperStates());

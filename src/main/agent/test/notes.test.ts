@@ -56,6 +56,15 @@ describe('会话计划', () => {
     expect(section).toContain('[doing]改登录表单');
   });
 
+  it('目标正文里的 markdown 标题不会把目标截没', () => {
+    // 目标被截短 → 整份计划读不出来 → 这一轮完全没有目标上下文。
+    writePlan(root, 's1', { ...plan, goal: '第一行\n# 补充说明\n最后一行' });
+    const read = readPlan(root, 's1');
+    expect(read?.goal).toContain('第一行');
+    expect(read?.goal).toContain('最后一行');
+    expect(read?.steps).toHaveLength(2);
+  });
+
   it('文件坏了就当没有计划，不阻断这一轮对话', () => {
     writePlan(root, 's1', plan);
     const path = join(root, 'notes', 'plan', 's1.md');

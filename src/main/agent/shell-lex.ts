@@ -89,6 +89,51 @@ export function shellWords(command: string): ShellWord[] {
   return words;
 }
 
+/**
+ * 有没有没闭合的引号。
+ *
+ * 没闭合时 shellWords 会把余下全文吃进同一个词 —— 路径边界判定因此静默失效
+ * （绝对路径被粘进一个「看起来不像路径」的词，就像没有越界路径一样）。
+ * 这种命令要单独认出来：看不懂的命令不能当成安全的。
+ */
+export function hasUnterminatedQuote(command: string): boolean {
+  let index = 0;
+  while (index < command.length) {
+    const char = command[index]!;
+    if (char === '\\') {
+      index += 2;
+      continue;
+    }
+    if (char === "'") {
+      const end = command.indexOf("'", index + 1);
+      if (end < 0) return true;
+      index = end + 1;
+      continue;
+    }
+    if (char === '"') {
+      let cursor = index + 1;
+      let closed = false;
+      while (cursor < command.length) {
+        const inner = command[cursor]!;
+        if (inner === '\\') {
+          cursor += 2;
+          continue;
+        }
+        if (inner === '"') {
+          closed = true;
+          break;
+        }
+        cursor += 1;
+      }
+      if (!closed) return true;
+      index = cursor + 1;
+      continue;
+    }
+    index += 1;
+  }
+  return false;
+}
+
 /** 像绝对路径的写法：盘符、UNC、POSIX 根。 */
 function looksAbsolute(value: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(value) || /^\\\\/.test(value) || value.startsWith('/');

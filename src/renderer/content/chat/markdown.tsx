@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 
-import type { ComponentProps } from 'react';
+import { memo, type ComponentProps } from 'react';
 import ayuDark from '@shikijs/themes/ayu-dark';
 import { createCodePlugin } from '@streamdown/code';
 import { createMathPlugin } from '@streamdown/math';
@@ -13,7 +13,8 @@ import {
 } from 'streamdown';
 import { cn } from '../../lib/utils';
 import { mermaidConfig, renderMermaid } from '../../lib/mermaid';
-import { t } from '../../app/i18n';
+import { t, useLocaleStore } from '../../app/i18n';
+import { createIncrementalHighlighter } from './code-highlight-cache';
 
 // mermaid 本体体积大，这里只注册插件对象，首次渲染图表时才动态加载真正的库。
 const lazyMermaidPlugin: DiagramPlugin = {
@@ -58,7 +59,8 @@ const syntaxTheme = { ...ayuDark, name: 'tiAgent-syntax', colorReplacements: syn
  * controls 走对象式配置时子项默认全开，不需要的必须显式关闭。
  */
 const chatStreamdownPlugins = {
-  code: createCodePlugin({ themes: [syntaxTheme, syntaxTheme] }),
+  // 高亮走 shiki：套一层缓存与增量，流式追加只重算尾部几行，重渲染直接吃缓存。
+  code: createIncrementalHighlighter(createCodePlugin({ themes: [syntaxTheme, syntaxTheme] })),
   math: createMathPlugin({ singleDollarTextMath: true }),
   mermaid: lazyMermaidPlugin,
 };
@@ -132,13 +134,18 @@ const markdownStyles =
  * - `isAnimating`：把仍在写的最后一块按「未完成」处理 —— 半截的 ``` 与 ** 由 remend 补齐，
  *   版面不会在字打到一半时跳一下；同时末尾挂一个光标，用户看得出还在输出。
  * - 刻意不开 `animated`（逐词浮现）：它会让文字落后于实际到达速度，感知上反而更慢。
+ *
+ * memo：长会话里每来一条新消息，整列消息都要重渲染；正文没变的消息不必再过一遍
+ * markdown 解析与译文组装，memo 挡掉这层开销（切语言靠组件内订阅 locale 自己重渲染）。
  */
-export function ChatMarkdown({
+export const ChatMarkdown = memo(function ChatMarkdown({
   children,
   className,
   mode = 'static',
   ...props
 }: ComponentProps<typeof Streamdown>) {
+  // 订阅语言：切语言时整棵树重渲染，代码块上的译文（复制、全屏）也得跟着换。
+  useLocaleStore((state) => state.locale);
   return (
     <Streamdown
       caret="block"
@@ -157,4 +164,4 @@ export function ChatMarkdown({
       {children}
     </Streamdown>
   );
-}
+});

@@ -14,6 +14,7 @@ import type { WebContents } from 'electron';
 import type { ApprovalMode, ApprovalRequest } from '../../shared/permissions';
 import { APPROVAL_MODES } from '../../shared/permissions';
 import { readSetting, writeSetting } from '../settings/prefs';
+import { hasUnterminatedQuote } from './shell-lex';
 import { noteApprovalPending, noteApprovalResolved } from './task-status';
 
 export type ApprovalActionKind = 'bash' | 'write' | 'edit' | 'screen';
@@ -71,6 +72,9 @@ const SIDE_EFFECT_COMMANDS = [
 
 /** 这个动作在智能授权下要不要问用户。 */
 export function needsConfirmation(action: ApprovalAction): boolean {
+  // 引号没闭合：路径边界判定会失效（词法器把余下全文吃进一个词），
+  // 这种命令一律问用户 —— 看不懂的命令不能当成没有风险。
+  if (action.kind === 'bash' && hasUnterminatedQuote(action.target)) return true;
   // 截屏的画面会随请求发给模型服务商：屏幕上的密钥、私密文档都跟着走，
   // 所以智能授权下也要问一句。
   if (action.kind === 'screen') return true;

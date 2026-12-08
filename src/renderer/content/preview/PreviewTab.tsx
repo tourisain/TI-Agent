@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import hljs from 'highlight.js/lib/common';
 import { LoaderCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -51,12 +51,31 @@ const scrollMemory = new Map<string, number>();
 
 /** 文件预览标签内容：按 DocumentContent.format 分流到各预览器。文档加载经注入的
  *  ContentLoader，本域不感知条目树与读取 IPC。 */
+/** 标题锚点：内部锚点（# 小节）要能跳，标题就得有 id。 */
+function headingId(children: ReactNode): string {
+  const text = Array.isArray(children) ? children.join('') : String(children ?? '');
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}-]/gu, '');
+}
+
 export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }) {
   const loader = useContentLoader();
   const [doc, setDoc] = useState<LoadedDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const scrollContainer = useRef<HTMLDivElement>(null);
+  // HTML 预览的缩放：ctrl+滚轮（触控板捏合同理）。
+  const [zoom, setZoom] = useState(1);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+
+  // 缩放要作用到内层文档上：外框缩放只是把画面裁掉，读起来更糟。
+  useEffect(() => {
+    const inner = frameRef.current?.contentDocument;
+    if (inner?.documentElement) inner.documentElement.style.zoom = String(zoom);
+  }, [zoom]);
   const docRef = useRef<LoadedDocument | null>(null);
   docRef.current = doc;
   const scrollKey = `${tabId}:${groupId}`;
@@ -166,8 +185,19 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
     >
       {/* 白底文档以圆角卡片呈现：暗色模式下避免白色大块与深色界面生硬相接。 */}
       {branch === 'html' && (
-        <div className="min-h-0 flex-1 overflow-hidden rounded-card border border-line">
+        <div
+          className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-line"
+          onWheel={(event) => {
+            // 捏合缩放：触控板的捏合在 Chromium 里就是 ctrl+滚轮。
+            if (!event.ctrlKey) return;
+            event.preventDefault();
+            setZoom((current) =>
+              Math.min(3, Math.max(0.5, current + (event.deltaY < 0 ? 0.1 : -0.1))),
+            );
+          }}
+        >
           <iframe
+            ref={frameRef}
             title={content.title}
             className="size-full border-0 bg-white"
             sandbox="allow-same-origin"
@@ -190,6 +220,16 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
               );
             }}
           />
+          {zoom !== 1 && (
+            <button
+              className="absolute bottom-2 right-2 rounded-control border border-line bg-surface px-2 py-1 text-11 text-ink-3"
+              onClick={() => setZoom(1)}
+              title={t('preview.zoomReset', '回到 100%')}
+              type="button"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+          )}
         </div>
       )}
       {branch === 'pdf' &&
@@ -288,40 +328,72 @@ export function PreviewTab({ tabId, groupId }: { tabId: TabId; groupId: string }
           ref={scrollContainer}
           onScroll={(event) => onScroll(event.currentTarget.scrollTop)}
         >
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ href, children }) => (
-                <button className="text-ink underline" onClick={() => href && openLink(href)}>
-                  {children}
-                </button>
-              ),
-              img: ({ src, alt }) =>
-                src ? (
-                  <img
-                    src={doc.resolveImage?.(src) ?? src}
-                    alt={alt ?? ''}
-                    className="mx-auto max-w-full rounded-card"
-                    loading="lazy"
-                  />
-                ) : null,
-              code: ({ className, children }) => {
-                const language = /language-([\w+.-]+)/.exec(className ?? '')?.[1];
-                if (!language || !hljs.getLanguage(language))
-                  return <code className={className}>{children}</code>;
-                return (
-                  <code
-                    className={className}
-                    dangerouslySetInnerHTML={{
-                      __html: hljs.highlight(String(children), { language }).value,
-                    }}
-                  />
-                );
-              },
-            }}
-          >
-            {content.text ?? ''}
-          </ReactMarkdown>
+          <div className="mx-auto w-full max-w-[60rem]">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                a: ({ href, children }) =>
+                  href?.startsWith('#') ? (
+                    <button
+                      className="text-ink underline"
+                      onClick={() => {
+                        const target = scrollContainer.current?.querySelector(
+                          `#${CSS.escape(href.slice(1))}`,
+                        );
+                        target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                      }}
+                    >
+                      {children}
+                    </button>
+                  ) : (
+                    <button className="text-ink underline" onClick={() => href && openLink(href)}>
+                      {children}
+                    </button>
+                  ),
+                h1: ({ children }) => <h1 id={headingId(children)}>{children}</h1>,
+                h2: ({ children }) => <h2 id={headingId(children)}>{children}</h2>,
+                h3: ({ children }) => <h3 id={headingId(children)}>{children}</h3>,
+                h4: ({ children }) => <h4 id={headingId(children)}>{children}</h4>,
+                table: ({ children }) => (
+                  <div className="my-3 overflow-x-auto rounded-card border border-line">
+                    <table className="w-full border-collapse text-13">{children}</table>
+                  </div>
+                ),
+                th: ({ children }) => (
+                  <th className="border-b border-line bg-field px-3 py-2 text-left font-medium">
+                    {children}
+                  </th>
+                ),
+                td: ({ children }) => (
+                  <td className="border-b border-line px-3 py-2 align-top">{children}</td>
+                ),
+                img: ({ src, alt }) =>
+                  src ? (
+                    <img
+                      src={doc.resolveImage?.(src) ?? src}
+                      alt={alt ?? ''}
+                      className="mx-auto max-w-full rounded-card"
+                      loading="lazy"
+                    />
+                  ) : null,
+                code: ({ className, children }) => {
+                  const language = /language-([\w+.-]+)/.exec(className ?? '')?.[1];
+                  if (!language || !hljs.getLanguage(language))
+                    return <code className={className}>{children}</code>;
+                  return (
+                    <code
+                      className={className}
+                      dangerouslySetInnerHTML={{
+                        __html: hljs.highlight(String(children), { language }).value,
+                      }}
+                    />
+                  );
+                },
+              }}
+            >
+              {content.text ?? ''}
+            </ReactMarkdown>
+          </div>
         </div>
       )}
     </section>

@@ -1,8 +1,17 @@
 // Shell 词法：引号与转义要还原，带空格的路径必须是一个词。
 import { describe, expect, it } from 'vitest';
-import { pathCandidates, shellWords } from '../shell-lex';
+import { hasUnterminatedQuote, pathCandidates, shellWords } from '../shell-lex';
 
 const texts = (command: string) => shellWords(command).map((word) => word.text);
+
+describe('hasUnterminatedQuote', () => {
+  it('引号没闭合要说出来：路径边界判定会因此静默失效', () => {
+    expect(hasUnterminatedQuote('python -c "print(1)')).toBe(true);
+    expect(hasUnterminatedQuote("grep 'abc file")).toBe(true);
+    expect(hasUnterminatedQuote('echo "a\\"b"')).toBe(false);
+    expect(hasUnterminatedQuote('ls -la /tmp')).toBe(false);
+  });
+});
 
 describe('shellWords', () => {
   it('按空白切词', () => {

@@ -13,6 +13,7 @@ import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CheckpointRestoreView, CheckpointView } from '../../shared/session';
+import { GIT_TIMEOUT_MS } from './changes';
 
 export type Checkpoint = CheckpointView;
 export type RestorePreview = CheckpointRestoreView;
@@ -39,7 +40,9 @@ function git(
   cwd: string,
   args: string[],
   env: NodeJS.ProcessEnv = {},
-  timeout = 30_000,
+  // 单条 git 命令 3 秒：大仓库上 add -A 要扫整棵树，超时就放弃这一轮打点，
+  // 也不能让它占着主进程（打点本身是异步的，但子进程会一直跑）。
+  timeout = GIT_TIMEOUT_MS,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -78,9 +81,7 @@ async function worktreeTree(cwd: string): Promise<string> {
 
 /** 未跟踪文件太多就放弃打检查点：这种仓库多半没忽略 node_modules，打包会拖死主进程。 */
 async function tooManyUntracked(cwd: string): Promise<boolean> {
-  const listed = await git(cwd, ['ls-files', '--others', '--exclude-standard'], {}, 5000).catch(
-    () => '',
-  );
+  const listed = await git(cwd, ['ls-files', '--others', '--exclude-standard']).catch(() => '');
   const count = listed.split('\n').filter(Boolean).length;
   return count > MAX_UNTRACKED;
 }

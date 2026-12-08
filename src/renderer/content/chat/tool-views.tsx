@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { diffLines, diffWords } from 'diff';
 import type { AgentToolResult } from '../../../shared/api';
 import type { CodePiece, DiffRow } from '@/components/ui/beautifului/primitives/CodeBlock';
@@ -75,13 +76,16 @@ function buildDiffRows(oldText: string, newText: string): DiffRow[] {
 function BashView({ result, failed }: ViewProps) {
   const command = (result.input as { command?: string } | null)?.command ?? '';
   const stdout = outputText(result);
-  if (!command && !stdout) return null;
   // 命令与输出合入一张卡：行首 $ 提示符 + 空行分隔；复制取原始文本（不带提示符）。
-  const lines = [
-    ...(command ? [`$ ${command.split('\n')[0]!}`, ...command.split('\n').slice(1)] : []),
-    ...(command && stdout ? [''] : []),
-    ...(stdout ? stdout.split('\n') : []),
-  ];
+  const lines = useMemo(
+    () => [
+      ...(command ? [`$ ${command.split('\n')[0]!}`, ...command.split('\n').slice(1)] : []),
+      ...(command && stdout ? [''] : []),
+      ...(stdout ? stdout.split('\n') : []),
+    ],
+    [command, stdout],
+  );
+  if (!command && !stdout) return null;
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
       <CodeBlock
@@ -97,9 +101,33 @@ function BashView({ result, failed }: ViewProps) {
   );
 }
 
-/** read/grep/find/ls：路径或模式做标题，文本输出原样展示。 */
-function TextView({ result, title, failed }: ViewProps & { title: string }) {
+/**
+ * grep 结果最多渲染多少行。
+ *
+ * 命中上千行时整屏都是路径，看不出重点；而且每行都是一个 DOM 节点，
+ * 长会话里光这些节点就够滚动卡顿。剩下的行折成一行提示，全文让模型用 search_output 找回来。
+ */
+const GREP_LINE_LIMIT = 200;
+
+/**
+ * read/find/ls 的输出上限，比 grep 更小。
+ *
+ * 这些结果本来就该短：超长多半是没看全的目录或文件，展开也看不清，
+ * 不如留个口子让模型按需要再取一次。
+ */
+const OUTPUT_LINE_LIMIT = 100;
+
+/** 截断输出：超出的行不渲染，只记下还剩多少行。 */
+export function limitOutput(text: string, limit: number): { lines: string[]; hidden: number } {
+  const lines = text.split('\n');
+  if (lines.length <= limit) return { lines, hidden: 0 };
+  return { lines: lines.slice(0, limit), hidden: lines.length - limit };
+}
+
+/** read/grep/find/ls：路径或模式做标题，文本输出按上限截断。 */
+function TextView({ result, title, failed, limit }: ViewProps & { title: string; limit: number }) {
   const text = outputText(result);
+  const { lines, hidden } = useMemo(() => limitOutput(text, limit), [text, limit]);
   if (!text) return null;
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
@@ -107,10 +135,19 @@ function TextView({ result, title, failed }: ViewProps & { title: string }) {
         bodyClassName="max-h-80 overflow-y-auto"
         filename={title}
         fill
-        lines={text.split('\n')}
+        lines={lines}
         plain={result.name !== 'read'}
         tone={failed ? 'error' : undefined}
       />
+      {hidden > 0 && (
+        <p className="px-1 text-2xs text-ink-3">
+          {t(
+            'auto.57aeedce',
+            '还有 {{0}} 行未显示（让模型用 search_output 找回原文，或换个命令再看）',
+            { 0: hidden },
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -137,6 +174,7 @@ function ImageView({ result }: ViewProps) {
 function WriteView({ result, failed }: ViewProps) {
   const input = result.input as { path?: string; content?: string } | null;
   const text = input?.content ?? '';
+  const lines = useMemo(() => text.split('\n'), [text]);
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
       {text ? (
@@ -144,7 +182,7 @@ function WriteView({ result, failed }: ViewProps) {
           bodyClassName="max-h-80 overflow-y-auto"
           filename={input?.path ?? ''}
           fill
-          lines={text.split('\n')}
+          lines={lines}
           tone={failed ? 'error' : undefined}
         />
       ) : (
@@ -159,17 +197,25 @@ function EditView({ result, failed }: ViewProps) {
     path?: string;
     edits?: { oldText?: string; newText?: string }[];
   } | null;
-  const edits = (input?.edits ?? []).filter(
-    (edit) => edit.oldText !== undefined && edit.newText !== undefined,
+  const editList = input?.edits;
+  // diff 行按改动块算一次：diff 要扫全文，工具卡重渲染时不该重算。
+  const edits = useMemo(
+    () =>
+      (editList ?? []).filter((edit) => edit.oldText !== undefined && edit.newText !== undefined),
+    [editList],
+  );
+  const rows = useMemo(
+    () => edits.map((edit) => buildDiffRows(edit.oldText!, edit.newText!)),
+    [edits],
   );
   if (!edits.length) return null;
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
-      {edits.map((edit, index) => (
+      {rows.map((diff, index) => (
         <CodeBlock
           key={index}
           bodyClassName="max-h-80 overflow-y-auto"
-          diff={buildDiffRows(edit.oldText!, edit.newText!)}
+          diff={diff}
           filename={input?.path ?? ''}
           fill
           tone={failed ? 'error' : undefined}
@@ -186,6 +232,7 @@ function GenericView({ result, failed }: ViewProps) {
   const entries =
     input && typeof input === 'object' ? Object.entries(input as Record<string, unknown>) : [];
   const text = outputText(result);
+  const lines = useMemo(() => text.split('\n'), [text]);
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1">
       {entries.map(([key, value]) => (
@@ -201,7 +248,7 @@ function GenericView({ result, failed }: ViewProps) {
           bodyClassName="max-h-64 overflow-y-auto"
           filename={result.name}
           fill
-          lines={text.split('\n')}
+          lines={lines}
           plain
           tone={failed ? 'error' : undefined}
         />
@@ -225,19 +272,36 @@ function ToolView({ result, failed }: ViewProps) {
       return result.output?.image ? (
         <ImageView failed={failed} result={result} />
       ) : (
-        <TextView failed={failed} result={result} title={str('path')} />
+        <TextView failed={failed} limit={OUTPUT_LINE_LIMIT} result={result} title={str('path')} />
       );
     case 'ls':
-      return <TextView failed={failed} result={result} title={str('path') || '.'} />;
+      return (
+        <TextView
+          failed={failed}
+          limit={OUTPUT_LINE_LIMIT}
+          result={result}
+          title={str('path') || '.'}
+        />
+      );
     case 'grep':
+      return (
+        <TextView failed={failed} limit={GREP_LINE_LIMIT} result={result} title={str('pattern')} />
+      );
     case 'find':
-      return <TextView failed={failed} result={result} title={str('pattern')} />;
+      return (
+        <TextView
+          failed={failed}
+          limit={OUTPUT_LINE_LIMIT}
+          result={result}
+          title={str('pattern')}
+        />
+      );
     default:
       return <GenericView failed={failed} result={result} />;
   }
 }
 
-export function ToolBody({
+export const ToolBody = memo(function ToolBody({
   result,
   failed = false,
 }: {
@@ -259,4 +323,4 @@ export function ToolBody({
       <ToolView failed={failed} result={result} />
     </>
   );
-}
+});

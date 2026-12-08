@@ -13,6 +13,7 @@ import {
   Mic,
   Paperclip,
   ScanLine,
+  Wand2,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -495,6 +496,22 @@ export function ChatComposer({
     }
   };
 
+  // 提示词优化：把随手写的一句话改写成更清楚、可执行的请求；结果只填回输入框。
+  const [optimizing, setOptimizing] = useState(false);
+  const optimizePrompt = async () => {
+    if (!window.tiAgent || optimizing || !value.trim()) return;
+    setOptimizing(true);
+    try {
+      const result = await window.tiAgent.prompt.optimize(sessionId, value);
+      editorRef.current?.replaceRange(0, value.length, result.text);
+      onChange(result.text);
+    } catch (error) {
+      setFileError(errorText(error));
+    } finally {
+      setOptimizing(false);
+    }
+  };
+
   // 候选菜单的键盘协议：菜单打开时消费按键并移动高亮，否则交回编辑器默认行为。
   const menuApi = {
     onKey: (key: 'down' | 'up' | 'select' | 'close'): boolean => {
@@ -525,62 +542,67 @@ export function ChatComposer({
 
   const sendable = configured && !modelUnavailable && canSend;
 
-  // 语音输入：点一下开始录，再点一下停并转写；转写出来的字插到光标处。
-  const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
-  const voiceRef = useRef<VoiceSession | null>(null);
+  // 按住说话：按下开始录，松开自动转成文字插到光标处。
+  //
+  // 复用现成的录音与转写通路（startVoice/stop），只是把「点一下开始」换成「按住开始」。
+  const [holding, setHolding] = useState(false);
+  const holdRef = useRef<{ session: Promise<VoiceSession> } | null>(null);
 
   // 组件没了就把麦克风放掉：否则任务栏上的录音指示灯会一直亮着。
-  useEffect(() => () => voiceRef.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      const pending = holdRef.current;
+      holdRef.current = null;
+      void pending?.session.then((session) => session.cancel()).catch(() => {});
+    },
+    [],
+  );
 
-  const toggleVoice = async () => {
-    if (!sessionId) {
-      showToast({
-        variant: 'error',
-        title: t('voice.noSession', '语音输入需要先打开一个会话'),
-        description: '',
-      });
-      return;
-    }
-    if (voiceState === 'recording') {
-      const session = voiceRef.current;
-      voiceRef.current = null;
-      setVoiceState('transcribing');
-      try {
-        const result = await session?.stop();
-        if (result?.text) {
-          const caret = editorRef.current?.selectionStart() ?? value.length;
-          editorRef.current?.insertAt(caret, result.text);
-        }
-        if (result?.note)
-          showToast({
-            variant: 'neutral',
-            title: t('voice.note', '语音识别说明'),
-            description: result.note,
-          });
-        if (result && !result.text)
-          showToast({
-            variant: 'error',
-            title: t('voice.empty', '没有听清'),
-            description: t('voice.emptyHint', '离麦克风近一点、说慢一点再试一次。'),
-          });
-      } catch (error) {
-        showToast({
-          variant: 'error',
-          title: t('voice.failed', '语音转写失败'),
-          description: errorText(error),
-        });
-      } finally {
-        setVoiceState('idle');
-      }
-      return;
-    }
-    try {
-      voiceRef.current = await startVoice(sessionId);
-      setVoiceState('recording');
-    } catch (error) {
+  const startHold = () => {
+    if (!sessionId || holdRef.current) return;
+    setHolding(true);
+    // 录音是异步的（要开麦）：松手可能比它快，所以先记下 promise，抬手时再等它。
+    const pending = { session: startVoice(sessionId) };
+    holdRef.current = pending;
+    void pending.session.catch((error) => {
+      holdRef.current = null;
+      setHolding(false);
       showToast({
         variant: 'error',
         title: t('voice.micDenied', '拿不到麦克风'),
+        description: errorText(error),
+      });
+    });
+  };
+
+  const endHold = async () => {
+    const pending = holdRef.current;
+    holdRef.current = null;
+    setHolding(false);
+    if (!pending) return;
+    try {
+      const session = await pending.session;
+      const result = await session.stop();
+      if (result.text) {
+        const caret = editorRef.current?.selectionStart() ?? value.length;
+        editorRef.current?.insertAt(caret, result.text);
+      }
+      if (result.note)
+        showToast({
+          variant: 'neutral',
+          title: t('voice.note', '语音识别说明'),
+          description: result.note,
+        });
+      if (!result.text)
+        showToast({
+          variant: 'error',
+          title: t('voice.empty', '没有听清'),
+          description: t('voice.emptyHint', '离麦克风近一点、说慢一点再试一次。'),
+        });
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: t('voice.failed', '语音转写失败'),
         description: errorText(error),
       });
     }
@@ -834,6 +856,14 @@ export function ChatComposer({
           >
             <ScanLine />
           </IconButton>
+          <IconButton
+            aria-label={t('prompt.optimize', '优化提示词')}
+            disabled={!value.trim() || optimizing}
+            onClick={() => void optimizePrompt()}
+            title={t('prompt.optimizeTitle', '把这段话改写得更清楚再发')}
+          >
+            <Wand2 />
+          </IconButton>
           <div className="flex-1" />
           {configured && contextUsage && (
             <ContextIndicator
@@ -1076,31 +1106,15 @@ export function ChatComposer({
             </Popover.Root>
           )}
           <IconButton
-            aria-label={
-              voiceState === 'recording'
-                ? t('voice.stop', '停止录音')
-                : t('voice.start', '语音输入')
-            }
-            className={
-              voiceState === 'recording' ? 'bg-red text-white hover:bg-red hover:text-white' : ''
-            }
-            disabled={voiceState === 'transcribing'}
-            onClick={() => void toggleVoice()}
-            title={
-              voiceState === 'recording'
-                ? t('voice.stop', '停止录音')
-                : voiceState === 'transcribing'
-                  ? t('voice.transcribing', '正在转写…')
-                  : t('voice.start', '语音输入')
-            }
+            aria-label={t('voice.hold', '按住说话')}
+            className={holding ? 'bg-red text-white hover:bg-red hover:text-white' : ''}
+            disabled={!sessionId}
+            onPointerDown={startHold}
+            onPointerUp={() => void endHold()}
+            onPointerCancel={() => void endHold()}
+            title={t('voice.holdHint', '按住说话，松开转成文字')}
           >
-            {voiceState === 'recording' ? (
-              <Square className="size-3 fill-current" />
-            ) : voiceState === 'transcribing' ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <Mic className="size-4" />
-            )}
+            {holding ? <Square className="size-3 fill-current" /> : <Mic className="size-4" />}
           </IconButton>
           {busy ? (
             <IconButton

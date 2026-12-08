@@ -32,7 +32,8 @@ beforeAll(async () => {
     },
   );
   ({ WorkbenchExplorer, currentContainerOf } = await import('../WorkbenchExplorer'));
-});
+  // 并行跑全套时这个动态导入会慢（同一时刻别的文件在抢 CPU）：10 秒的默认超时不够。
+}, 30_000);
 
 const remoteProject: WorkspaceEntry = {
   id: 'p-remote',

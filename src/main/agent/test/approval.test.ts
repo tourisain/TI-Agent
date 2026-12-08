@@ -38,6 +38,11 @@ describe('要不要问用户', () => {
     expect(needsConfirmation({ kind: 'bash', target: 'pnpm test' })).toBe(false);
   });
 
+  it('引号没闭合的命令一律问（路径边界判定会失效）', () => {
+    expect(needsConfirmation({ kind: 'bash', target: 'python -c "print(1)' })).toBe(true);
+    expect(needsConfirmation({ kind: 'bash', target: "grep 'abc file" })).toBe(true);
+  });
+
   it('有副作用的命令要问', () => {
     for (const command of [
       'rm -rf build',
