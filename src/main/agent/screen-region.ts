@@ -65,6 +65,10 @@ export function pngSize(bytes: Buffer): { width: number; height: number } | null
 
 /** 正在跑的覆盖层：同时只允许一个。 */
 let activeOverlay: BrowserWindow | null = null;
+/** 覆盖层打开的时刻：用来判断这次框选是不是已经僵住了。 */
+let overlayStartedAt = 0;
+/** 超过这个时长还没交回结果，就当这次框选已经失效（比整体超时短得多，便于自愈）。 */
+const STALE_OVERLAY_MS = 30_000;
 
 /** 覆盖层之前的前台窗口：关掉覆盖层要把焦点还回去。 */
 function foregroundWindow(): BrowserWindow | null {
@@ -141,7 +145,15 @@ function waitForOverlay(
  * 取消返回 `{ ok: false }`（没有 error）：用户自己按的取消不是错误。
  */
 export async function startRegionCapture(): Promise<ScreenRegionResult> {
-  if (activeOverlay) return { ok: false, error: '截图正在进行中。' };
+  if (activeOverlay) {
+    // 僵住的覆盖层不能永久占着这个功能：窗口不可见或已经超时，就丢掉重来，
+    // 否则第一次出问题之后，之后每次点截图都只会得到「正在进行中」。
+    const stale = Date.now() - overlayStartedAt > STALE_OVERLAY_MS;
+    const lost = activeOverlay.isDestroyed() || !activeOverlay.isVisible();
+    if (!stale && !lost) return { ok: false, error: '截图正在进行中。' };
+    if (!activeOverlay.isDestroyed()) activeOverlay.destroy();
+    activeOverlay = null;
+  }
   const owner = foregroundWindow();
   let overlay: BrowserWindow | null = null;
   try {
@@ -176,6 +188,7 @@ export async function startRegionCapture(): Promise<ScreenRegionResult> {
       },
     });
     activeOverlay = overlay;
+    overlayStartedAt = Date.now();
     // 先挂 IPC 再加载页面：页面里的 ready 可能早于加载完成，晚了这条消息就丢了。
     const submitted = waitForOverlay(overlay, state);
     const devUrl = !app.isPackaged ? process.env.TI_AGENT_DEV_URL : undefined;
@@ -183,7 +196,20 @@ export async function startRegionCapture(): Promise<ScreenRegionResult> {
       ? overlay.loadURL(`${devUrl}/features/screen-region/region-overlay.html`)
       : overlay.loadFile(join(__dirname, '../renderer/features/screen-region/region-overlay.html'));
     await loading;
-    overlay.show();
+    // 透明置顶窗在 Windows 上偶发 show() 之后仍不可见（窗口存在、页面 visibilityState 是 hidden、
+    // 鼠标事件一个都收不到）。那一次框选就永远挂在那里，用户看到的只是「点了没反应」。
+    // 这里依次抬最上层并用 showInactive 真正显示，再核对一次可见性。
+    overlay.setAlwaysOnTop(true, 'screen-saver');
+    overlay.showInactive();
+    overlay.moveTop();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    if (!overlay.isVisible()) {
+      overlay.show();
+      overlay.moveTop();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    if (!overlay.isVisible())
+      return { ok: false, error: '覆盖层没能显示出来，请关掉全屏窗口后重试。' };
     const payload = await submitted;
     if (!payload) return { ok: false };
     const region = clampRegion(payload.region, { width: shot.width, height: shot.height });

@@ -13,6 +13,18 @@
       body {
         background: transparent;
       }
+      /*
+       * 必须有高度：RegionOverlay 用 h-full 铺满窗口，而百分比高度要有确定的祖先高度。
+       * 少了这几行，#root 高度是 auto → 画布高度 0 → 截图底图不显示、点哪儿都点不到画布
+       * （elementFromPoint 落到 BODY），表现就是「点截图毫无反应」。
+       */
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
     </style>
   </head>
   <body>
