@@ -94,6 +94,7 @@ import {
 import { searchMcpRegistry } from './mcp-registry';
 import { domainTools, listBuiltinCapabilities, setBuiltinCapabilities } from './tools';
 import { runMigration, scanMigrationSources } from './migrate';
+import { installRegistrySkills, scanRegistry } from './skill-registry';
 import {
   deviceSummary,
   pairDevice,
@@ -352,6 +353,10 @@ export function registerAgentIpc() {
   );
 
   const name = z.string().trim().min(1).max(100);
+  handle('capabilities:scan-skill-registry', () => scanRegistry());
+  handle('capabilities:install-registry-skills', (ids) =>
+    installRegistrySkills(Array.isArray(ids) ? ids.map(String) : []),
+  );
   handle('devices:summary', () => deviceSummary());
   handle('devices:start-pairing', () => startDevicePairing());
   handle('devices:stop-pairing', () => stopDevicePairing());

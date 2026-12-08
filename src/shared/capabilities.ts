@@ -184,6 +184,38 @@ export interface MigrationAsset {
   path?: string;
 }
 
+/** 远程技能库的候选（只含路径清单，正文在安装时才下载）。 */
+export interface RemoteSkillView {
+  id: string;
+  name: string;
+  slug: string;
+  repo: string;
+  path: string;
+  sourceId: string;
+  sourceLabel: string;
+  /** 本地已有同名技能：跳过，不覆盖。 */
+  exists: boolean;
+}
+
+export interface SkillRegistryScanView {
+  candidates: RemoteSkillView[];
+  sources: {
+    id: string;
+    label: string;
+    repo: string;
+    found: number;
+    truncated: number;
+    error: string | null;
+  }[];
+}
+
+export interface SkillRegistryInstallView {
+  installed: string[];
+  skipped: string[];
+  blocked: { name: string; reason: string }[];
+  failed: { name: string; reason: string }[];
+}
+
 /** 已授权设备：公钥指纹就是凭证，撤销即删除这条记录。 */
 export interface PairedDeviceView {
   id: string;
@@ -308,6 +340,10 @@ export interface CapabilityApi {
   /** 从指定 DeepSeek 模型供应商复制一份搜索配置（密钥在主进程内部搬）；不可用时返回 null。 */
   importWebSearchKey(providerId: string): Promise<WebSearchEntryView[] | null>;
   /** 扫描本机已装的其它 agent 软件，列出可迁移的指令/技能/MCP/会话（只读，不读会话正文）。 */
+  /** 扫描远程技能库（每仓库一次请求，只取路径清单）。 */
+  scanSkillRegistry(): Promise<SkillRegistryScanView>;
+  /** 安装选中的远程技能；被投毒扫描拦下的不会留下文件。 */
+  installRegistrySkills(ids: string[]): Promise<SkillRegistryInstallView>;
   /** 本机设备身份指纹与已授权设备清单。 */
   deviceSummary(): Promise<DeviceSummaryView>;
   /** 打开一次配对窗口（短窗口、有限次尝试），返回配对码与端口。 */
