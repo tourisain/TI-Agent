@@ -141,13 +141,19 @@ export interface SettingsApi {
   /** 语义召回服务地址：留空＝不做语义检索；填了就用本机推理服务的 embedding 端点。 */
   getSemanticEndpoint(): Promise<string>;
   setSemanticEndpoint(url: string): Promise<string>;
-  /** 判断模型（决策点用）：服务地址、模型 id 与是否已设密钥；留空＝不做判断。 */
-  getDecisionModel(): Promise<{ endpoint: string; model: string; hasKey: boolean }>;
+  /** 判断模型（决策点用）：服务地址、模型 id、是否已设密钥与总开关；留空＝不做判断。 */
+  getDecisionModel(): Promise<{
+    endpoint: string;
+    model: string;
+    hasKey: boolean;
+    enabled: boolean;
+  }>;
   setDecisionModel(value: {
     endpoint?: string;
     model?: string;
     apiKey?: string;
-  }): Promise<{ endpoint: string; model: string; hasKey: boolean }>;
+    enabled?: boolean;
+  }): Promise<{ endpoint: string; model: string; hasKey: boolean; enabled: boolean }>;
   /** 对外提供本机 MCP 服务：开了别的 Agent 就能把本机能力当工具调。 */
   getMcpServer(): Promise<McpServerStatus>;
   setMcpServer(enabled: boolean): Promise<McpServerStatus>;

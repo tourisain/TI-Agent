@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, Lock, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { LoaderCircle, Lock, SlidersHorizontal } from 'lucide-react';
 import type { AgentCapabilityView } from '../../../../shared/api';
 import { Button } from '../../../components/ui/button';
 import { Switch } from '@/components/ui/beautifului/atoms/Switch';
@@ -76,7 +76,6 @@ export function CapabilitiesSection() {
       <SectionHeader
         action={
           <Button onClick={() => setMigrationOpen(true)} size="sm" variant="outline">
-            <Sparkles className="size-4" />
             {t('auto.c13122fa', '从其它 Agent 迁移')}
           </Button>
         }

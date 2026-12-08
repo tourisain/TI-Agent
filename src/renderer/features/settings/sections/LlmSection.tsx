@@ -307,7 +307,12 @@ export function LlmSection() {
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<RoutingPolicy | null>(null);
   const [semanticEndpoint, setSemanticEndpoint] = useState('');
-  const [decision, setDecision] = useState({ endpoint: '', model: '', hasKey: false });
+  const [decision, setDecision] = useState({
+    endpoint: '',
+    model: '',
+    hasKey: false,
+    enabled: true,
+  });
   // 密钥不读回：输入框只装「这次要写什么」，保存后清空。
   const [decisionKey, setDecisionKey] = useState('');
 
@@ -324,7 +329,7 @@ export function LlmSection() {
         setProviders(list);
         setPolicy(routing ?? null);
         setSemanticEndpoint(semantic ?? '');
-        setDecision(decisionModel ?? { endpoint: '', model: '', hasKey: false });
+        setDecision(decisionModel ?? { endpoint: '', model: '', hasKey: false, enabled: true });
         setDetail((current) => {
           if (selectId && list.some(({ id }) => id === selectId)) {
             return { mode: 'edit', id: selectId };
@@ -380,7 +385,12 @@ export function LlmSection() {
   };
 
   /** 保存判断模型配置：失焦才存，存回主进程归一后的值。 */
-  const saveDecision = (next: { endpoint: string; model: string; apiKey?: string }) => {
+  const saveDecision = (next: {
+    endpoint: string;
+    model: string;
+    apiKey?: string;
+    enabled?: boolean;
+  }) => {
     // 公网地址必须 https：判断要把会话状态发过去，密钥不该走明文。
     if (next.endpoint && !isLoopbackUrl(next.endpoint) && !next.endpoint.startsWith('https://')) {
       showToast({
@@ -530,6 +540,22 @@ export function LlmSection() {
         )}
         title={t('settings.decisionGroup', '判断模型（可选）')}
       >
+        <SettingRow
+          description={t(
+            'settings.decisionEnabledRow',
+            '关掉后两个决策点都不再调用它：配置留着，随时可以开回来。',
+          )}
+          settingId="decision-enabled"
+          title={t('settings.decisionEnabled', '启用判断模型')}
+        >
+          <Switch
+            checked={decision.enabled}
+            label={t('settings.decisionEnabled', '启用判断模型')}
+            onChange={(next) =>
+              saveDecision({ endpoint: decision.endpoint, model: decision.model, enabled: next })
+            }
+          />
+        </SettingRow>
         <SettingRow
           description={t(
             'settings.decisionEndpointRow',

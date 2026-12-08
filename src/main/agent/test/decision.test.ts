@@ -1,8 +1,15 @@
 // 判断点：一次「只出一个标签」的请求换各候选的概率；判断不了就返回 null。
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const state = vi.hoisted(() => ({ endpoint: '', model: '', apiKey: '', offline: false }));
+const state = vi.hoisted(() => ({
+  endpoint: '',
+  model: '',
+  apiKey: '',
+  offline: false,
+  enabled: true,
+}));
 vi.mock('../../settings/prefs', () => ({
+  decisionEnabled: () => state.enabled,
   savedDecisionEndpoint: () => state.endpoint,
   savedDecisionModelId: () => state.model,
   savedDecisionApiKey: () => state.apiKey,
@@ -32,10 +39,19 @@ beforeEach(() => {
   state.model = 'judge';
   state.apiKey = '';
   state.offline = false;
+  state.enabled = true;
   vi.unstubAllGlobals();
 });
 
 describe('判断点', () => {
+  it('用户关掉总开关就不判断（配好的地址也不看）', async () => {
+    state.enabled = false;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await decide({ question: '通吗', options: ['通', '不通'], state: 'x' })).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('没配判断模型就不判断', async () => {
     state.endpoint = '';
     state.model = '';

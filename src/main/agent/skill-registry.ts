@@ -20,8 +20,6 @@ export interface RegistrySource {
   repo: string;
   /** 只认这种路径形状的 SKILL.md。 */
   include: RegExp;
-  /** 扫描结果里的候选上限（超过就截断并如实报告）。 */
-  limit: number;
 }
 
 export interface RegistryCandidate {
@@ -46,7 +44,6 @@ export interface RegistryScanView {
     label: string;
     repo: string;
     found: number;
-    truncated: number;
     error: string | null;
   }[];
 }
@@ -68,21 +65,18 @@ export const REGISTRY_SOURCES: readonly RegistrySource[] = [
     label: 'Anthropic Skills',
     repo: 'anthropics/skills',
     include: /^skills\/[^/]+\/SKILL\.md$/i,
-    limit: 40,
   },
   {
     id: 'cyber',
     label: 'Anthropic Cybersecurity',
     repo: 'mukul975/Anthropic-Cybersecurity-Skills',
     include: /^skills\/[^/]+\/SKILL\.md$/i,
-    limit: 200,
   },
   {
     id: 'wigolo',
     label: 'Wigolo',
     repo: 'KnockOutEZ/wigolo',
     include: /^skills\/[^/]+\/SKILL\.md$/i,
-    limit: 20,
   },
   {
     id: 'spector',
@@ -90,14 +84,12 @@ export const REGISTRY_SOURCES: readonly RegistrySource[] = [
     repo: 'NVIDIA/SkillSpector',
     // 只取真正的技能；同仓库其余 SKILL.md 全是刻意做坏的测试样本。
     include: /^skills\/skill-inspector\/SKILL\.md$/i,
-    limit: 5,
   },
   {
     id: 'rea',
     label: 'REA Prompts',
     repo: 'JoasASantos/REA-Prompts',
     include: /^Skills\/[^/]+\/SKILL\.md$/i,
-    limit: 40,
   },
 ];
 
@@ -181,7 +173,6 @@ export async function scanRegistry(): Promise<RegistryScanView> {
   const sources: RegistryScanView['sources'] = [];
   for (const source of REGISTRY_SOURCES) {
     let found = 0;
-    let truncated = 0;
     try {
       const tree = (await getJson(
         'https://api.github.com/repos/' + source.repo + '/git/trees/HEAD?recursive=1',
@@ -191,9 +182,8 @@ export async function scanRegistry(): Promise<RegistryScanView> {
         .map((node) => node.path as string)
         .filter((path) => source.include.test(path) && isAllowedPath(path));
       found = paths.length;
-      const kept = paths.slice(0, source.limit);
-      truncated = paths.length - kept.length;
-      for (const path of kept) {
+      // 全部列出：来源是固定的五个仓库，量级可控；设置页里用滚动区域限高，不靠截断。
+      for (const path of paths) {
         const name = path.split('/').at(-2) ?? path;
         const slug = slugOf(source.id, name);
         candidates.push({
@@ -212,7 +202,6 @@ export async function scanRegistry(): Promise<RegistryScanView> {
         label: source.label,
         repo: source.repo,
         found,
-        truncated,
         error: null,
       });
     } catch (error) {
@@ -221,7 +210,6 @@ export async function scanRegistry(): Promise<RegistryScanView> {
         label: source.label,
         repo: source.repo,
         found: 0,
-        truncated: 0,
         error: error instanceof Error ? error.message : String(error),
       });
     }

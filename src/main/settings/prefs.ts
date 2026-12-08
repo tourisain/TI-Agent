@@ -307,6 +307,23 @@ export function savedDecisionModelId(): string {
   return readSetting('decision-model-id') ?? '';
 }
 
+/**
+ * 判断点的总开关：配好了也只是「可用」，开不开由用户说了算。
+ *
+ * 默认开 —— 没配过地址与模型时本来就不判断，开关对那些人没有意义；
+ * 配过的人如果被判断拖慢或不想把状态发出去，这一个开关就能全关。
+ */
+export function decisionEnabled(): boolean {
+  return readSetting('decision-enabled') !== 'off';
+}
+
+export function setDecisionEnabled(enabled: unknown): boolean {
+  const on = enabled !== false;
+  if (on) removeSetting('decision-enabled');
+  else writeSetting('decision-enabled', 'off');
+  return on;
+}
+
 export function setDecisionModelId(model: unknown): string {
   const value = typeof model === 'string' ? model.trim() : '';
   if (!value) {

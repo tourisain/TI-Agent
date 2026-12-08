@@ -192,10 +192,11 @@ it('searches detected models before adding one and saves per-model settings', as
 
 it('判断模型：初值回填、失焦才存，公网地址必须 https', async () => {
   const setDecisionModel = vi.fn(
-    async (value: { endpoint?: string; model?: string; apiKey?: string }) => ({
+    async (value: { endpoint?: string; model?: string; apiKey?: string; enabled?: boolean }) => ({
       endpoint: value.endpoint ?? '',
       model: value.model ?? '',
       hasKey: Boolean(value.apiKey),
+      enabled: value.enabled ?? true,
     }),
   );
   window.tiAgent = { llm: { list: async () => [] } } as unknown as TiAgentApi;
@@ -204,6 +205,7 @@ it('判断模型：初值回填、失焦才存，公网地址必须 https', asyn
       endpoint: 'http://127.0.0.1:8080/v1',
       model: 'qwen2.5-0.5b',
       hasKey: false,
+      enabled: true,
     }),
     setDecisionModel,
   });
@@ -231,6 +233,35 @@ it('判断模型：初值回填、失焦才存，公网地址必须 https', asyn
   await act(async () => endpoint.blur());
   expect(setDecisionModel).toHaveBeenCalledTimes(2);
   expect(useToastStore.getState().toasts).toEqual([expect.objectContaining({ variant: 'error' })]);
+});
+
+it('判断模型：开关能关掉，关掉只改 enabled 不动地址与模型', async () => {
+  const setDecisionModel = vi.fn(
+    async (value: { endpoint?: string; model?: string; apiKey?: string; enabled?: boolean }) => ({
+      endpoint: value.endpoint ?? '',
+      model: value.model ?? '',
+      hasKey: Boolean(value.apiKey),
+      enabled: value.enabled ?? true,
+    }),
+  );
+  window.tiAgent = { llm: { list: async () => [] } } as unknown as TiAgentApi;
+  await renderLlm({
+    getDecisionModel: async () => ({
+      endpoint: 'http://127.0.0.1:8080/v1',
+      model: 'qwen2.5-0.5b',
+      hasKey: false,
+      enabled: true,
+    }),
+    setDecisionModel,
+  });
+  const toggle = container.querySelector<HTMLButtonElement>('[aria-label="启用判断模型"]')!;
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  await act(async () => toggle.click());
+  expect(setDecisionModel).toHaveBeenCalledWith({
+    endpoint: 'http://127.0.0.1:8080/v1',
+    model: 'qwen2.5-0.5b',
+    enabled: false,
+  });
 });
 
 it('提示词缓存：开关切一下就写回提供商', async () => {

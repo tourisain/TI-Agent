@@ -204,7 +204,6 @@ export interface SkillRegistryScanView {
     label: string;
     repo: string;
     found: number;
-    truncated: number;
     error: string | null;
   }[];
 }

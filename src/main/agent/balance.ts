@@ -93,11 +93,24 @@ export async function fetchBalances(providers: BalanceProvider[]): Promise<Balan
         });
         continue;
       }
+      // MiniMax 的余额接口确实存在（GET /v1/account/balance，实测路由在、认证 401），
+      // 但它只认「管理密钥」（admin key）；这里配的是模型用的 key，去撞也只会拿到 401，
+      // 所以直接说清楚，让人去控制台看，而不是给一句「未提供」。
+      if (host.endsWith('minimaxi.com') || host.endsWith('minimax.io')) {
+        results.push({
+          providerId: provider.id,
+          name: provider.name,
+          status: 'unsupported',
+          detail:
+            'MiniMax 的余额接口只认管理密钥（admin key），模型 API Key 查不到；请到控制台看。',
+        });
+        continue;
+      }
       results.push({
         providerId: provider.id,
         name: provider.name,
         status: 'unsupported',
-        detail: '该服务商未提供余额接口。',
+        detail: `${host || '该服务商'} 没有开放的余额接口，请到它的控制台查看。`,
       });
     } catch (error) {
       results.push({

@@ -29,12 +29,19 @@ export const settings = {
       endpoint: string;
       model: string;
       hasKey: boolean;
+      enabled: boolean;
     }>,
-  setDecisionModel: (value: { endpoint?: string; model?: string; apiKey?: string }) =>
+  setDecisionModel: (value: {
+    endpoint?: string;
+    model?: string;
+    apiKey?: string;
+    enabled?: boolean;
+  }) =>
     invoke('settings:set-decision-model', value) as Promise<{
       endpoint: string;
       model: string;
       hasKey: boolean;
+      enabled: boolean;
     }>,
   setExperiment: (key: ExperimentKey, enabled: boolean) =>
     invoke('settings:set-experiment', key, enabled),

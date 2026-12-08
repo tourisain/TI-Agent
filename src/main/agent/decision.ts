@@ -10,6 +10,7 @@
  * 判断本身必须快：慢于两秒就不判断（省时间的事不能被判断拖慢），判断不了就照旧行事。
  */
 import {
+  decisionEnabled,
   savedDecisionApiKey,
   savedDecisionEndpoint,
   savedDecisionModelId,
@@ -35,6 +36,8 @@ export interface Decision {
 
 /** 判断模型的配置；没配就没有判断点。 */
 export function decisionEndpoint(): { baseUrl: string; model: string; apiKey: string } | null {
+  // 用户关掉就彻底不判断：连地址都不看，更不会把会话状态发出去。
+  if (!decisionEnabled()) return null;
   const baseUrl = savedDecisionEndpoint().trim();
   const model = savedDecisionModelId().trim();
   if (!baseUrl || !model) return null;

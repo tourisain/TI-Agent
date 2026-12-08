@@ -36,7 +36,9 @@ import {
   setSandboxTier,
   savedRoutingPolicy,
   setRoutingPolicy,
+  decisionEnabled,
   setDecisionApiKey,
+  setDecisionEnabled,
   setDecisionEndpoint,
   setDecisionModelId,
   setDesktopNotifications,
@@ -366,6 +368,7 @@ export function registerSettingsIpc(): void {
       model: savedDecisionModelId(),
       // 密钥不读回渲染层：读回就会留在界面内存里。
       hasKey: Boolean(savedDecisionApiKey()),
+      enabled: decisionEnabled(),
     };
   });
   ipcMain.handle('settings:set-decision-model', (event, value) => {
@@ -375,13 +378,16 @@ export function registerSettingsIpc(): void {
         endpoint: z.string().max(500).optional(),
         model: z.string().max(200).optional(),
         apiKey: z.string().max(500).optional(),
+        enabled: z.boolean().optional(),
       })
       .parse(value);
     const endpoint = setDecisionEndpoint(input.endpoint ?? '');
     const model = setDecisionModelId(input.model ?? '');
     const hasKey =
       input.apiKey === undefined ? Boolean(savedDecisionApiKey()) : setDecisionApiKey(input.apiKey);
-    return { endpoint, model, hasKey };
+    const enabled =
+      input.enabled === undefined ? decisionEnabled() : setDecisionEnabled(input.enabled);
+    return { endpoint, model, hasKey, enabled };
   });
   // 执行审计的保留策略：默认只留最新的 10 条，用户要「保留全部」时就不删。
   ipcMain.handle('settings:get-audit-keep-all', (event) => {

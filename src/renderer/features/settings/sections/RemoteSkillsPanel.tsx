@@ -13,6 +13,24 @@ function api() {
 }
 
 /**
+ * 来源大类的界面说法：品牌名保留，后面补一句人话，跟随界面语言。
+ *
+ * 写成函数而不是常量表：模块级的 t() 在导入时就定型了，切语言不会跟着变。
+ */
+const SOURCE_LABEL: Record<string, () => string> = {
+  anthropic: () => t('skills.registry.source.anthropic', 'Anthropic 官方技能'),
+  cyber: () => t('skills.registry.source.cyber', 'Anthropic 安全技能'),
+  wigolo: () => t('skills.registry.source.wigolo', 'Wigolo 技能集'),
+  spector: () => t('skills.registry.source.spector', 'NVIDIA 技能检测器'),
+  rea: () => t('skills.registry.source.rea', 'REA 提示词'),
+};
+
+/** 认不出来的来源就照上游给的名字显示，不编。 */
+function sourceLabel(sourceId: string, fallback: string): string {
+  return SOURCE_LABEL[sourceId]?.() ?? fallback;
+}
+
+/**
  * 远程技能库：点刷新才访问网络，勾选后才下载正文。
  *
  * 默认一个都不勾：上游技能是外部代码，装不装由人决定；被投毒扫描拦下的不留文件。
@@ -74,7 +92,6 @@ export function RemoteSkillsPanel({ onInstalled }: { onInstalled: () => void }) 
   };
 
   const failures = (scan?.sources ?? []).filter((source) => source.error);
-  const truncated = (scan?.sources ?? []).reduce((sum, source) => sum + source.truncated, 0);
 
   return (
     <section className="mb-8 flex flex-col gap-3">
@@ -104,46 +121,53 @@ export function RemoteSkillsPanel({ onInstalled }: { onInstalled: () => void }) 
           {failures.map((source) => source.label + '（' + source.error + '）').join('、')}
         </p>
       )}
-      {truncated > 0 && (
-        <p className="text-12 text-tertiary">
-          {t('skills.registry.truncated', '还有 {{0}} 个未列出（超出上限）', { 0: truncated })}
-        </p>
-      )}
-
       {!scan && <p className="text-13 text-tertiary">{t('skills.registry.empty', '尚未扫描')}</p>}
 
-      {groups.map(([sourceId, group]) => (
-        <div className="flex flex-col gap-1" key={sourceId}>
-          <span className="text-12 font-medium text-secondary">{group.label}</span>
-          <ul className="flex flex-col">
-            {group.items.map((candidate) => (
-              <li key={candidate.id} className="flex items-center gap-2 py-1 text-13">
-                <input
-                  checked={picked.has(candidate.id)}
-                  disabled={candidate.exists}
-                  onChange={(event) =>
-                    setPicked((previous) => {
-                      const next = new Set(previous);
-                      if (event.target.checked) next.add(candidate.id);
-                      else next.delete(candidate.id);
-                      return next;
-                    })
-                  }
-                  type="checkbox"
-                />
-                <span className={candidate.exists ? 'text-tertiary line-through' : 'text-primary'}>
-                  {candidate.name}
-                </span>
-                {candidate.exists && (
-                  <span className="text-11 text-tertiary">
-                    {t('skills.registry.existing', '已存在')}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+      {groups.length > 0 && (
+        // 全部列出来，但只占这一块：来源有五个、候选可能很多，页面不该被它撑长。
+        <div
+          className="flex max-h-[55vh] flex-col gap-5 overflow-y-auto rounded-card border border-line p-3"
+          data-setting-id="skills-registry-list"
+        >
+          {groups.map(([sourceId, group]) => (
+            <div className="flex flex-col gap-1" key={sourceId}>
+              <span className="text-12 font-medium text-secondary">
+                {sourceLabel(sourceId, group.label)}
+                <span className="ml-1 font-normal text-tertiary">（{group.items.length}）</span>
+              </span>
+              <ul className="flex flex-col">
+                {group.items.map((candidate) => (
+                  <li key={candidate.id} className="flex items-center gap-2 py-1 text-13">
+                    <input
+                      checked={picked.has(candidate.id)}
+                      disabled={candidate.exists}
+                      onChange={(event) =>
+                        setPicked((previous) => {
+                          const next = new Set(previous);
+                          if (event.target.checked) next.add(candidate.id);
+                          else next.delete(candidate.id);
+                          return next;
+                        })
+                      }
+                      type="checkbox"
+                    />
+                    <span
+                      className={candidate.exists ? 'text-tertiary line-through' : 'text-primary'}
+                    >
+                      {candidate.name}
+                    </span>
+                    {candidate.exists && (
+                      <span className="text-11 text-tertiary">
+                        {t('skills.registry.existing', '已存在')}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </section>
   );
 }

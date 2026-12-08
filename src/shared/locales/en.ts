@@ -1441,7 +1441,12 @@ export const en: Record<string, string> = {
   'skills.registry.empty': 'Not scanned yet',
   'skills.registry.existing': 'Exists',
   'skills.registry.partial': 'Some repositories failed',
-  'skills.registry.truncated': '{{0}} more not listed (over the cap)',
+  // 来源大类：品牌名照旧，后面一句说明这类是什么。
+  'skills.registry.source.anthropic': 'Anthropic official skills',
+  'skills.registry.source.cyber': 'Anthropic security skills',
+  'skills.registry.source.wigolo': 'Wigolo skill set',
+  'skills.registry.source.spector': 'NVIDIA skill inspector',
+  'skills.registry.source.rea': 'REA prompts',
   'skills.registry.done': 'Install finished',
   'skills.registry.counts': 'installed {{0}}, skipped {{1}}, blocked {{2}}, failed {{3}}',
   'skills.registry.offline': 'Skill registry unavailable',
@@ -1596,6 +1601,9 @@ export const en: Record<string, string> = {
   'settings.semanticEndpointPlaceholder': 'http://127.0.0.1:9931',
   // 判断模型：内部辅助决策用的模型（本机小模型或官方云端判断服务）。
   'settings.decisionGroup': 'Decision model (optional)',
+  'settings.decisionEnabled': 'Enable the decision model',
+  'settings.decisionEnabledRow':
+    'When off, neither decision point calls it again; the configuration stays and can be switched back on at any time.',
   'settings.decisionEndpoint': 'Decision model service endpoint',
   'settings.decisionEndpointRow':
     'OpenAI-compatible address: a local service such as http://127.0.0.1:8080/v1, or an https address for an official cloud service.',
