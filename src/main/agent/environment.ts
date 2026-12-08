@@ -44,6 +44,7 @@ import { createVaultTool } from './vault';
 import { createScreenWatchTool } from './screen-watch';
 import { createBrowserTool } from './browser';
 import { createComputerUseTool } from './computer-use-install';
+import { createReadSessionTool } from './read-session';
 import { writeApprovalMode } from './approval';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
@@ -219,6 +220,8 @@ export function agentEnvironment() {
       // 召回工具：压缩掉的历史还在完整会话记录里，能找回来 —— 默认就挂上。
       // 规则里让模型用这个工具，开关关着时工具也得在，否则模型被指向一个不存在的工具。
       const recallTool = createRecallTool(sessionId ?? null);
+      // 跨会话读取：用户问「分叉里那轮说了什么」时直接读 JSONL，不必让模型现写 bash 解析。
+      const readSessionTool = createReadSessionTool(sessionId ?? null, cwd);
       const overview = await projectOverview(cwd);
       await readyMcpServers();
       return {
@@ -282,6 +285,8 @@ export function agentEnvironment() {
           createBrowserTool(sessionId ?? null),
           // 桌面操作的外部驱动：装之前有哈希与发布者签名两道校验，装错能卸。
           createComputerUseTool(sessionId ?? null),
+          // 只读：别的会话（含分叉）的对话内容，按 id / 项目 / 最近一次挑。
+          ...(readSessionTool ? [readSessionTool] : []),
           // 召回工具：压缩掉的历史仍在会话记录里，模型按需找回来。
           // 远端会话不加（记录在本机），上下文策略关着时也不挂（那是它存在的意义）。
           ...(recallTool ? [recallTool] : []),
