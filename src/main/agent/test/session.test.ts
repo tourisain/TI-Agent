@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   configured: false,
   messages: [] as AgentMessage[],
   prompts: [] as string[],
+  /** 关键动作的顺序：重发之前必须先 abort 旧流（否则旧流晚到的事件盖掉新流）。 */
+  order: [] as string[],
   onPrompt: null as (() => void | Promise<void>) | null,
   /** 假会话的事件回调：用例用它发工具事件（本轮调过哪些工具，验证回路靠这个判断）。 */
   onEvent: null as ((event: unknown) => void) | null,
@@ -100,7 +102,9 @@ vi.mock('../pi', () => ({
       state.compactCalls.push(instructions);
       return state.compact?.(instructions);
     },
-    abort: async () => {},
+    abort: async () => {
+      state.order.push('abort');
+    },
     // 降级时内核会退回到用户消息之前再重发；这里照着做：把这一轮从上下文里摘掉。
     sessionManager: {
       getBranch: () => state.branch,
@@ -117,6 +121,7 @@ vi.mock('../pi', () => ({
     agent: { state: { messages: [] as AgentMessage[] } },
     prompt: async (text: string) => {
       state.prompts.push(text);
+      state.order.push('prompt');
       state.messages.push({ role: 'user', content: text, timestamp: Date.now() });
       state.branch.push({
         id: `u${state.branch.length}`,
@@ -219,6 +224,7 @@ beforeEach(() => {
   state.configured = false;
   state.messages = [];
   state.prompts = [];
+  state.order = [];
   state.onPrompt = null;
   state.onEvent = null;
   state.opened = 0;
@@ -1102,6 +1108,8 @@ describe('路由策略与故障降级', () => {
     await ask(id);
     // 重发了一次，换到了第二家，失败的那家进了熔断。
     expect(state.prompts).toHaveLength(2);
+    // 重发之前旧流必须已经收尾：prompt → abort → prompt。
+    expect(state.order).toEqual(['prompt', 'abort', 'prompt']);
     expect(state.modelSwitches).toEqual(['m2']);
     expect(state.unhealthy.has('p1')).toBe(true);
     // 换家会把内容带给另一家服务商：这句提示要让用户看见。

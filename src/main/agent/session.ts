@@ -1413,6 +1413,7 @@ async function failoverToNextProvider(
   entry.session.setThinkingLevel(resolved.thinking);
   entry.providerId = next.id;
   entry.model = nextModel;
+  await settleStream(entry);
   await entry.session.prompt(prompt, images.length ? { images } : undefined);
   runEvent(
     sessionId,
@@ -1437,6 +1438,17 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function turnReply(entry: Live, since: number): AssistantMessage | undefined {
   return entry.session.messages.slice(since).findLast((message) => message.role === 'assistant') as
     AssistantMessage | undefined;
+}
+
+/**
+ * 重发同一轮之前先让旧流真正停下来。
+ *
+ * Pi 在流式期间收到 prompt 只会排队，没给 streamingBehavior 就直接报错；而旧流晚到的
+ * message_update 会把新流的正文盖掉 —— 自定义端点回了 error 之后立刻换一家重试就是这样。
+ * abort() 会等到会话空闲再返回，所以这里等到它结束再重发。
+ */
+async function settleStream(entry: Live): Promise<void> {
+  await entry.session.abort().catch(() => {});
 }
 
 /** 退回最后一条用户消息之前：重发同一轮时历史里不留两条用户消息。 */
@@ -1467,6 +1479,7 @@ async function runTurn(
     // 用户叫停了就别再重试。
     if (entry.run?.cancelled) return;
     if (!isEmptyAssistantReply(turnReply(entry, since))) return;
+    await settleStream(entry);
     await entry.session.sendCustomMessage(
       {
         customType: 'empty-reply',
@@ -1566,6 +1579,7 @@ async function continueTurn(
   resent: boolean,
 ): Promise<{ overflow: boolean; last: AssistantMessage | undefined }> {
   if (resent) {
+    await settleStream(entry);
     rewindToLastUser(entry);
     const since = entry.session.messages.length;
     await entry.session.prompt(prompt, images.length ? { images } : undefined);
@@ -1573,6 +1587,7 @@ async function continueTurn(
     return { overflow: isOverflowReply(entry, id, last), last };
   }
   const since = entry.session.messages.length;
+  await settleStream(entry);
   await entry.session.sendCustomMessage(
     {
       customType: 'context-overflow',
