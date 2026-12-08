@@ -1139,10 +1139,10 @@ Pi 的 `SessionManager` 已经提供分叉能力，不需要自己搬 JSONL：
 - `branch(id)` / `resetLeaf()` —— 只移动 leaf 指针，不删条目；在同一个文件里改分支时用这两个。
 - `getEntries()` / `getTree()` / `getLeafId()` —— 列条目与当前 leaf，分叉点（任意历史轮次）就是某个 entry 的 id。
 
-接线还差三步，都在我们这侧：
+**已落地（后端）**：`forkSession(id, leafId)`（`src/main/agent/session.ts`）、IPC `chat:fork`、预加载 `chat.fork(sessionId, leafId)`。要点：
 
-1. 会话索引里按新文件路径插一行（对照 `newSession()` 的插入逻辑，cwd/projectId 与原会话一致）。
-2. IPC + 界面入口：消息列表支持「从这里分叉」，运行中分叉要先确认（运行中的 manager 正在追加条目）。
-3. 分叉后不能复用原会话的内联图片暂存：附件按新 sessionId 重新引用。
+- 重名分叉出来的会话标题带「（分叉）」后缀，便于在列表里区分。
+- 没有活实例时用 `SessionManager.open(file, undefined, cwd)` 只读打开会话文件；**不传 sessionDir**，让它按会话自己的 cwd 找目录（与 `openPiSession` 一致）。
+- 运行中分叉是安全的：`createBranchedSession` 只读条目、另写新文件，不动 leaf 指针，所以新文件是当时那一刻的快照。
 
-**为什么这轮没接线**：改的是会话历史（最贵的数据），在没跑通「分叉后能继续对话且原会话完好」之前不落地。
+**还差界面入口**：要在消息列表里加「从这里分叉」。需要消息与条目 id 的对应关系（`leafId` 就是 Pi 的 entry id），确认后一个按钮即可；命令入口（`/fork`）不合适 —— `runSessionCommand` 的返回值语义是「同一个会话的快照」，分叉返回的是另一个会话。

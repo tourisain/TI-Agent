@@ -1160,8 +1160,8 @@ export function newScheduledSession(projectId: string | null): WorkspaceChat {
   return snapshot(insertSession(projectId, 'chat'));
 }
 
-/** 插入一条会话记录并返回它的 id。 */
-function insertSession(projectId: string | null, scope: ChatScope): string {
+/** 插入一条会话记录并返回它的 id。 `file` 只有分叉时会预先给出。 */
+function insertSession(projectId: string | null, scope: ChatScope, file = ''): string {
   const id = randomUUID();
   const cwd =
     projectId !== null ? null : scope === 'library' ? libraryDirectory() : chatSessionDirectory(id);
@@ -1170,8 +1170,44 @@ function insertSession(projectId: string | null, scope: ChatScope): string {
     .prepare(
       'INSERT INTO sessions (id, project_id, cwd, file, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
     )
-    .run(id, projectId, cwd, '', now, now);
+    .run(id, projectId, cwd, file, now, now);
   return id;
+}
+
+/**
+ * 从某个历史条目分叉出一条新会话。
+ *
+ * Pi 的 createBranchedSession 会把「从根到 leaf」的那条链另存成一个**新文件**，
+ * 原文件一行都不动 —— 所以分叉失败最多是没生成新会话，绝不会损伤原会话。
+ * 正因为它不改 leaf 指针，运行中分叉也是安全的：新文件是当时那一刻的快照。
+ *
+ * 返回新会话；leafId 不是这个会话里的条目时抛错。
+ */
+export async function forkSession(id: string, leafId: string): Promise<WorkspaceChat> {
+  const source = row(id);
+  const entry = live.get(id);
+  // 没有活实例时开一个 manager：分叉只需要会话文件，不必起一轮对话。
+  let manager;
+  if (entry) {
+    manager = entry.session.sessionManager;
+  } else {
+    if (!source.file) throw new Error('这个会话还没有可读的记录');
+    // 与 openPiSession 同一份加载方式：会话文件按它自己的 cwd 找目录，这里不传 sessionDir。
+    const { loadPi } = await import('./pi');
+    const pi = await loadPi();
+    manager = pi.SessionManager.open(source.file, undefined, source.cwd ?? undefined);
+  }
+  const known = manager.getEntries().some((item) => item.id === leafId);
+  if (!known) throw new Error('这个位置不在当前会话里');
+  const file = manager.createBranchedSession(leafId);
+  if (!file) throw new Error('这个位置没法分叉');
+  // 分叉出来的会话沿用原会话的项目与工作目录，标题另起一个，便于在列表里区分。
+  const nextId = insertSession(source.project_id, 'chat', file);
+  getDatabase()
+    .prepare('UPDATE sessions SET title=? WHERE id=?')
+    .run(`${source.title}（分叉）`.slice(0, 60), nextId);
+  publish(nextId);
+  return snapshot(nextId);
 }
 
 export function openSession(id: string): WorkspaceChat {

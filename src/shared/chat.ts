@@ -1,3 +1,4 @@
+import type { WorkspaceChat } from './api';
 import type { CheckpointRestoreView, CheckpointView } from './session';
 
 /** 对回复正文中一段选中文字的评论；comment 为空即只引用这段文字。 */
@@ -86,6 +87,8 @@ export interface UncommittedChanges {
 export interface ChatApi {
   /** 系统「打开方式」把文件交给应用：主进程已暂存成附件，返回取消订阅函数。 */
   onOpenDraft(listener: (views: ChatMediaView[]) => void): () => void;
+  /** 从某个历史条目分叉出一条新会话；leafId 是 Pi 会话里的条目 id。 */
+  fork(sessionId: string, leafId: string): Promise<WorkspaceChat>;
   listTurnChanges(sessionId: string): Promise<TurnChanges[]>;
   readTurnChanges(
     sessionId: string,
