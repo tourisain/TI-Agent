@@ -215,8 +215,27 @@ import {
   runSessionCommand,
   setSessionModel,
   subscribeChat,
+  toolActivity,
 } from '../session';
 import { readChatAttachment, stageChatMedia } from '../media';
+
+describe('toolActivity：正在执行那一行显示什么', () => {
+  it('带文件的工具给出文件名，带正文的再给字符数', () => {
+    expect(toolActivity('write', { path: 'D:\\p\\src\\main.ts', content: 'x'.repeat(1500) })).toBe(
+      'write main.ts · 1.5k 字符',
+    );
+    expect(toolActivity('edit', { path: '/p/a.ts', newText: '改了两个字' })).toBe(
+      'edit a.ts · 5 字符',
+    );
+    expect(toolActivity('read', { path: 'C:\\p\\b.md' })).toBe('read b.md');
+  });
+
+  it('不把命令与正文抄进这一行（它会进托盘和系统通知）', () => {
+    const secret = 'curl -H "Authorization: Bearer sk-live-123" https://x';
+    expect(toolActivity('bash', { command: secret })).toBe('bash');
+    expect(toolActivity('browser_use', { action: 'click', selector: '#a' })).toBe('browser_use');
+  });
+});
 import * as changes from '../changes';
 import { getWorkspaceState, removeWorkspaceEntry } from '../../workspace/api';
 

@@ -59,6 +59,7 @@ import {
   releaseChatMedia,
   stageChatMedia,
   gcChatMedia,
+  pinDraftMedia,
 } from './media';
 import {
   completeCapabilitySetup,
@@ -268,6 +269,8 @@ export function registerAgentIpc() {
   });
   chatHandle('read-media-preview', (_event, id) => readChatMediaPreview(uuid.parse(id)));
   chatHandle('release-media', (_event, ids) => releaseChatMedia(z.array(uuid).max(24).parse(ids)));
+  // 草稿里的图片 id：主进程据此在清理时跳过它们（草稿本身存在渲染层）。
+  chatHandle('pin-draft-media', (_event, ids) => pinDraftMedia(z.array(uuid).max(200).parse(ids)));
   chatHandle('list-commands', () => listChatCommands());
   chatHandle('list-session-commands', async (event, sessionId) => {
     subscribeChat(event.sender);

@@ -29,6 +29,7 @@ vi.mock('../../database', () => ({
 }));
 import {
   gcChatMedia,
+  pinDraftMedia,
   readChatAttachment,
   releaseChatAttachments,
   releaseChatMedia,
@@ -63,6 +64,21 @@ it('stages documents as files, retains sent files referenced by sessions, and co
   // 放足一天才算孤儿，这时才清。
   const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
   utimesSync(attachment.path, old, old);
+  gcChatMedia();
+  expect(existsSync(attachment.path)).toBe(false);
+});
+
+it('草稿里还没发出去的附件，过了宽限也不收走', () => {
+  const view = stageChatMedia('draft.pdf', Buffer.from('%PDF-1.4'));
+  const attachment = readChatAttachment(view.id);
+  if (!('path' in attachment)) throw new Error('expected document file');
+  const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  utimesSync(attachment.path, old, old);
+  pinDraftMedia([view.id]);
+  gcChatMedia();
+  expect(existsSync(attachment.path)).toBe(true);
+  // 草稿里删掉这个附件后（id 不再上报），下一轮照常收走。
+  pinDraftMedia([]);
   gcChatMedia();
   expect(existsSync(attachment.path)).toBe(false);
 });

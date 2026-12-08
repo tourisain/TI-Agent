@@ -13,6 +13,8 @@ import { currentTaskStatus, onTaskStatus, taskStateLabel, type TaskStatus } from
 /** 条的尺寸：右下角一条窄带，像一条通知。 */
 const WIDTH = 360;
 const HEIGHT = 92;
+/** 带回复时多出来的高度：够放几行字，又不至于挡着一整块屏幕。 */
+const REPLY_EXTRA = 132;
 /** 终态留一会儿再收起：让人看见「成了」还是「挂了」。 */
 const HIDE_AFTER_MS = 8000;
 
@@ -89,17 +91,26 @@ function apply(status: TaskStatus): void {
   }
   const window = ensureWindow();
   const area = screen.getPrimaryDisplay().workArea;
-  window.setPosition(area.x + area.width - WIDTH - 16, area.y + area.height - HEIGHT - 16);
+  // 有回复就长高一块：这一条同时也是「画中画」，用户可能在别的应用里看结果。
+  const height = HEIGHT + (status.reply ? REPLY_EXTRA : 0);
+  window.setBounds({
+    x: area.x + area.width - WIDTH - 16,
+    y: area.y + area.height - height - 16,
+    width: WIDTH,
+    height,
+  });
   window.webContents.send('task-strip:state', {
     state: status.state,
     label: taskStateLabel(status.state),
     detail: status.detail,
+    reply: status.reply,
   });
   // 置顶但不抢焦点：用户正在做的事不该被这个条打断。
   window.showInactive();
   if (hideTimer) clearTimeout(hideTimer);
   hideTimer = null;
-  if (status.state === 'done' || status.state === 'failed')
+  // 有回复就留着让人读完，别读到一半自己消失；那时只有关闭钮能收起它。
+  if (!status.reply && (status.state === 'done' || status.state === 'failed'))
     hideTimer = setTimeout(() => stripWindow?.hide(), HIDE_AFTER_MS);
 }
 

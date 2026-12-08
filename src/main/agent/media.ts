@@ -179,6 +179,37 @@ export function releaseChatAttachments(ids: readonly string[]): void {
 /** 清理宽限：刚放进来的附件先留一天 —— 草稿里的附件还没进会话，删了就丢了。 */
 const GRACE_MS = 24 * 60 * 60 * 1000;
 
+/** 草稿里的图片 id：草稿存在渲染层的 localStorage，主进程只能等它告诉。 */
+const PIN_FILE = 'draft-media.json';
+
+/**
+ * 记下「还在草稿里、没发出去」的图片 id，让启动清理别把它们收走。
+ *
+ * 光靠 24 小时宽限不够：草稿放一天以上再回来，图片就没了 —— 用户看不到任何提示。
+ */
+export function pinDraftMedia(ids: readonly string[]): void {
+  try {
+    mkdirSync(mediaDir(), { recursive: true });
+    writeFileSync(pinFile(), JSON.stringify(ids.filter(isUuid).slice(0, 200)), 'utf8');
+  } catch {
+    // 写不进去只意味着下次启动可能收走草稿图片；不值得让「保存草稿」也跟着失败。
+  }
+}
+
+function pinFile(): string {
+  return join(mediaDir(), PIN_FILE);
+}
+
+function pinnedDraftIds(): string[] {
+  try {
+    const parsed = JSON.parse(readFileSync(pinFile(), 'utf8')) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    // 没有 pin 文件或文件坏了：按老规矩只认会话引用。
+    return [];
+  }
+}
+
 /**
  * 删除没有被任何会话引用的图片/文档文件；引用记在 Pi 会话用户消息元数据里。
  *
@@ -199,6 +230,8 @@ export async function gcChatMedia(): Promise<void> {
     ))
       referenced.add(id);
   }
+  // 草稿里的图片：扫会话文件很慢，pin 可能这几秒才到，所以放在删除前再读一次。
+  for (const id of pinnedDraftIds()) referenced.add(id);
   for (const file of readdirSync(mediaDir())) {
     const id = file.slice(0, 36);
     if (!isUuid(id) || referenced.has(id)) continue;

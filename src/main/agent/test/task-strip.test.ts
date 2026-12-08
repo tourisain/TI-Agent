@@ -13,6 +13,7 @@ vi.mock('electron', () => ({
 }));
 
 import { stripVisible } from '../task-strip';
+import { currentTaskStatus, noteRunFinished, noteRunStarted } from '../task-status';
 
 const status = (state: string) => ({ state, sessionId: null, detail: '', updatedAt: 0 }) as never;
 
@@ -27,5 +28,14 @@ describe('任务状态条', () => {
 
   it('空闲时不占屏幕位置', () => {
     expect(stripVisible(status('idle'))).toBe(false);
+  });
+
+  it('画中画那段回复：跑完带上，超长截断，下一轮开始时清掉', () => {
+    noteRunStarted('s1');
+    expect(currentTaskStatus().reply).toBe('');
+    noteRunFinished('s1', 'done', '任务完成', '回'.repeat(600));
+    expect(currentTaskStatus().reply).toHaveLength(480);
+    noteRunStarted('s1');
+    expect(currentTaskStatus().reply).toBe('');
   });
 });

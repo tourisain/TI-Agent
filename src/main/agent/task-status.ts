@@ -14,6 +14,8 @@ export interface TaskStatus {
   sessionId: string | null;
   /** 一句话说清在等什么、成没成。 */
   detail: string;
+  /** 这一轮最后的回复（置顶条当画中画显示）；没有就是空串。 */
+  reply: string;
   /** 最后一次状态变化的时刻。 */
   updatedAt: number;
 }
@@ -26,6 +28,11 @@ const WATCH_INTERVAL_MS = 15_000;
 let state: TaskState = 'idle';
 let sessionId: string | null = null;
 let detail = '';
+let reply = '';
+/** 上一次广播出去的回复：publish 用它判断「只有回复变了」也该通知。 */
+let publishedReply = '';
+/** 画中画里只放得下这么多字：再多也看不见，还会把窗口撑得没道理。 */
+const REPLY_LIMIT = 480;
 let updatedAt = Date.now();
 let heartbeatAt = 0;
 let runActive = false;
@@ -33,11 +40,19 @@ let pendingApprovals = 0;
 const listeners = new Set<(status: TaskStatus) => void>();
 
 export function currentTaskStatus(): TaskStatus {
-  return { state, sessionId, detail, updatedAt };
+  return { state, sessionId, detail, reply, updatedAt };
 }
 
 function publish(next: TaskState, nextDetail: string, nextSession: string | null): void {
-  if (next === state && nextDetail === detail && nextSession === sessionId) return;
+  // 回复也算变化：一轮跑完紧接着又开一轮时，状态没变，但画中画上那段旧回复得清掉。
+  if (
+    next === state &&
+    nextDetail === detail &&
+    nextSession === sessionId &&
+    publishedReply === reply
+  )
+    return;
+  publishedReply = reply;
   state = next;
   detail = nextDetail;
   sessionId = nextSession;
@@ -62,6 +77,8 @@ export function onTaskStatus(listener: (status: TaskStatus) => void): () => void
 export function noteRunStarted(session: string): void {
   runActive = true;
   heartbeatAt = Date.now();
+  // 新的一轮：上一条回复不该再挂在置顶条上。
+  reply = '';
   if (state === 'running') return;
   publish('running', '正在执行', session);
 }
@@ -77,8 +94,10 @@ export function noteRunFinished(
   session: string,
   outcome: 'done' | 'failed' | 'idle' | 'stale',
   summary: string,
+  text?: string,
 ): void {
   runActive = false;
+  reply = (text ?? '').trim().slice(0, REPLY_LIMIT);
   publish(outcome, summary, session);
 }
 

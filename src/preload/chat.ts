@@ -40,6 +40,7 @@ export const chat = {
   pickMedia: () => invoke('chat:pick-media') as Promise<ChatMediaView[]>,
   readMediaPreview: (id: string) => invoke('chat:read-media-preview', id) as Promise<string | null>,
   releaseMedia: (ids: readonly string[]) => invoke('chat:release-media', ids),
+  pinDraftMedia: (ids: readonly string[]) => invoke('chat:pin-draft-media', ids),
   listCommands: () => invoke('chat:list-commands') as Promise<ChatCommandView[]>,
   listSessionCommands: (sessionId: string) =>
     invoke('chat:list-session-commands', sessionId) as Promise<ChatSlashCommand[]>,

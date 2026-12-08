@@ -11,6 +11,8 @@ export interface TaskStripState {
   label: string;
   /** 一句话的细节（在等什么、成没成）。 */
   detail: string;
+  /** 这一轮最后的回复；没有就是空串（这时窗口收回到一行高）。 */
+  reply: string;
 }
 
 contextBridge.exposeInMainWorld('tiTaskStrip', {

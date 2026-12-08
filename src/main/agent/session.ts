@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
@@ -968,6 +968,29 @@ function publish(id: string) {
   send('session:on-update', id, snapshot(id));
 }
 
+/**
+ * 「正在执行 X（N 秒）」里 X 具体在做什么：工具名 + 动的是哪个文件、多少字符。
+ *
+ * 只给文件名与字数，不给正文与命令 —— 这一行会出现在托盘、置顶条和系统通知里，
+ * 命令里常带 token（`curl -H "Authorization: ..."`），不能抄进去。
+ */
+export function toolActivity(name: string, args: unknown): string {
+  const record = args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
+  const text = (...keys: string[]): string => {
+    for (const key of keys) {
+      const value = record[key];
+      if (typeof value === 'string' && value.trim()) return value;
+    }
+    return '';
+  };
+  const path = text('path', 'file_path', 'filePath', 'file');
+  const file = path ? basename(path) : '';
+  if (!file) return name;
+  const chars = text('content', 'newText', 'new_string', 'text').length;
+  if (!chars) return `${name} ${file}`;
+  return `${name} ${file} · ${chars >= 1000 ? `${Math.round(chars / 100) / 10}k` : chars} 字符`;
+}
+
 // ===== 事件 =====
 
 /** 运行中的工具步骤（含 start/update 期间的输入与增量输出），按 toolCallId 索引。 */
@@ -987,8 +1010,9 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
         input: event.args,
         startedAt: Date.now(),
       });
-      if (entry.run) entry.run.tool = event.toolName;
-      runEvent(id, 'running', event.toolName);
+      const activity = toolActivity(event.toolName, event.args);
+      if (entry.run) entry.run.tool = activity;
+      runEvent(id, 'running', activity);
       publish(id);
       break;
     case 'tool_execution_update': {
@@ -1129,7 +1153,14 @@ function runEvent(
   const entry = live.get(sessionId);
   // 任务状态的事实源：运行、心跳、终态都从这里走（托盘、置顶条、锁屏提醒读同一份）。
   if (status === 'running') noteRunStarted(sessionId);
-  else if (status === 'completed') noteRunFinished(sessionId, 'done', '任务完成');
+  else if (status === 'completed')
+    // 回复尾巴给置顶条当画中画：用户这时多半已经在别的应用里了。
+    noteRunFinished(
+      sessionId,
+      'done',
+      '任务完成',
+      entry ? lastAssistantText(entry.session.messages) : '',
+    );
   else if (status === 'failed') noteRunFinished(sessionId, 'failed', '任务失败');
   else if (status === 'interrupted') noteRunFinished(sessionId, 'stale', '上一轮没有跑完');
   else if (status === 'stopped') noteRunFinished(sessionId, 'idle', '任务已停止');

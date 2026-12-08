@@ -9,29 +9,36 @@
     <title>TI Agent</title>
   </head>
   <body class="h-screen overflow-hidden bg-surface">
-    <div class="flex h-full cursor-pointer items-center gap-3 p-3" id="bar">
-      <span class="size-2.5 shrink-0 rounded-full bg-muted-foreground" id="dot"></span>
-      <div class="grid min-w-0 flex-1 gap-0.5">
-        <strong class="truncate text-13" id="label"></strong>
-        <p class="truncate text-xs text-ink-3" id="detail"></p>
-      </div>
-      <button
-        aria-label="close"
-        class="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors hover:bg-hover hover:text-ink"
-        id="close"
-        type="button"
-      >
-        <svg
-          aria-hidden="true"
-          class="size-3.5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
+    <div class="flex h-full cursor-pointer flex-col gap-2 p-3" id="bar">
+      <div class="flex shrink-0 items-center gap-3">
+        <span class="size-2.5 shrink-0 rounded-full bg-muted-foreground" id="dot"></span>
+        <div class="grid min-w-0 flex-1 gap-0.5">
+          <strong class="truncate text-13" id="label"></strong>
+          <p class="truncate text-xs text-ink-3" id="detail"></p>
+        </div>
+        <button
+          aria-label="close"
+          class="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+          id="close"
+          type="button"
         >
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
+          <svg
+            aria-hidden="true"
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p
+        class="min-h-0 flex-1 overflow-hidden whitespace-pre-wrap text-xs leading-5 text-ink-2"
+        id="reply"
+        hidden
+      ></p>
     </div>
     <script type="module" src="./task-strip.ts"></script>
   </body>

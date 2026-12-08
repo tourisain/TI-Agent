@@ -118,6 +118,8 @@ export interface ChatApi {
   readMediaPreview(id: string): Promise<string | null>;
   /** 移除尚未发送的暂存文件（composer 删除 chip、离开视图清理草稿）。 */
   releaseMedia(ids: readonly string[]): void;
+  /** 还在草稿里的附件 id：主进程清理暂存文件时要跳过它们（草稿存在渲染层）。 */
+  pinDraftMedia(ids: readonly string[]): void;
   listCommands(): Promise<ChatCommandView[]>;
   /** 会话已打开时，Pi 扩展命令与 package 的 prompt 模板；会话未建实例时为空。 */
   listSessionCommands(sessionId: string): Promise<ChatSlashCommand[]>;

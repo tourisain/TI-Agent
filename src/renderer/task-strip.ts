@@ -10,6 +10,7 @@ interface TaskStripState {
   state: string;
   label: string;
   detail: string;
+  reply: string;
 }
 
 interface TaskStripBridge {
@@ -29,6 +30,7 @@ const bridge = window.tiTaskStrip;
 const dot = document.getElementById('dot') as HTMLSpanElement;
 const label = document.getElementById('label') as HTMLElement;
 const detail = document.getElementById('detail') as HTMLParagraphElement;
+const reply = document.getElementById('reply') as HTMLParagraphElement;
 
 document.getElementById('close')?.addEventListener('click', (event) => {
   event.stopPropagation();
@@ -49,5 +51,8 @@ const DOT_CLASS: Record<string, string> = {
 bridge.onState((state) => {
   label.textContent = state.label;
   detail.textContent = state.detail;
+  // 画中画那一段：没有回复就整块不占位。
+  reply.textContent = state.reply;
+  reply.hidden = !state.reply;
   dot.className = `size-2.5 shrink-0 rounded-full ${DOT_CLASS[state.state] ?? 'bg-muted-foreground'}`;
 });

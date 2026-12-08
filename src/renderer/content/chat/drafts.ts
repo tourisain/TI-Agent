@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { ChatComment, ChatMediaView } from '../../../shared/api';
-import { hasChatImages } from '../../../shared/chat-input';
+import { hasChatImages, matchChatImageTokens } from '../../../shared/chat-input';
 
 export type ChatReference = { key: string; title: string };
 
@@ -66,12 +66,36 @@ function loadStored(): Record<string, ChatDraft> {
   }
 }
 
+/**
+ * 草稿里的图片 id 要报给主进程：启动清理只认会话引用，不告诉它就会被当成孤儿删掉。
+ *
+ * 只在 id 集合变了时才发 —— 每次按键都发一遍是在用 IPC 换取零收益。
+ */
+let pinned = '';
+
+function pinImages(drafts: Record<string, ChatDraft>): void {
+  const ids = [
+    ...new Set(
+      Object.values(drafts).flatMap((draft) =>
+        matchChatImageTokens(draft.prompt).map((match) => match[2]!),
+      ),
+    ),
+  ];
+  const signature = ids.join(',');
+  if (signature === pinned) return;
+  // 单测里没有 preload：没有这条路就跳过，不该让草稿模块因此炸掉。
+  if (typeof window.tiAgent?.chat?.pinDraftMedia !== 'function') return;
+  pinned = signature;
+  void window.tiAgent.chat.pinDraftMedia(ids);
+}
+
 function store(drafts: Record<string, ChatDraft>) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
   } catch {
     // 存储不可用（如配额）时放弃持久化，会话内的内存草稿仍然工作。
   }
+  pinImages(drafts);
 }
 
 function prune(drafts: Record<string, ChatDraft>): Record<string, ChatDraft> {
@@ -130,3 +154,6 @@ export const useChatDrafts = create<{
     return views;
   },
 }));
+
+// 启动时先报一次：这次启动的清理在窗口起来之后才跑，别等到用户再敲键盘才保护已有草稿。
+pinImages(useChatDrafts.getState().drafts);
