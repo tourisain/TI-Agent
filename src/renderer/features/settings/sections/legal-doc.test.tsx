@@ -85,10 +85,10 @@ it('隐私条款：小节标题、加粗与两张表格都按版式渲染', asyn
   const strong = expectBoldAllRendered(privacy);
   expect(strong.some((text) => text.includes('没有远程数据库'))).toBe(true);
 
-  // 凭据文件表 3 行（模型服务 / 搜索服务 / MCP）+ 联网位置表 13 行（含按需下载文档组件、
-  // Pi packages、界面字体、内置浏览器与 MCP registry 搜索）。
+  // 凭据文件表 3 行（模型服务 / 搜索服务 / MCP）+ 联网位置表 17 行（含按需下载文档组件、
+  // Pi packages、界面字体、内置浏览器、MCP registry 搜索、远程技能库、驱动下载、设备连接与浏览器上传）。
   const tables = [...container.querySelectorAll('table')];
-  expect(tables.map((table) => table.querySelectorAll('tbody tr').length)).toEqual([3, 13]);
+  expect(tables.map((table) => table.querySelectorAll('tbody tr').length)).toEqual([3, 17]);
   expect(tables[0]?.textContent).toContain('web-search.bin');
   expect(tables[0]?.textContent).toContain('mcp-servers.bin');
   expect(tables[1]?.textContent).toContain('Pi packages');
