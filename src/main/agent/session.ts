@@ -1310,7 +1310,13 @@ async function sessionManagerOf(source: SessionRow) {
   // 与 openPiSession 同一份加载方式：会话文件按它自己的 cwd 找目录，这里不传 sessionDir。
   const { loadPi } = await import('./pi');
   const pi = await loadPi();
-  return pi.SessionManager.open(source.file, undefined, source.cwd ?? undefined);
+  // 与打开会话同一条自救路径：目录搬过之后，库里那条绝对路径已经指向不存在的文件，
+  // 不先找回来的话「分叉」会直接失败，而用户看到的只是旧会话用不了。
+  return pi.SessionManager.open(
+    healedSessionFile(source.id, source.file) ?? source.file,
+    undefined,
+    source.cwd ?? undefined,
+  );
 }
 
 /**
