@@ -140,11 +140,10 @@ const moduleLevel = walk(path.join(root, 'src/renderer')).flatMap((file) => {
 /**
  * 硬编码中文的预算（棘轮）。
  *
- * 新增「设备连接」分区在 search-index 的标签/摘要表里多了 2 行中文兜底（该表本来就是
- * 中文兜底集合，13 个分区都这么写），因此从 144 调到 146 —— 这是本节唯一放宽的地方，
- * 以后新增文案仍然必须走 t()。
+ * 曾经因为「设备连接」分区的 2 行中文兜底从 144 放宽到 146；随后把工具视图与图片入口
+ * 那几处用户可见的报错改成 t()，降到 143 并一直保持在这里 —— 这次是收紧，不是放宽。
  */
-const MAX_HARDCODED_CJK_LINES = 146;
+const MAX_HARDCODED_CJK_LINES = 143;
 
 const { total: cjkLines, byDirectory } = hardcodedCjkLines();
 console.log(

@@ -18,6 +18,7 @@ import type {
   ScreenRegionRect,
   ScreenRegionResult,
 } from '../../shared/screen-region';
+import { checkWorkspaceSender } from '../ipc';
 import { stageChatMedia } from './media';
 import { grabScreenToFile } from './screen-capture';
 
@@ -263,5 +264,9 @@ export async function startRegionCapture(): Promise<ScreenRegionResult> {
  */
 export function registerScreenRegionIpc(): void {
   ipcMain.removeHandler('screen-region:start');
-  ipcMain.handle('screen-region:start', () => startRegionCapture());
+  // 抓的是光标所在显示器的整屏，结果还会落成会话附件：只许主 frame 触发。
+  ipcMain.handle('screen-region:start', (event) => {
+    checkWorkspaceSender(event);
+    return startRegionCapture();
+  });
 }

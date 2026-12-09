@@ -16,7 +16,7 @@ import { registerCacheIpc } from './cache';
 import { registerUsageIpc } from './usage';
 import { registerConsentIpc } from './consent';
 import { join, dirname } from 'node:path';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { closeDatabase, getDatabase, SCHEMA_VERSION } from './database';
 import { runMigrations } from './migrations';
@@ -158,10 +158,27 @@ ipcMain.handle('window:get-state', (event) => ({
   maximized: BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false,
 }));
 
+/**
+ * 兜住的异常要留下现场：打包后的 GUI 进程没有控制台，只写 console 等于全部丢掉。
+ * 日志超过 1 MB 就重开头 —— 它给人看现场，不是账本。
+ */
+function recordCrash(label: string, error: unknown): void {
+  console.error(label, error);
+  try {
+    const file = join(app.getPath('userData'), 'main-error.log');
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    const text = `[${new Date().toISOString()}] ${label}\n${detail}\n\n`;
+    if (existsSync(file) && statSync(file).size > 1024 * 1024) writeFileSync(file, text);
+    else appendFileSync(file, text);
+  } catch {
+    // 记日志本身失败就算了：这是兜底路径，不能再抛。
+  }
+}
+
 // 主进程里的未捕获异常与未处理的 Promise 拒绝会让整个应用退出（Electron 与 Node 的默认行为）。
 // 一次偶发的 IPC 失败就把用户正在写的会话带走，代价比一次报错大得多：兜住、记日志、继续跑。
-process.on('uncaughtException', (error) => console.error('[main] 未捕获异常', error));
-process.on('unhandledRejection', (reason) => console.error('[main] 未处理的 Promise 拒绝', reason));
+process.on('uncaughtException', (error) => recordCrash('[main] 未捕获异常', error));
+process.on('unhandledRejection', (reason) => recordCrash('[main] 未处理的 Promise 拒绝', reason));
 
 const terminalSmokeTest = process.argv.includes('--terminal-smoke-test');
 const smokeTest = process.argv.includes('--smoke-test') || terminalSmokeTest;
@@ -296,7 +313,9 @@ app
     if (headless) {
       // 无头模式建会话时要用目录算思考档位，这一步得等它。
       await modelCatalog;
-      app.exit(await headlessMain(headlessArgs));
+      const code = await headlessMain(headlessArgs);
+      // 管道里 write 是异步的：直接 exit 会把长输出截断，而退出码还是 0。
+      process.stdout.write('', () => app.exit(code));
       return;
     }
     registerPreviewProtocol();
@@ -781,7 +800,7 @@ app.on('will-quit', () => {
   closeAllPortTunnels();
   // 为「用系统默认程序打开」下载的临时文件：系统程序可能还开着它，删失败就算了（临时目录）。
   void closeRemoteOpens();
-  closeDatabase();
+  closeDatabase({ forShutdown: true });
 });
 app.on('activate', () => {
   void createWindow()

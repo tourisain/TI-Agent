@@ -189,6 +189,8 @@ function ensureWindow(): BrowserWindow {
 
 /** 让用户在系统浏览器里打开当前页。 */
 export function openInSystemBrowser(url: string): void {
+  // 只放行 http(s)：视图若被导航到自定义协议，交给系统就等于让它去执行。
+  if (!/^https?:\/\//i.test(url)) return;
   void shell.openExternal(url);
 }
 

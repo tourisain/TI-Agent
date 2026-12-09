@@ -10,7 +10,7 @@
  * 每一次执行都留一条审计（audit.ts）：放行的、被拦下的、改文件前的原文都记。
  */
 import { spawn } from 'node:child_process';
-import { access, mkdir, readFile } from 'node:fs/promises';
+import { access, mkdir, readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { BashOperations, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { loadPi } from './pi';
@@ -319,6 +319,9 @@ async function runCommand(
   return spawnInKernelSandbox(launch, options, timeout);
 }
 
+/** 单次 read 的字节上限：整篇读进主进程内存，读一个几 GB 的日志会把整个应用拖垮。 */
+const MAX_READ_BYTES = 8 * 1024 * 1024;
+
 /** 带权限与审计的 read 工具。 */
 export function sandboxReadOperations(context: SandboxContext) {
   const roots = rootsOf(context);
@@ -336,6 +339,20 @@ export function sandboxReadOperations(context: SandboxContext) {
         });
         throw new Error(denyText('读取', decision, roots));
       }
+      // 先看大小再读：整篇读进内存，读一个几 GB 的日志会把整个应用拖垮。
+      // 不静默截断 —— 那会让模型以为文件就这么短。
+      let size: number;
+      try {
+        size = (await stat(absolutePath)).size;
+      } catch (error) {
+        // 读不到目标文件：模型要的证据没拿到，记一次缺页。
+        countGap(context.sessionId ?? null);
+        throw error;
+      }
+      if (size > MAX_READ_BYTES)
+        throw new Error(
+          `${absolutePath} 有 ${(size / 1048576).toFixed(1)} MB，超过单次读取上限 ${MAX_READ_BYTES / 1048576} MB：改用 bash 分段读（head、sed -n '1,200p'、tail），或先 grep 定位再读那一段。`,
+        );
       let content: Buffer;
       try {
         content = await readFile(absolutePath);

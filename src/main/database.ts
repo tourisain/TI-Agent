@@ -119,8 +119,12 @@ const createConsentRecords = `CREATE TABLE IF NOT EXISTS consent_records (
 
 export const SCHEMA_VERSION = 9;
 
+/** 退出流程已经关过库：此后仍在飞的异步收尾不该再新开一个没人关的句柄。 */
+let closedForShutdown = false;
+
 export function getDatabase(): Database.Database {
   if (database) return database;
+  if (closedForShutdown) throw new Error('数据库已关闭（应用正在退出）');
   const dir = app.getPath('userData');
   mkdirSync(dir, { recursive: true });
   const db = new Database(join(dir, 'ti-agent.db'));
@@ -143,7 +147,9 @@ export function getDatabase(): Database.Database {
   return db;
 }
 
-export function closeDatabase(): void {
+/** 备份等功能会关了再开，所以默认仍可重开；只有退出流程传 forShutdown。 */
+export function closeDatabase(options: { forShutdown?: boolean } = {}): void {
   database?.close();
   database = null;
+  if (options.forShutdown) closedForShutdown = true;
 }

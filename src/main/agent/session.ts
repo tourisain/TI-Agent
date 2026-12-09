@@ -1757,6 +1757,17 @@ async function continueTurn(
   return { overflow: isOverflowReply(entry, id, last), last };
 }
 
+/** 正在压缩的会话开始时刻：Pi 的 isCompacting 没有超时，压缩中途抛错时可能一直是真。 */
+const compactingSince = new Map<string, number>();
+/** 超过这个时长就不再相信 isCompacting：否则一次失败的压缩会让会话再也发不出消息。 */
+const STALE_COMPACTION_MS = 10 * 60 * 1000;
+
+/** 压缩状态是否已经不可信（卡住）：记不到开始时刻就按没卡处理。 */
+function compactionStale(id: string): boolean {
+  const since = compactingSince.get(id);
+  return since !== undefined && Date.now() - since >= STALE_COMPACTION_MS;
+}
+
 /**
  * 请求超出上下文上限时的自愈：先压缩；压缩救不回来就重建（裁掉过长的工具输出、
  * 把历史压到最小可跑），接着跑这一轮，而不是把错误原样抛给用户。
@@ -1771,44 +1782,44 @@ async function recoverOverflow(
 ): Promise<{ ok: boolean; rebuilds: number; last: AssistantMessage | undefined }> {
   let rebuilds = 0;
   let last: AssistantMessage | undefined;
-  // 第 1 步：压缩上下文。压得动就不用重建。
   entry.progress.start();
+  compactingSince.set(id, Date.now());
   try {
-    await entry.session.compact(COMPACTION_INSTRUCTIONS);
-    const result = await continueTurn(entry, id, prompt, images, false);
-    last = result.last;
-    if (!result.overflow) {
-      entry.progress.end();
-      return { ok: true, rebuilds, last };
+    // 第 1 步：压缩上下文。压得动就不用重建。
+    try {
+      await entry.session.compact(COMPACTION_INSTRUCTIONS);
+      const result = await continueTurn(entry, id, prompt, images, false);
+      last = result.last;
+      if (!result.overflow) return { ok: true, rebuilds, last };
+    } catch {
+      // 压缩失败（没有可压缩的内容 / 压缩报错）：继续往下走重建。
     }
-  } catch {
-    // 压缩失败（没有可压缩的内容 / 压缩报错）：继续往下走重建。
+    // 第 2 步起是重建：第 1 次裁掉过大的工具输出（历史留着），第 2 次把历史压到最小。
+    for (let attempt = 1; attempt <= OVERFLOW_MAX_REBUILD_ATTEMPTS; attempt += 1) {
+      if (entry.run?.cancelled) break;
+      rebuilds = attempt;
+      if (attempt === 1) {
+        const spilled = spillOversizedOutputs(entry, id);
+        if (spilled) entry.progress.spilled(spilled);
+      }
+      entry.progress.rebuilding(attempt, OVERFLOW_MAX_REBUILD_ATTEMPTS);
+      const result = await continueTurn(entry, id, prompt, images, attempt > 1);
+      last = result.last;
+      if (!result.overflow) return { ok: true, rebuilds, last };
+    }
+    return { ok: false, rebuilds, last };
+  } finally {
+    // 提示必须收尾：中途抛错时它留在界面上，用户会以为还在压，同时又发不出消息。
+    entry.progress.end();
+    compactingSince.delete(id);
   }
-  // 第 2 步起是重建：第 1 次裁掉过大的工具输出（历史留着），第 2 次把历史压到最小。
-  for (let attempt = 1; attempt <= OVERFLOW_MAX_REBUILD_ATTEMPTS; attempt += 1) {
-    if (entry.run?.cancelled) break;
-    rebuilds = attempt;
-    if (attempt === 1) {
-      const spilled = spillOversizedOutputs(entry, id);
-      if (spilled) entry.progress.spilled(spilled);
-    }
-    entry.progress.rebuilding(attempt, OVERFLOW_MAX_REBUILD_ATTEMPTS);
-    const result = await continueTurn(entry, id, prompt, images, attempt > 1);
-    last = result.last;
-    if (!result.overflow) {
-      entry.progress.end();
-      return { ok: true, rebuilds, last };
-    }
-  }
-  entry.progress.end();
-  return { ok: false, rebuilds, last };
 }
 
 /** 一轮对话：文本直接入上下文，文档附件仅传本地引用，由 skill 按需解析。 */
 export async function askSession(id: string, input: ChatAskInput): Promise<WorkspaceChat> {
   const entry = await ensureLive(id);
   if (entry.run) throw new Error('请等待当前回答完成');
-  if (entry.session.isCompacting) throw new Error('正在压缩上下文，请稍候');
+  if (entry.session.isCompacting && !compactionStale(id)) throw new Error('正在压缩上下文，请稍候');
   const blocks = parseChatBlocks(input.text);
   const userText = stripChatImageTokens(input.text);
   const images: ImageContent[] = [];
@@ -2108,7 +2119,8 @@ export async function runSessionCommand(
   row(id);
   const busy = (entry: Live | undefined) => {
     if (entry?.run) throw new Error('请等待当前回答完成');
-    if (entry?.session.isCompacting) throw new Error('正在压缩上下文，请稍候');
+    if (entry?.session.isCompacting && !compactionStale(id))
+      throw new Error('正在压缩上下文，请稍候');
   };
   if (name === 'name') {
     const title = args.trim();
@@ -2128,9 +2140,14 @@ export async function runSessionCommand(
       if (experimentEnabled('context-strategy')) await refreshRepoIndex(entry.cwd);
       // 压缩摘要是「冷恢复」的唯一凭据：摘要里丢了什么，恢复后就得重新找一遍。
       // 所以除了用户自己写的重点，再附一份交接单清单（改过的文件、函数名、检查结果）。
-      await entry.session.compact(
-        [args, COMPACTION_INSTRUCTIONS].filter(Boolean).join('\n') || undefined,
-      );
+      compactingSince.set(id, Date.now());
+      try {
+        await entry.session.compact(
+          [args, COMPACTION_INSTRUCTIONS].filter(Boolean).join('\n') || undefined,
+        );
+      } finally {
+        compactingSince.delete(id);
+      }
     } catch (error) {
       // 用户在压缩中点了停止（cancelRun → abort）：不算失败，但要说一声，
       // 否则界面看着像"压缩了但没变化"。interrupted 本来就是给中断用的状态。

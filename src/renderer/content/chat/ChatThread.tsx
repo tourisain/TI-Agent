@@ -238,7 +238,7 @@ const UserMessage = memo(function UserMessage({
     );
   }
   return (
-    <div className="group/user mb-5 flex flex-col items-end">
+    <div className={`${offscreenRow} group/user mb-5 flex flex-col items-end`}>
       {message.comments?.length ? (
         <div className="mb-1.5 grid max-w-[85%] justify-items-end gap-1">
           {message.comments.map((comment, index) => (
@@ -375,6 +375,9 @@ function splitInterrupt(parts: NonNullable<WorkspaceChat['messages'][number]['pa
   return { parts, reason: null };
 }
 
+/** 屏幕外的消息行交给浏览器跳过布局与绘制；不用虚拟列表：行高不定、流式回复持续长高、贴底跟随与消息定位都依赖真实 DOM。 */
+const offscreenRow = '[content-visibility:auto] [contain-intrinsic-size:auto_240px]';
+
 const AssistantMessage = memo(function AssistantMessage({
   message,
   live,
@@ -412,7 +415,7 @@ const AssistantMessage = memo(function AssistantMessage({
 
   return (
     <div
-      className="group/msg mb-8 min-w-0 text-13 leading-7 [overflow-wrap:anywhere]"
+      className={`${offscreenRow} group/msg mb-8 min-w-0 text-13 leading-7 [overflow-wrap:anywhere]`}
       data-reply-live={live || undefined}
     >
       {live && (activeTool || empty) && (

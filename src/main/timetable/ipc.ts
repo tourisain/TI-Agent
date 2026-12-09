@@ -22,25 +22,34 @@ const importSchema = z
   .strict();
 
 export function registerTimetableIpc(): void {
-  ipcMain.handle('timetable:get-state', async (_event, requested?: unknown) =>
-    getTimetableState(requested),
-  );
-  ipcMain.handle('timetable:list-lessons', (_event, requested?: unknown) =>
-    listLessons(resolveSemester(requested)),
-  );
-  ipcMain.handle('timetable:list-events', (_event, startValue: unknown, endValue: unknown) =>
-    listCalendarEvents(startValue, endValue),
-  );
-  ipcMain.handle('timetable:create-event', (_event, input: unknown) => createCalendarEvent(input));
+  // 每个通道都校验调用来源：create-event 与 import 会写库，delete-event 不可逆，
+  // 其余能读课表与日程。来源校验与其它模块一致，只认主 frame。
+  ipcMain.handle('timetable:get-state', (event, requested?: unknown) => {
+    checkWorkspaceSender(event);
+    return getTimetableState(requested);
+  });
+  ipcMain.handle('timetable:list-lessons', (event, requested?: unknown) => {
+    checkWorkspaceSender(event);
+    return listLessons(resolveSemester(requested));
+  });
+  ipcMain.handle('timetable:list-events', (event, startValue: unknown, endValue: unknown) => {
+    checkWorkspaceSender(event);
+    return listCalendarEvents(startValue, endValue);
+  });
+  ipcMain.handle('timetable:create-event', (event, input: unknown) => {
+    checkWorkspaceSender(event);
+    return createCalendarEvent(input);
+  });
   ipcMain.handle('timetable:delete-event', (event, id: unknown) => {
-    // 删除不可逆，除 zod 校验外再校验调用来源须为主 frame。
     checkWorkspaceSender(event);
     deleteCalendarEvent(id);
   });
-  ipcMain.handle('timetable:set-semester-start', (_event, requested?: unknown, value?: unknown) =>
-    setSemesterStart(requested, value),
-  );
-  ipcMain.handle('timetable:import', async (_event, input: unknown) => {
+  ipcMain.handle('timetable:set-semester-start', (event, requested?: unknown, value?: unknown) => {
+    checkWorkspaceSender(event);
+    return setSemesterStart(requested, value);
+  });
+  ipcMain.handle('timetable:import', async (event, input: unknown) => {
+    checkWorkspaceSender(event);
     const parsed = importSchema.parse(input ?? {});
     return importLessons(resolveSemester(parsed.semester), {
       ...(parsed.text === undefined ? {} : { text: parsed.text }),

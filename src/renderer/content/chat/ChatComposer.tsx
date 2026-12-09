@@ -46,6 +46,7 @@ import type {
 import { SESSION_COMMANDS } from '../../../shared/api';
 import {
   CHAT_ATTACHMENT_MAX,
+  CHAT_IMAGE_MAX_BYTES,
   chatFileKindOfFile,
   chatImageToken,
   hasChatImages,
@@ -416,15 +417,23 @@ export function ChatComposer({
       const kind = await chatFileKindOfFile(file);
       try {
         if (kind === 'image') {
+          // 与选择路径同一句文案；主进程在 IPC 之后才校验张数。
           if (imageCount >= INLINE_IMAGE_MAX)
-            throw new Error(`最多插入 ${INLINE_IMAGE_MAX} 张图片`);
+            throw new Error(t('auto.04fe10b1', '最多插入 {{0}} 张图片', { 0: INLINE_IMAGE_MAX }));
+          // 上限本来在主进程校验，但那是收下整个文件之后：先看大小，别把几 MB 读进渲染进程。
+          if (file.size > CHAT_IMAGE_MAX_BYTES)
+            throw new Error(
+              t('auto.32992c65', '图片超过 {{0}} MB 上限', {
+                0: CHAT_IMAGE_MAX_BYTES / 1024 / 1024,
+              }),
+            );
           const bytes = new Uint8Array(await file.arrayBuffer());
           const view = await window.tiAgent.chat.stageMedia({ name: file.name, bytes });
           insertPos = insertImageView(view, insertPos);
           imageCount += 1;
         } else {
           if (attachmentCount >= CHAT_ATTACHMENT_MAX)
-            throw new Error(`附件最多 ${CHAT_ATTACHMENT_MAX} 个`);
+            throw new Error(t('auto.9ba78b30', '附件最多 {{0}} 个', { 0: CHAT_ATTACHMENT_MAX }));
           await onAddAttachmentFile(file);
           attachmentCount += 1;
         }
@@ -455,7 +464,9 @@ export function ChatComposer({
               imageCount += 1;
             } else {
               if (attachmentCount >= CHAT_ATTACHMENT_MAX)
-                throw new Error(`附件最多 ${CHAT_ATTACHMENT_MAX} 个`);
+                throw new Error(
+                  t('auto.9ba78b30', '附件最多 {{0}} 个', { 0: CHAT_ATTACHMENT_MAX }),
+                );
               onAddAttachmentView(view);
               attachmentCount += 1;
             }

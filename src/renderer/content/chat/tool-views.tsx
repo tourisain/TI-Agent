@@ -22,9 +22,10 @@ function outputText(result: AgentToolResult): string {
 
 /** 由 oldText → newText 构造 CodeBlock Diff 视图的行：逐行配对的增删之间做
  *  词级对比（pieces），未配对行整行着色。 */
-function buildDiffRows(oldText: string, newText: string): DiffRow[] {
+function buildDiffRows(oldText: string, newText: string): { rows: DiffRow[]; hidden: number } {
   const chunks = diffLines(oldText, newText);
   const rows: DiffRow[] = [];
+  let hidden = 0;
   let oldNo = 0;
   let newNo = 0;
   const pushChunk = (
@@ -37,6 +38,11 @@ function buildDiffRows(oldText: string, newText: string): DiffRow[] {
     for (let index = 0; index < lines.length; index += 1) {
       if (type === 'del') oldNo += 1;
       if (type === 'add' || type === 'ctx') newNo += 1;
+      // 超过上限只推进行号：词级对比最贵，不给看不见的行做。
+      if (rows.length >= OUTPUT_LINE_LIMIT) {
+        hidden += 1;
+        continue;
+      }
       const pairLine = pairLines?.[index];
       const pieces: CodePiece[] =
         type === 'del' && pairLine !== undefined && pair?.added
@@ -56,6 +62,10 @@ function buildDiffRows(oldText: string, newText: string): DiffRow[] {
     if (pairLines && pairLines.length > lines.length && pair?.added) {
       for (let index = lines.length; index < pairLines.length; index += 1) {
         newNo += 1;
+        if (rows.length >= OUTPUT_LINE_LIMIT) {
+          hidden += 1;
+          continue;
+        }
         rows.push({ old: null, cur: newNo, type: 'add', pieces: [{ text: pairLines[index]! }] });
       }
     }
@@ -70,7 +80,7 @@ function buildDiffRows(oldText: string, newText: string): DiffRow[] {
       pushChunk(chunk);
     }
   }
-  return rows;
+  return { rows, hidden };
 }
 
 function BashView({ result, failed }: ViewProps) {
@@ -124,6 +134,11 @@ export function limitOutput(text: string, limit: number): { lines: string[]; hid
   return { lines: lines.slice(0, limit), hidden: lines.length - limit };
 }
 
+/** write/edit 的整篇内容截断提示：与 read 同一位置，但不提 search_output（那是工具的输入，不是输出）。 */
+function truncatedHint(hidden: number): string {
+  return t('auto.0532f4b2', '还有 {{0}} 行未展开', { 0: hidden });
+}
+
 /** read/grep/find/ls：路径或模式做标题，文本输出按上限截断。 */
 function TextView({ result, title, failed, limit }: ViewProps & { title: string; limit: number }) {
   const text = outputText(result);
@@ -174,7 +189,8 @@ function ImageView({ result }: ViewProps) {
 function WriteView({ result, failed }: ViewProps) {
   const input = result.input as { path?: string; content?: string } | null;
   const text = input?.content ?? '';
-  const lines = useMemo(() => text.split('\n'), [text]);
+  // 写入的是整篇内容：和 read 一样按行数截断，长文件不整篇挂成 DOM 行。
+  const { lines, hidden } = useMemo(() => limitOutput(text, OUTPUT_LINE_LIMIT), [text]);
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
       {text ? (
@@ -188,6 +204,7 @@ function WriteView({ result, failed }: ViewProps) {
       ) : (
         <Caption>{t('auto.4348cd94', '（空文件）')}</Caption>
       )}
+      {hidden > 0 && <p className="px-1 text-2xs text-ink-3">{truncatedHint(hidden)}</p>}
     </div>
   );
 }
@@ -204,24 +221,27 @@ function EditView({ result, failed }: ViewProps) {
       (editList ?? []).filter((edit) => edit.oldText !== undefined && edit.newText !== undefined),
     [editList],
   );
-  const rows = useMemo(
+  // 每块 diff 也按行数截断：整篇编辑的 diff 行数是新旧文之和，全渲染会拖垮滚动。
+  const diffs = useMemo(
     () => edits.map((edit) => buildDiffRows(edit.oldText!, edit.newText!)),
     [edits],
   );
+  const hidden = diffs.reduce((sum, diff) => sum + diff.hidden, 0);
   if (!edits.length) return null;
   return (
     <div className="mb-1 mt-1 min-w-0 space-y-1.5">
-      {rows.map((diff, index) => (
+      {diffs.map((diff, index) => (
         <CodeBlock
           key={index}
           bodyClassName="max-h-80 overflow-y-auto"
-          diff={diff}
+          diff={diff.rows}
           filename={input?.path ?? ''}
           fill
           tone={failed ? 'error' : undefined}
           variant="Diff"
         />
       ))}
+      {hidden > 0 && <p className="px-1 text-2xs text-ink-3">{truncatedHint(hidden)}</p>}
     </div>
   );
 }
