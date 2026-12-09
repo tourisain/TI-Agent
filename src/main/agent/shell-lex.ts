@@ -149,6 +149,16 @@ const REDIRECT = /^(?:\d*>&?|\d*<|&|>|\|)+/;
  * - `PATH=/usr/bin` → 是环境变量赋值，不是文件访问，不算路径（否则 `export PATH=…` 会被误拦）。
  * - `>/abs/path` → 去掉重定向前缀再判。
  */
+export function relativePathCandidates(word: ShellWord): string[] {
+  const text = word.text.replace(REDIRECT, '');
+  if (!text || text.startsWith('-') || looksAbsolute(text)) return [];
+  // 环境变量赋值（PATH=/x）不是文件访问。
+  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(text)) return [];
+  // 只认带分隔符或 . / .. 的词：--oneline、1.5、URL 这些不是路径，
+  // 逐个 resolve 会把正常命令误判成越界。
+  return /[\\/]/.test(text) || /^\.\.?$/.test(text) ? [text] : [];
+}
+
 export function pathCandidates(word: ShellWord): string[] {
   const text = word.text;
   const equals = text.indexOf('=');

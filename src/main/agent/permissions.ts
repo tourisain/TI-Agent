@@ -18,7 +18,7 @@ import { isIP } from 'node:net';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { SandboxTier } from '../../shared/permissions';
 import { isUnlimited } from '../../shared/permissions';
-import { pathCandidates, shellWords } from './shell-lex';
+import { pathCandidates, relativePathCandidates, shellWords } from './shell-lex';
 import { publicHost, publicUrl } from './url-guard';
 
 /** 只读档禁掉的命令：写、删、装、改配置。 */
@@ -37,8 +37,12 @@ const WRITE_COMMANDS = [
   /\btouch\b/,
   /\btee\b/,
   /\bsed\b[^\n]*-i/,
-  // shell 重定向写文件（>&2 这类 fd 复制不算）。
-  /(?:^|\s)(?:\d|&\d?)?>{1,2}(?!&)\s*\S/,
+  // shell 重定向写文件（>&2 这类 fd 复制不算）。`echo x>a` 这种不带空格的也拦。
+  /(?:^|[^>=])>{1,2}(?!&)\s*\S/,
+  // Windows / PowerShell 的写删动词：Unix 词表之外的另一半。
+  /\b(?:Set|Add|Clear|Remove|New|Copy|Move|Rename)-(?:Content|Item|ItemProperty)\b/i,
+  /\b(?:xcopy|robocopy|mklink)\b/i,
+  /\b(?:erase|rd|ren|move|copy)\b/i,
   // 从压缩包里解出文件。
   /\bunzip\b/,
   /\btar\b[^\n]*\s-x/,
@@ -65,6 +69,22 @@ const DESTRUCTIVE_COMMANDS: { pattern: RegExp; reason: string }[] = [
   { pattern: /:\(\)\s*\{[^}]*\|\s*:&\s*\}\s*;?\s*:/, reason: 'fork 炸弹' },
   { pattern: /\bchmod\s+(-R\s+)?777\s+\//i, reason: '把根目录权限改成任何人可写' },
 ];
+
+/**
+ * 从原始命令文本里挑 Windows 路径。
+ *
+ * 切词是 POSIX 语义（反斜杠是转义符，与 bash 一致），`C:\work\a.txt` 到那里已经是
+ * `C:worka.txt`。路径判定要判的是用户打算访问什么，所以这里按原文再挑一遍。
+ * 盘符要求前面是行首、空白或引号 —— 否则 `http://x` 里的 `p://x` 会被当成路径。
+ */
+export function windowsPathCandidates(command: string): string[] {
+  const found: string[] = [];
+  for (const match of command.matchAll(/(?:^|[\s"'(])([A-Za-z]:[\\/][^\s"'|&;<>()]*)/g))
+    found.push(match[1]!);
+  for (const match of command.matchAll(/(?:^|[\s"'(])(\.\.?[\\/][^\s"'|&;<>()]*)/g))
+    found.push(match[1]!);
+  return found;
+}
 
 /**
  * 档位拒绝之后的下一步。
@@ -377,16 +397,35 @@ export function checkCommand(tier: SandboxTier, roots: string[], command: string
   //
   // 先按 shell 词法切词（引号里的空格属于路径），再判归属。
   // 按空格硬切会把 `C:\Program Files\x` 切成 `C:\Program` —— 本该放行的命令被误判成越界。
-  for (const word of shellWords(command))
-    for (const candidate of pathCandidates(word)) {
-      if (candidate.length < 3) continue;
-      const decision = checkPath(tier, roots, candidate);
-      if (!decision.allowed)
-        return {
-          allowed: false,
-          reason: `命令里出现允许目录之外的路径：${candidate}。允许的目录只有：${roots.join('、')}`,
-          hint: OUT_OF_ROOTS_HINT,
-        };
+  //
+  // 相对路径同样要判：`cat ..\..\Users\x\.ssh\id_rsa` 里一个绝对路径都没有，
+  // 但按工作目录一归一就跑到允许根之外了。基准取第一个允许根（会话的工作目录）。
+  const base = roots[0] ?? process.cwd();
+  const deny = (candidate: string) => {
+    if (candidate.length < 3) return null;
+    const decision = checkPath(tier, roots, candidate);
+    if (decision.allowed) return null;
+    return {
+      allowed: false as const,
+      reason: `命令里出现允许目录之外的路径：${candidate}。允许的目录只有：${roots.join('、')}`,
+      hint: OUT_OF_ROOTS_HINT,
+    };
+  };
+  for (const word of shellWords(command)) {
+    const absolute = pathCandidates(word);
+    const targets = absolute.length
+      ? absolute
+      : relativePathCandidates(word).map((item) => resolve(base, item));
+    for (const candidate of targets) {
+      const denied = deny(candidate);
+      if (denied) return denied;
     }
+  }
+  // 切词按 POSIX 转义走（`C:\x` 会变成 `C:x`，bash 也是这样），所以 Windows 路径
+  // 还要从原始文本里单独挑一遍：裸写的绝对路径与 `..\..\x` 在切词结果里已经认不出来了。
+  for (const raw of windowsPathCandidates(command)) {
+    const denied = deny(/^[A-Za-z]:[\\/]/.test(raw) ? raw : resolve(base, raw));
+    if (denied) return denied;
+  }
   return { allowed: true };
 }

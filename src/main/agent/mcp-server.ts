@@ -11,13 +11,13 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { app } from 'electron';
 import type { McpServerStatus } from '../../shared/settings';
 import { askSession, newScheduledSession } from './session';
 import { writeApprovalMode } from './approval';
 import { repoIndex, searchIndex } from './repo-index';
-import { linkProjectFolder } from '../workspace/api';
+import { getWorkspaceState, linkProjectFolder } from '../workspace/api';
 import { getDatabase } from '../database';
 
 /** MCP 协议版本：客户端在 initialize 里报自己的版本，我们回同一个（认得的版本）。 */
@@ -159,12 +159,28 @@ function currentProject(): { id: string; path: string } | null {
  *
  * 没有项目时如实说明 —— 猜一个目录跑起来，调用方反而不知道东西跑在哪。
  */
+/**
+ * 给定目录是否落在某个已登记项目里（项目根或项目内的子目录）。
+ *
+ * 只认已登记项目：否则本机任何进程拿到令牌就能把任意目录（D:\、家目录）变成工作区根，
+ * 而下面还会把它登记成项目并强制 approval=always —— 等于一键接管整套权限模型。
+ */
+function knownProjectCovering(path: string): boolean {
+  return getWorkspaceState().entries.some((item) => {
+    if (item.kind !== 'project' || !item.path) return false;
+    const root = resolve(item.path);
+    return path === root || path.startsWith(root + sep);
+  });
+}
+
 function targetDirectory(cwd: unknown): string {
   const given = typeof cwd === 'string' ? cwd.trim() : '';
   if (given) {
     const path = resolve(given);
     if (!statSync(path, { throwIfNoEntry: false })?.isDirectory())
       throw new Error(`这个目录不存在：${given}`);
+    if (!knownProjectCovering(path))
+      throw new Error(`这个目录不是已知项目：${given}。先在 TI Agent 里把它添加为项目，再调用。`);
     return path;
   }
   const project = currentProject();

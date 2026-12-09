@@ -15,6 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
+import { confirmAction } from './approval';
 
 /** 列举超时：UIA 偶尔会被卡住的控件拖慢，超时就如实说超时。 */
 const TIMEOUT_MS = 20_000;
@@ -151,7 +152,7 @@ async function readWindowElements(): Promise<ElementListing> {
 }
 
 /** 界面元素工具：模型用它定位可点的控件。 */
-export function createScreenElementsTool(): ToolDefinition {
+export function createScreenElementsTool(sessionId?: string | null): ToolDefinition {
   return {
     name: 'screen_elements',
     label: 'screen_elements',
@@ -172,6 +173,12 @@ export function createScreenElementsTool(): ToolDefinition {
     } as unknown as ToolDefinition['parameters'],
     execute: async (_id, params: { filter?: string; limit?: number }) => {
       try {
+        // 控件名里就是窗口标题与按钮文字（密码管理器、银行、私信都在里面）：
+        // 与 screen_capture / screen_watch 同一类，也得先问。
+        await confirmAction(sessionId, {
+          kind: 'screen',
+          target: '读取前台窗口的界面元素（标题与控件名）',
+        });
         const listing = await readWindowElements();
         const filter = (params.filter ?? '').trim().toLowerCase();
         const elements = filter

@@ -101,6 +101,29 @@ describe('命令里的路径', () => {
     expect(decision.reason).toContain('D:\\work\\项目');
   });
 
+  it('相对路径越界也拦：一个绝对路径都没有，按工作目录一归一就跑到外面', () => {
+    const decision = checkCommand('workspace', roots, 'cat ..\\..\\Users\\x\\.ssh\\id_rsa');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('允许目录之外');
+  });
+
+  it('工作区内的相对路径照旧放行', () => {
+    expect(checkCommand('workspace', roots, 'cat src\\index.ts').allowed).toBe(true);
+    expect(checkCommand('workspace', roots, 'node --version').allowed).toBe(true);
+  });
+
+  it('只读档认识 PowerShell 的写删动词与不带空格的重定向', () => {
+    expect(checkCommand('read-only', roots, 'Set-Content a.txt x').allowed).toBe(false);
+    expect(checkCommand('read-only', roots, 'Remove-Item a.txt').allowed).toBe(false);
+    expect(checkCommand('read-only', roots, 'New-Item -ItemType Directory dump').allowed).toBe(
+      false,
+    );
+    // echo x>a 这种不带空格的写法以前漏掉了。
+    expect(checkCommand('read-only', roots, 'echo x>a.txt').allowed).toBe(false);
+    // 读操作照旧放行，别把只读档变成不能用。
+    expect(checkCommand('read-only', roots, 'Get-Content a.txt').allowed).toBe(true);
+  });
+
   it('环境变量赋值不算路径访问（export PATH=… 不该被拦）', () => {
     expect(checkCommand('workspace', roots, 'export PATH=/usr/local/bin:$PATH').allowed).toBe(true);
   });

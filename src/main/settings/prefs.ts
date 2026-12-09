@@ -618,6 +618,20 @@ export function setPendingInstall(pending: boolean): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// 「上次发起安装的目标版本」：quitAndInstall 是异步拉起安装器、随后进程就退出，
+// 安装器被 SmartScreen / UAC / 权限提示拦下时内存里的状态全没了 —— 只有落盘能留下痕迹。
+// ---------------------------------------------------------------------------
+
+export function setUpdateInstalling(version: string): void {
+  writeSetting('update-installing', version);
+}
+
+/** 记下但还没确认装上的目标版本；空串表示没有。 */
+export function updateInstalling(): string {
+  return readSetting('update-installing') ?? '';
+}
+
+// ---------------------------------------------------------------------------
 // 执行权限分级（设置 › 通用 › 执行权限）：命令与文件读写的管控档位。
 // ---------------------------------------------------------------------------
 

@@ -72,6 +72,23 @@ const SIDE_EFFECT_COMMANDS: { pattern: RegExp; reason: string; impact: string }[
   },
   { pattern: /\btee\b/, reason: '把输出写进文件', impact: '会覆盖目标文件的原有内容。' },
   {
+    // Windows / PowerShell 的写删动词：上面的 Unix 词表在默认档下拦不到它们。
+    pattern: /\b(?:Set|Add|Clear|Remove|New|Copy|Move|Rename)-(?:Content|Item|ItemProperty)\b/i,
+    reason: '改动或删除文件（PowerShell 写入类命令）',
+    impact: '会覆盖或删除目标文件的原有内容，删掉的不进回收站。',
+  },
+  {
+    pattern: /\b(?:xcopy|robocopy|mklink)\b/i,
+    reason: '批量复制文件或建链接',
+    impact: '会往磁盘写入新文件，并可能覆盖同名文件。',
+  },
+  {
+    // 重定向写文件；\>&2 这类 fd 复制不算，`echo x>a` 这种不带空格的也算。
+    pattern: /(?:^|[^>=])>{1,2}(?!&)\s*\S/,
+    reason: '把输出写进文件',
+    impact: '会覆盖目标文件的原有内容，旧内容不进回收站。',
+  },
+  {
     pattern: /\bsed\b[^\n]*-i/,
     reason: '就地改写文件内容',
     impact: '文件的原文被直接替换，不保留备份。',

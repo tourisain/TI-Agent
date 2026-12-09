@@ -86,12 +86,14 @@ function scan(file: string): FileScan {
       // 最后一段没有换行符：写入过程中断电留下的半截。
       const tail = buffer.subarray(index).toString('utf8').trim();
       if (tail) {
-        malformed += 1;
         try {
           JSON.parse(tail);
+          // 合法、只是少了结尾换行：这就是完整的一条（两段式追加被打断的常见形态）。
+          // 当成半截截掉，丢的不是半行而是一条完整的消息。
           good += 1;
+          keep = buffer.length;
         } catch {
-          // 半截：截到这里为止。
+          malformed += 1;
         }
       }
       break;

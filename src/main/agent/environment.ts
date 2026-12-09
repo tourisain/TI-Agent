@@ -274,7 +274,7 @@ export function agentEnvironment() {
           // Obsidian 库：Agent 能把笔记摆到右侧面板，并把正文读回来。
           createVaultTool(),
           // 界面元素列举：截图看不清时用它定位可点的控件（点仍归 cua-driver）。
-          createScreenElementsTool(),
+          createScreenElementsTool(sessionId ?? null),
           // 实时看屏：画面变了会主动把模型叫醒（静止画面不花 token）。
           createScreenWatchTool(sessionId ?? null),
           // 内置浏览器：模型自己看页面、点按钮、填字。

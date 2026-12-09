@@ -12,9 +12,12 @@ const state = vi.hoisted(() => ({
   project: null as { id: string; path: string } | null,
   /** 登记过的目录：linkProjectFolder 记下来，用来验证目标目录真的登记成项目了。 */
   linked: [] as string[],
+  /** 已登记项目的根：cwd 必须落在它下面才放行。 */
+  projectRoot: '',
 }));
 
 const root = mkdtempSync(join(tmpdir(), 'tiAgent-mcp-'));
+state.projectRoot = root;
 
 vi.mock('electron', () => ({
   app: { getPath: () => root, getVersion: () => '2.59.0' },
@@ -38,6 +41,8 @@ vi.mock('../../workspace/api', () => ({
     state.linked.push(path);
     return { id: 'p1', path };
   },
+  // 只认已登记项目里的目录：测试里只有这一条。
+  getWorkspaceState: () => ({ entries: [{ id: 'p1', kind: 'project', path: state.projectRoot }] }),
 }));
 vi.mock('../../database', () => ({
   getDatabase: () => ({

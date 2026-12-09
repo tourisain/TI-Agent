@@ -51,6 +51,9 @@ vi.mock('../backup', () => ({ backupBeforeUpdate: mocks.backupBeforeUpdate }));
 vi.mock('../../settings/prefs', () => ({
   savedPendingInstall: () => false,
   setPendingInstall: mocks.setPendingInstall,
+  // 安装留痕：这里只要不炸，安装流程的断言照旧成立。
+  setUpdateInstalling: vi.fn(),
+  updateInstalling: () => '',
 }));
 
 const invoke = (action: string) => mocks.handlers.get(`update:${action}`)!();

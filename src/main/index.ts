@@ -88,7 +88,7 @@ import {
 import { headlessArgsFrom, headlessMain } from './headless';
 import { APP_SHORTCUT_NAME, purgeForeignShortcuts } from './shortcuts';
 import { menuLabels } from '../shared/i18n';
-import { registerUpdateIpc, startBackgroundUpdateCheck } from './update';
+import { registerUpdateIpc, reportMissedInstall, startBackgroundUpdateCheck } from './update';
 
 import Database from 'better-sqlite3';
 import { spawn as spawnPty } from 'node-pty';
@@ -373,6 +373,8 @@ app
       // 闲置的会话实例定时回收：长跑一天也不会越用越卡。
       startLiveSessionSweep();
       stopUpdateCheck = startBackgroundUpdateCheck();
+      // 上次更新没装上（安装器被拦下）时，这里说清一次，而不是让它静静回到旧版本。
+      reportMissedInstall();
     }
   })
   .catch((error: unknown) => {

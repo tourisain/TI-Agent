@@ -1,8 +1,13 @@
 // 应用内更新：主进程持有状态，electron-updater 负责版本比较、校验、差分下载与 NSIS 安装。
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { checkWorkspaceSender } from '../ipc';
-import { savedPendingInstall, setPendingInstall } from '../settings/prefs';
+import {
+  savedPendingInstall,
+  setPendingInstall,
+  setUpdateInstalling,
+  updateInstalling,
+} from '../settings/prefs';
 import { offlineMode } from '../agent/offline';
 import { failureEvent, initialUpdateState, reduceUpdate, type UpdateEvent } from './state';
 import { backupBeforeUpdate } from './backup';
@@ -155,6 +160,8 @@ async function beginInstall(): Promise<UpdateSnapshot> {
   const started = dispatch({ type: 'install/started' });
   if (started === previous) return started;
   try {
+    // 先落盘「要装哪个版本」：安装器被拦下时进程已经退了，下次启动只能靠这条说清。
+    setUpdateInstalling(previous.version ?? '');
     setPendingInstall(false);
     // 备份已在下载完成时做过（那时用户还能看见备份路径）。
     // 返回只表示已请求安装，不能宣称安装成功；新进程会从实际版本重新开始。
@@ -163,6 +170,29 @@ async function beginInstall(): Promise<UpdateSnapshot> {
   } catch (error) {
     return fail('install', error);
   }
+}
+
+/**
+ * 上次发起过安装、但版本没变：说清一次。
+ *
+ * 最坏路径是「闪退 + 还是旧版本 + 设置页显示已是最新」—— 用户只会反复点「立即更新」，
+ * 每次都重复同一次闪退，而不会有任何线索。
+ */
+export function reportMissedInstall(): void {
+  const target = updateInstalling();
+  if (!target) return;
+  setUpdateInstalling('');
+  if (target === app.getVersion()) return;
+  void dialog.showMessageBox({
+    type: 'warning',
+    title: '上次更新没有装上',
+    message: `上次更新到 ${target} 没有完成，当前还是 ${app.getVersion()}。`,
+    detail:
+      '安装可能被安全软件、SmartScreen 或权限提示拦下了。可以到 ' +
+      DOWNLOAD_PAGE_URL +
+      ' 手动下载安装。',
+    buttons: ['知道了'],
+  });
 }
 
 export function registerUpdateIpc(): void {

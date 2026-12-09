@@ -45,6 +45,15 @@ describe('inspectSessionFile', () => {
     expect(status.note).toContain('损坏');
   });
 
+  it('尾部是合法 JSON 但少了结尾换行：算完整的一条，不丢', () => {
+    // 两段式追加（先写 JSON、再写换行）被打断时就是这个形态。
+    const file = join(dir, 'tail.jsonl');
+    writeFileSync(file, '{"id":"a","text":"1"}\n{"id":"b","text":"2"}');
+    const status = inspectSessionFile(file);
+    expect(status.truncated).toBe(false);
+    expect(status.malformed).toBe(0);
+  });
+
   it('长会话只看尾部：末尾半截照样认得出来', () => {
     const file = join(dir, 'big.jsonl');
     // 超过尾部窗口（64 KB）：这时整份读就太贵了。
