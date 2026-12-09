@@ -1430,10 +1430,12 @@ async function forkWith(
   // 原文进了本机索引（search_output 仍能找回），结构与时间戳不动。
   await compactForkedFile(file, source.cwd ?? '');
   // 分叉出来的会话沿用原会话的项目与工作目录，标题另起一个，便于在列表里区分。
+  // cwd 必须显式写：insertSession 对随聊会话会给一个新的空目录，
+  // 那样分叉里源会话建的文件全都不见了。
   const nextId = insertSession(source.project_id, 'chat', file);
   getDatabase()
-    .prepare('UPDATE sessions SET title=? WHERE id=?')
-    .run(`${source.title}（分叉）`.slice(0, 60), nextId);
+    .prepare('UPDATE sessions SET title=?, cwd=? WHERE id=?')
+    .run(`${source.title}（分叉）`.slice(0, 60), source.cwd ?? null, nextId);
   publish(nextId);
   return snapshot(nextId);
 }

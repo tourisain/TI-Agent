@@ -217,8 +217,15 @@ export function RegionOverlay() {
     const ratio = window.devicePixelRatio || 1;
     const width = window.innerWidth;
     const height = window.innerHeight;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    // 只在尺寸变了才重设：赋值 canvas.width 会重新分配整屏后备缓冲并清空画布，
+    // 而这段 effect 每次鼠标移动都会跑（hover 在依赖里）—— 4K 屏上等于每个 pointermove
+    // 重分配几十 MB，标注跟着鼠标拖会明显卡。
+    const bufferWidth = Math.round(width * ratio);
+    const bufferHeight = Math.round(height * ratio);
+    if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
+      canvas.width = bufferWidth;
+      canvas.height = bufferHeight;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
