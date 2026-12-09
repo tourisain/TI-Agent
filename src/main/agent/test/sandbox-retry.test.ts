@@ -15,6 +15,7 @@ vi.mock('../../settings/prefs', () => ({
   writeSetting: (key: string, value: string) => {
     settings.set(key, value);
   },
+  savedSandboxTier: () => 'workspace',
 }));
 
 import { sandboxBashOperations } from '../sandbox';

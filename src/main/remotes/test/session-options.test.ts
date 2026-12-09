@@ -198,11 +198,12 @@ describe('本地会话环境', () => {
     expect(options.commandPrefix).toContain('TI_AGENT_COMMAND_URL');
   });
 
-  it('不受限档：这个会话的授权档位直接落成「始终」（不再逐条问）', async () => {
+  it('不受限档不改写会话的授权档位：改由 readApprovalMode 按当前档位叠加', async () => {
     state.remote = false;
     state.tier = 'unrestricted';
     await agentEnvironment().sessionOptions('p-local', 'E:\\proj', 's-1');
-    expect(state.approval).toEqual([['s-1', 'always']]);
+    // 写进去就退不回来了：切回别的档也照样不问。档位是全局设置，读取时叠加即可。
+    expect(state.approval).toEqual([]);
   });
 
   it('其它档位不动会话的授权档位', async () => {

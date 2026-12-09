@@ -45,7 +45,6 @@ import { createScreenWatchTool } from './screen-watch';
 import { createBrowserTool } from './browser';
 import { createComputerUseTool } from './computer-use-install';
 import { createReadSessionTool } from './read-session';
-import { writeApprovalMode } from './approval';
 
 /** 应用生命周期内一个命令桥：token 只进入 agent/终端的子进程环境，不含业务凭据。 */
 let bridge: ReturnType<typeof startDomainBridge> | undefined;
@@ -127,9 +126,6 @@ export function agentEnvironment() {
       const trust = projectTrust(cwd);
       // 执行权限档位：应用层规则与内核沙箱都按它来（档位是会话快照，这里读一次）。
       const tier = savedSandboxTier();
-      // 不受限档：什么都能做 —— 这个会话不再逐条问用户，授权档位直接落成「始终」。
-      // 写在这里而不是闸门里：闸门只知道会话的授权档位，不知道会话跑在哪一档。
-      if (tier === 'unrestricted' && sessionId) writeApprovalMode(sessionId, 'always');
       // 两个分支共用项目上下文与附加指令：远端多一条连接信息、换掉提示词，其余一样。
       //
       // 缓存友好度：项目上下文会随项目变（甚至随 cwd 变），不能待在 addendum 里 ——

@@ -2,11 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settings = vi.hoisted(() => new Map<string, string>());
+const sandbox = vi.hoisted(() => ({ tier: 'workspace' }));
 vi.mock('../../settings/prefs', () => ({
   readSetting: (key: string) => settings.get(key),
   writeSetting: (key: string, value: string) => {
     settings.set(key, value);
   },
+  savedSandboxTier: () => sandbox.tier,
 }));
 
 import {
@@ -17,7 +19,10 @@ import {
   writeApprovalMode,
 } from '../approval';
 
-beforeEach(() => settings.clear());
+beforeEach(() => {
+  settings.clear();
+  sandbox.tier = 'workspace';
+});
 
 describe('授权档位', () => {
   it('没设置过就是智能授权', () => {
@@ -30,6 +35,18 @@ describe('授权档位', () => {
     expect(readApprovalMode('s1')).toBe('ask');
     expect(readApprovalMode('s2')).toBe('always');
     expect(readApprovalMode('s3')).toBe('auto');
+  });
+
+  it('不受限档一律不问，切回别的档自动恢复（闸门不能被永久关掉）', () => {
+    writeApprovalMode('s1', 'auto');
+    sandbox.tier = 'unrestricted';
+    expect(readApprovalMode('s1')).toBe('always');
+    sandbox.tier = 'workspace';
+    expect(readApprovalMode('s1')).toBe('auto');
+    // 用户自己手动设的「始终」不能被档位切换抹掉。
+    writeApprovalMode('s2', 'always');
+    sandbox.tier = 'read-only';
+    expect(readApprovalMode('s2')).toBe('always');
   });
 });
 

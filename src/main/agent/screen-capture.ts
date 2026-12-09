@@ -16,12 +16,11 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { screen as electronScreen } from 'electron';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { validRegion, type ScreenRegion } from '../../shared/screen-watch';
 import { confirmAction } from './approval';
 
-/** 屏幕坐标下的一块矩形（DIP，与 screen_elements 的坐标同一套）。 */
+/** 屏幕坐标下的一块矩形，**物理像素** —— 与 screen_elements 输出的 UIA 坐标同一套。 */
 export interface GrabRect {
   x: number;
   y: number;
@@ -36,28 +35,25 @@ function int(value: number): number {
   return Math.round(Number.isFinite(value) ? value : 0);
 }
 
-/** 所有显示器合起来的范围（虚拟屏幕）：「整屏」与旧的 VirtualScreen 语义一致。 */
-export function virtualBounds(): GrabRect {
-  const displays = electronScreen.getAllDisplays();
-  if (!displays.length) return { x: 0, y: 0, width: 1, height: 1 };
-  const left = Math.min(...displays.map((item) => item.bounds.x));
-  const top = Math.min(...displays.map((item) => item.bounds.y));
-  const right = Math.max(...displays.map((item) => item.bounds.x + item.bounds.width));
-  const bottom = Math.max(...displays.map((item) => item.bounds.y + item.bounds.height));
-  return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
 /**
  * GDI+ 抓屏脚本。坐标与尺寸都是取整后的数字、路径走 JSON.stringify —— 没有可注入的字符串。
  *
- * 不加载 System.Windows.Forms：矩形由调用方从 Electron 的显示器信息算好传进来，
- * 少一次 Add-Type 就少一份在受限环境里失败的可能。
+ * **先让进程变成 DPI 感知**，这条不能省：PowerShell 默认不感知，150% 屏上系统会把
+ * 我们给的物理坐标当逻辑像素再乘 1.5 —— 位置整体偏移、请求超出屏幕还留一块黑边，
+ * 那就是「截图显示不全」。整屏也必须走这一档：模型是按截图的宽度估 region 的，
+ * 整屏图若是缩放版（1707 而非 2560），模型给的坐标就与 region 差 1.5 倍。
  */
-export function grabScript(file: string, rect: GrabRect, format: 'png' | 'jpeg'): string {
+export function grabScript(file: string, rect: GrabRect | null, format: 'png' | 'jpeg'): string {
   const imageFormat = format === 'png' ? 'Png' : 'Jpeg';
   return [
+    // 必须在加载任何会取屏幕坐标的东西之前设。
+    '$sig = \'[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();\'',
+    '$null = (Add-Type -MemberDefinition $sig -Name Dpi -Namespace W -PassThru)::SetProcessDPIAware()',
+    'Add-Type -AssemblyName System.Windows.Forms',
     'Add-Type -AssemblyName System.Drawing',
-    `$b = New-Object System.Drawing.Rectangle(${int(rect.x)}, ${int(rect.y)}, ${Math.max(1, int(rect.width))}, ${Math.max(1, int(rect.height))})`,
+    rect
+      ? `$b = New-Object System.Drawing.Rectangle(${int(rect.x)}, ${int(rect.y)}, ${Math.max(1, int(rect.width))}, ${Math.max(1, int(rect.height))})`
+      : '$b = [System.Windows.Forms.SystemInformation]::VirtualScreen',
     '$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height',
     '$g = [System.Drawing.Graphics]::FromImage($bmp)',
     '$g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)',
@@ -79,14 +75,15 @@ function runPowerShell(script: string): Promise<void> {
 }
 
 /**
- * 抓一块屏幕区域并存成文件；失败抛错，错误信息说清原因。调用方负责删文件。
+ * 抓一块屏幕区域（物理像素，null = 整屏）并存成文件；失败抛错，错误信息说清原因。
+ * 调用方负责删文件。
  *
  * 失败会再试一次：这类失败大多是瞬时的（锁屏切换、分辨率变化），
  * 自动重试比让用户再点一次截图便宜。
  */
 export async function grabScreenToFile(
   file: string,
-  rect: GrabRect,
+  rect: GrabRect | null,
   format: 'png' | 'jpeg',
 ): Promise<void> {
   let lastError: Error | null = null;
@@ -153,9 +150,9 @@ export function createScreenCaptureTool(sessionId?: string | null): ToolDefiniti
             ? `局部区域（${Math.round(region.x)}, ${Math.round(region.y)} 起 ${Math.round(region.width)}×${Math.round(region.height)}）`
             : '整屏',
         });
-        const rect = region ? (region as ScreenRegion) : virtualBounds();
         const file = join(dir, 'shot.png');
-        await grabScreenToFile(file, rect, 'png');
+        // region 原样传：模型给的是从 screen_elements 或上一张截图里读到的物理像素坐标。
+        await grabScreenToFile(file, region ? (region as ScreenRegion) : null, 'png');
         // 画面直接进工具结果（内核的工具结果支持图片块）：模型这一轮就看见了。
         const data = readFileSync(file).toString('base64');
         return {

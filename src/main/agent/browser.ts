@@ -658,6 +658,15 @@ export function createBrowserTool(sessionId?: string | null): ToolDefinition {
           };
         }
         if (action === 'screenshot') {
+          if (!external && !view)
+            return {
+              content: [
+                { type: 'text' as const, text: '还没有打开页面：先 open 一个网址再截图。' },
+              ],
+              details: undefined,
+            };
+          // 画面会随请求发给模型服务商：与 open / click / upload 一致，先问用户。
+          await confirmAction(sessionId, { kind: 'screen', target: '浏览器页面截图' });
           return { content: await screenshotContent(), details: undefined };
         }
         if (action === 'click') {

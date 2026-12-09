@@ -94,14 +94,29 @@ async function captureBackdrop(): Promise<{
   // 用户看到的是一块「没变化的屏幕」，会判定功能没反应。
   const display = electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint());
   const bounds = display.bounds;
+  // 窗口用 DIP、GDI+ 用物理像素：抓的时候按缩放倍数放大。原样传 DIP 数字，
+  // 150% 屏上只能截到左上角三分之二，覆盖层再把它铺满 —— 就是「截图显示不全」。
+  //
+  // shortcut: 多显示器混合缩放时 x/y 也按本屏倍数放大，与系统物理排布会有偏移；
+  // 要精确就按显示器物理排布换算原点。
+  const scale = display.scaleFactor || 1;
+  const physical = {
+    x: Math.round(bounds.x * scale),
+    y: Math.round(bounds.y * scale),
+    width: Math.round(bounds.width * scale),
+    height: Math.round(bounds.height * scale),
+  };
   const dir = mkdtempSync(join(tmpdir(), 'ti-agent-region-'));
   const file = join(dir, 'backdrop.png');
   try {
-    await grabScreenToFile(file, bounds, 'png');
+    await grabScreenToFile(file, physical, 'png');
+    const bytes = readFileSync(file);
+    const size = pngSize(bytes);
     return {
-      image: `data:image/png;base64,${readFileSync(file).toString('base64')}`,
-      width: Math.round(bounds.width * display.scaleFactor),
-      height: Math.round(bounds.height * display.scaleFactor),
+      image: `data:image/png;base64,${bytes.toString('base64')}`,
+      // 用图片自己的宽高：算出来的 2561 与真实 2560 差一像素，覆盖层会跟着拉伸一次。
+      width: size?.width ?? physical.width,
+      height: size?.height ?? physical.height,
       display,
     };
   } catch {

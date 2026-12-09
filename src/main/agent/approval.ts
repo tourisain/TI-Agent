@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { WebContents } from 'electron';
 import type { ApprovalMode, ApprovalRequest } from '../../shared/permissions';
 import { APPROVAL_MODES } from '../../shared/permissions';
-import { readSetting, writeSetting } from '../settings/prefs';
+import { readSetting, savedSandboxTier, writeSetting } from '../settings/prefs';
 import { hasUnterminatedQuote } from './shell-lex';
 import { noteApprovalPending, noteApprovalResolved } from './task-status';
 
@@ -42,6 +42,9 @@ export function subscribeApprovalClient(client: WebContents): void {
 const modeKey = (sessionId: string) => `approval-mode:${sessionId}`;
 
 export function readApprovalMode(sessionId: string): ApprovalMode {
+  // 不受限档不逐条问。档位是全局设置、随时会改，所以在这里叠加而不是写进会话：
+  // 写进去的话，在这个会话用过一次不受限档，之后切回别的档也再不会问，闸门就被永久关掉了。
+  if (savedSandboxTier() === 'unrestricted') return 'always';
   const stored = readSetting(modeKey(sessionId));
   return APPROVAL_MODES.find((mode) => mode === stored) ?? 'auto';
 }
