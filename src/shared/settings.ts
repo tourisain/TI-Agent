@@ -86,7 +86,7 @@ export interface McpServerStatus {
 
 export interface SettingsApi {
   getExperiments(): Promise<ExperimentState>;
-  /** 执行审计是否保留全部记录（默认只留最新的 10 条）。 */
+  /** 执行审计是否保留全部记录（默认按天保留最近 7 天）。 */
   getAuditKeepAll(): Promise<boolean>;
   setAuditKeepAll(enabled: boolean): Promise<boolean>;
   setExperiment(key: ExperimentKey, enabled: boolean): Promise<ExperimentState>;

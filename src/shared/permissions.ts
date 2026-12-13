@@ -118,6 +118,8 @@ export interface KernelSandboxView {
   durationMs?: number;
   /** 改文件前的原文（够小才带，回滚直接用它写回去）。 */
   before?: string;
+  /** 没留原文时的指纹：大文件与密钥类文件只存哈希，用来核对「此后没再被改过」。 */
+  beforeHash?: string;
   /** 改文件后原文的哈希。 */
   afterHash?: string;
 }

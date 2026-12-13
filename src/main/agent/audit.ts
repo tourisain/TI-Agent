@@ -16,6 +16,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -35,11 +36,17 @@ function auditFile(date = new Date()): string {
   return join(auditDirectory(), `${day}.jsonl`);
 }
 
-/** 默认保留的条数：审计是给人回溯用的，太多反而翻不动。 */
-export const AUDIT_KEEP_DEFAULT = 10;
+/**
+ * 单日审计的体积上限：超了从最旧的一端裁，并在开头留一条说明。
+ *
+ * 这里不再按「条数」裁剪。原来默认只留最新 10 条：一次跑十几条命令，前面的记录就被
+ * 静默删掉 —— 用户以为全程留痕，实际只剩最后 10 条，被拒绝的命令更是完全看不见。
+ * 审计的价值在完整，所以改成按天 + 按字节：一天 8 MB 足够记下几万条操作。
+ */
+export const AUDIT_DAY_MAX_BYTES = 8 * 1024 * 1024;
 
-/** 文件类审计（带改前原文、能回滚的）留多少条：回滚靠的就是它们。 */
-export const AUDIT_FILE_KEEP_DEFAULT = 30;
+/** 保留几天的审计。 */
+const AUDIT_KEEP_DAYS = 7;
 
 /** 「保留全部」开关：打开后审计不再自动删除（用户自己要的追溯能力）。
  *
@@ -67,8 +74,15 @@ export function auditWrite(event: Omit<AuditEvent, 'id' | 'time'>): AuditEvent {
   const full: AuditEvent = { id: randomUUID(), time: new Date().toISOString(), ...event };
   try {
     mkdirSync(auditDirectory(), { recursive: true });
-    appendFileSync(auditFile(), `${JSON.stringify(full)}\n`, 'utf8');
-    pruneAudit();
+    const file = auditFile();
+    appendFileSync(file, `${JSON.stringify(full)}\n`, 'utf8');
+    // 「保留全部」时什么都不删：用户自己要的追溯能力。
+    if (!auditKeepAll()) {
+      // 平时只看一眼文件大小（一次 stat），超上限才读整份重写；
+      // 原来每次工具调用都要把 7 天的日志全读、全解析、全排序再写回。
+      if (statSync(file).size > AUDIT_DAY_MAX_BYTES) pruneDay(file, AUDIT_DAY_MAX_BYTES);
+      pruneOldDays();
+    }
   } catch {
     // 磁盘满了或目录没了：审计尽力而为。
   }
@@ -84,50 +98,81 @@ export function auditWrite(event: Omit<AuditEvent, 'id' | 'time'>): AuditEvent {
  * 全读、全解析、全排序再重写一遍（模型每调一次工具就重来一次）。
  * 文件类（带改前原文、能回滚的）留得久一点 —— 回滚靠的就是它。
  */
-export function pruneAudit(keep = AUDIT_KEEP_DEFAULT): void {
+export function pruneAudit(dayMaxBytes = AUDIT_DAY_MAX_BYTES): void {
   if (auditKeepAll()) return;
   try {
     const directory = auditDirectory();
     if (!existsSync(directory)) return;
-    const days: string[] = [];
-    for (let back = 0; back < 7; back += 1) {
-      const day = new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-      days.push(day);
-    }
-    let others = 0;
-    let files = 0;
-    for (const day of days) {
-      const file = join(directory, `${day}.jsonl`);
-      if (!existsSync(file)) continue;
-      const lines = readFileSync(file, 'utf8')
-        .split('\n')
-        .filter((line) => line.trim());
-      // 文件里是追加写的，最后一条最新：反过来取，取够为止。
-      const newestFirst = [...lines].reverse();
-      const keepHere = newestFirst.filter((line) => {
-        // 带 before 的是文件类，回滚要用，多留一些。
-        if (line.includes('"before"')) {
-          if (files >= AUDIT_FILE_KEEP_DEFAULT) return false;
-          files += 1;
-          return true;
-        }
-        if (others >= keep) return false;
-        others += 1;
-        return true;
-      });
-      if (keepHere.length === lines.length) continue; // 全留下了，不用重写
-      writeFileSync(file, `${[...keepHere].reverse().join('\n')}\n`, 'utf8');
-    }
-    // 七天之外的文件一律删掉：审计只回溯最近几天。
     for (const file of readdirSync(directory)) {
       if (!file.endsWith('.jsonl')) continue;
-      const day = file.slice(0, -'.jsonl'.length);
-      if (days.includes(day)) continue;
-      rmSync(join(directory, file), { force: true });
+      pruneDay(join(directory, file), dayMaxBytes);
     }
+    pruneOldDays();
   } catch {
     // 裁剪失败就留着旧记录：审计多几条总比丢了好。
   }
+}
+
+/** 最近 AUDIT_KEEP_DAYS 天的日期（UTC，与文件名一致）。 */
+function keepDays(): string[] {
+  const days: string[] = [];
+  for (let back = 0; back < AUDIT_KEEP_DAYS; back += 1)
+    days.push(new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10));
+  return days;
+}
+
+/** 删掉保留期之外的文件。 */
+function pruneOldDays(): void {
+  const directory = auditDirectory();
+  const days = keepDays();
+  for (const file of readdirSync(directory)) {
+    if (!file.endsWith('.jsonl')) continue;
+    if (days.includes(file.slice(0, -'.jsonl'.length))) continue;
+    rmSync(join(directory, file), { force: true });
+  }
+}
+
+/**
+ * 单个文件超上限时从头裁到上限以内，并在开头留一条说明。
+ *
+ * 空的或只剩空白的文件直接删掉 —— 原来裁完之后还会写回一个换行，
+ * 留下 1 字节的空文件（几天的目录里都能看到）。
+ */
+function pruneDay(file: string, limit: number): void {
+  let lines: string[];
+  try {
+    lines = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim());
+  } catch {
+    return;
+  }
+  if (lines.length === 0) {
+    rmSync(file, { force: true });
+    return;
+  }
+  const kept: string[] = [];
+  let used = 0;
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index]!;
+    const size = Buffer.byteLength(line) + 1;
+    if (used + size > limit) break;
+    used += size;
+    kept.push(line);
+  }
+  const dropped = lines.length - kept.length;
+  if (dropped === 0) return;
+  const marker: AuditEvent = {
+    id: randomUUID(),
+    time: new Date().toISOString(),
+    sessionId: null,
+    tool: 'prune',
+    target: file,
+    allowed: true,
+    reason: `超过单日 ${Math.round(limit / 1048576)} MB 上限，最旧的 ${dropped} 条已裁掉`,
+  };
+  // kept 里是文件里原有的 JSON 行（不再二次转义），marker 是新生成的对象。
+  writeFileSync(file, `${[JSON.stringify(marker), ...kept.reverse()].join('\n')}\n`, 'utf8');
 }
 
 /** 读最近的若干条（新的在前）。只读最近几天的文件，够回溯用。 */
@@ -167,8 +212,14 @@ export function auditList(limit = 100): AuditEvent[] {
 export function auditRollback(id: string): { ok: boolean; message: string } {
   const event = auditList(500).find((item) => item.id === id);
   if (!event) return { ok: false, message: '找不到这条记录' };
-  if (!event.path || event.before === undefined)
-    return { ok: false, message: '这条记录没有可回滚的文件原文（命令类操作无法回滚）' };
+  if (!event.path) return { ok: false, message: '这条记录没有文件路径（命令类操作无法回滚）' };
+  if (event.before === undefined)
+    return {
+      ok: false,
+      message: event.beforeHash
+        ? '这条记录只存了哈希（文件较大或含密钥，内容没有落进审计），无法回滚：请用版本控制或备份'
+        : '这条记录没有可回滚的文件原文（命令类操作无法回滚）',
+    };
   if (event.afterHash) {
     let current: string;
     try {

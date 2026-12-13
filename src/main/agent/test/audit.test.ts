@@ -1,5 +1,5 @@
-// 执行审计的保留策略：默认只留最新的 10 条，其余自动删除；「保留全部」打开时不动。
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+// 审计的保留策略：按天 + 按字节，不按条数；「保留全部」打开时什么都不删。
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,11 @@ function write(count: number): void {
   }
 }
 
+function todayFile(): string {
+  const day = new Date().toISOString().slice(0, 10);
+  return join(state.root, 'audit', `${day}.jsonl`);
+}
+
 beforeEach(() => {
   state.root = mkdtempSync(join(tmpdir(), 'ti-audit-'));
   counter = 0;
@@ -33,41 +38,62 @@ afterEach(() => {
 });
 
 describe('执行审计保留策略', () => {
-  it('默认只留最新的 10 条，其余从磁盘删掉', () => {
+  it('一次跑十几条命令也全部留下：不再按条数裁剪', () => {
     write(15);
     const events = auditList(100);
-    expect(events).toHaveLength(10);
-    // 留下的是最新的 10 条。
+    expect(events).toHaveLength(15);
     expect(events[0]!.target).toBe('cmd-15');
-    expect(events.at(-1)!.target).toBe('cmd-6');
+    expect(events.at(-1)!.target).toBe('cmd-1');
   });
 
-  it('文件类（带改前原文）留得久一点：回滚靠的就是它们', () => {
-    for (let index = 0; index < 20; index += 1) {
-      auditWrite({
-        sessionId: 's1',
-        tool: 'write',
-        target: `file-${index}`,
-        allowed: true,
-        before: '旧内容',
-      });
+  it('被拒绝的操作同样留在审计里（不再被裁剪挤掉）', () => {
+    for (let index = 0; index < 12; index += 1) {
+      auditWrite({ sessionId: 's1', tool: 'bash', target: `allow-${index}`, allowed: true });
     }
-    write(15);
-    const events = auditList(100);
-    // 命令类 10 条 + 文件类 20 条。
-    expect(events.filter((event) => event.tool === 'write')).toHaveLength(20);
-    expect(events.filter((event) => event.tool === 'bash')).toHaveLength(10);
+    auditWrite({
+      sessionId: 's1',
+      tool: 'bash',
+      target: 'denied-1',
+      allowed: false,
+      reason: '越界',
+    });
+    const denied = auditList(100).filter((event) => !event.allowed);
+    expect(denied).toHaveLength(1);
+    expect(denied[0]!.target).toBe('denied-1');
+  });
+
+  it('单日超过体积上限才裁：裁最旧的，并在开头留一条说明', () => {
+    write(10);
+    pruneAudit(400);
+    const lines = readFileSync(todayFile(), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line) as { tool: string; target: string });
+    expect(lines[0]!.tool).toBe('prune');
+    // 最新的那条还在，最旧的被裁掉了。
+    expect(lines.at(-1)!.target).toBe('cmd-10');
+    expect(lines.some((line) => line.target === 'cmd-1')).toBe(false);
+  });
+
+  it('上限小到一条都装不下时留下裁剪说明，而不是 1 字节空文件', () => {
+    write(3);
+    pruneAudit(1);
+    const lines = readFileSync(todayFile(), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim());
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!).tool).toBe('prune');
   });
 
   it('「保留全部」打开后不再自动删除', () => {
     setAuditKeepAll(true);
-    write(15);
+    write(20);
     expect(auditKeepAll()).toBe(true);
-    expect(auditList(100)).toHaveLength(15);
-    // 关掉之后立刻裁剪一次。
+    expect(auditList(100)).toHaveLength(20);
+    // 打开时裁剪也不动它。
+    pruneAudit(1);
+    expect(auditList(100)).toHaveLength(20);
     setAuditKeepAll(false);
-    pruneAudit();
-    expect(auditList(100)).toHaveLength(10);
   });
 
   it('保留全部的开关是个标志文件，放在审计目录旁边', () => {

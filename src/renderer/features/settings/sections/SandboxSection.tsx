@@ -124,7 +124,7 @@ export function SandboxSection() {
         variant: 'success',
         title: next
           ? t('auto.73b9f5dd', '将保留全部审计记录')
-          : t('auto.f1c93353', '只保留最新的 10 条'),
+          : t('auto.f1c93353', '按天保留最近 7 天'),
         description: next
           ? t('auto.f921a009', '审计记录不再自动删除。')
           : t('auto.3f1e03ff', '其余记录已从磁盘删除。'),
@@ -269,7 +269,7 @@ export function SandboxSection() {
                 size="sm"
                 variant="secondary"
               >
-                {keepAll ? t('auto.66788dcc', '只留 10 条') : t('auto.45193788', '保留全部')}
+                {keepAll ? t('auto.66788dcc', '改为按天保留') : t('auto.45193788', '保留全部')}
               </Button>
               <Button disabled={busy} onClick={() => void refresh()} size="sm" variant="secondary">
                 {t('auto.aee88743', '刷新')}
@@ -278,7 +278,7 @@ export function SandboxSection() {
           }
           description={t(
             'auto.9ddeca55',
-            '最近的命令与文件操作记录，写在本机不上传。默认只保留最新的 10 条，其余自动删除；文件改动可以回滚。',
+            '最近的命令与文件操作记录，写在本机不上传。默认按天保留最近 7 天（单日超过 8 MB 才裁最旧的并留一条说明）；文件改动可以回滚。',
           )}
           title={t('auto.a6f2fbd7', '执行审计')}
         >

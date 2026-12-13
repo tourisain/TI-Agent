@@ -166,10 +166,28 @@ function userCommand(context: SandboxContext, command: string): string {
   return command.slice(prefix.length).trim();
 }
 
-/** 审计里记的改前原文（够小才带，回滚要用）。 */
-function beforeContent(content: string | undefined): string | undefined {
-  if (content === undefined) return undefined;
-  return content.length <= 64 * 1024 ? content : undefined;
+/** 审计里记的改前原文的字符上限：回滚靠它，但审计目录不值得存整篇大文件。 */
+const BEFORE_CONTENT_LIMIT = 8 * 1024;
+
+/** 这些文件的内容不进审计：里面是密钥与凭据，留明文等于把它们写进日志。 */
+const SECRET_FILE =
+  /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pgpass|id_(?:rsa|dsa|ecdsa|ed25519)(?:\..*)?|credentials(?:\..*)?|.*\.(?:pem|key|p12|pfx|keystore|jks)|.*(?:secret|token|password|passwd|api-?key).*)$/i;
+
+/**
+ * 审计里记的改前原文：够小才带（回滚要用），密钥类与大文件只留哈希。
+ *
+ * 原来这里存整篇旧内容：改一次 100 KB 的文件就多 100 KB 审计；改的是 `.env` 或身份
+ * 材料时，内容会以明文永久留在审计目录里 —— 而那个目录当时 Agent 自己也能写。
+ */
+function beforeContent(
+  absolutePath: string,
+  content: string | undefined,
+): { before?: string; beforeHash?: string } {
+  if (content === undefined) return {};
+  const hash = hashOf(content);
+  if (SECRET_FILE.test(basename(absolutePath))) return { beforeHash: hash };
+  if (content.length > BEFORE_CONTENT_LIMIT) return { beforeHash: hash };
+  return { before: content };
 }
 
 /**
@@ -459,14 +477,17 @@ export function sandboxReadOperations(context: SandboxContext) {
 }
 
 /** 带权限、语法预检与审计的 write / edit 工具。 */
-export function sandboxWriteOperations(context: SandboxContext) {
+export function sandboxWriteOperations(
+  context: SandboxContext,
+  tool: 'write' | 'edit' | 'patch' = 'write',
+) {
   const roots = rootsOf(context);
   const guard = async (absolutePath: string, content: string) => {
     const decision = checkPath(context.tier, roots, absolutePath, 'write');
     if (!decision.allowed) {
       auditWrite({
         sessionId: context.sessionId ?? null,
-        tool: 'write',
+        tool,
         target: absolutePath,
         path: absolutePath,
         allowed: false,
@@ -486,7 +507,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
     if (precheck.syntax.reliable && precheck.syntax.message) {
       auditWrite({
         sessionId: context.sessionId ?? null,
-        tool: 'write',
+        tool,
         target: absolutePath,
         path: absolutePath,
         allowed: false,
@@ -500,7 +521,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
     } catch (error) {
       auditWrite({
         sessionId: context.sessionId ?? null,
-        tool: 'write',
+        tool,
         target: absolutePath,
         path: absolutePath,
         allowed: false,
@@ -524,11 +545,11 @@ export function sandboxWriteOperations(context: SandboxContext) {
     }
     auditWrite({
       sessionId: context.sessionId ?? null,
-      tool: 'write',
+      tool,
       target: absolutePath,
       path: absolutePath,
       allowed: true,
-      ...(before !== undefined ? { before: beforeContent(before) } : {}),
+      ...(before !== undefined ? beforeContent(absolutePath, before) : {}),
       afterHash: hashOf(content),
     });
     // 模块路径解析不到：告诉模型让它自己改（同一处只报一次，别让它反复重写）。
@@ -680,9 +701,10 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
       mkdir: writeOperations.mkdir,
     },
   });
+  // edit 单独一份 operations：审计里要能分清「写文件」和「改文件」（改代码主要靠 edit）。
   const edit = guardEditTool(
     pi.createEditToolDefinition(context.cwd, {
-      operations: writeOperations,
+      operations: sandboxWriteOperations(context, 'edit'),
     }) as unknown as ToolDefinition,
     context,
   );

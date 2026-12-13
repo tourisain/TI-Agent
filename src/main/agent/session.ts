@@ -93,7 +93,7 @@ import {
 } from './approval';
 import * as changes from './changes';
 import { registerSessionOutputs, registerTurnFiles } from './workspace-register';
-import { effortFor, effortLevelsFor } from './model-capabilities';
+import { effortFor, effortLevelsFor, modelCost } from './model-capabilities';
 import {
   bindSessionExtensions,
   extensionCommand,
@@ -921,7 +921,18 @@ function usageOf(
   // 试验功能：按模型目录里的官方费率自动算花费；用户手填了价格表就按他填的算。
   if (!experimentEnabled('usage-cost')) return usage;
   const { input, output, cacheRead } = stats.tokens;
-  const cost = sessionCost(model, { input, output, cacheRead }, savedPricing(), stats.cost);
+  // 提供商多半不上报费用（stats.cost 恒为 0）：退回模型目录里的官方费率自己算，
+  // 目录里没有这个模型就退回「—」，宁可不显示也不编一个数。
+  const rates = model ? modelCost(model) : undefined;
+  const catalogUsd = rates
+    ? (input * rates.input + output * rates.output + cacheRead * rates.cacheRead) / 1_000_000
+    : undefined;
+  const cost = sessionCost(
+    model,
+    { input, output, cacheRead },
+    savedPricing(),
+    stats.cost > 0 ? stats.cost : catalogUsd,
+  );
   const behavior = behaviorOf(sessionId);
   return {
     ...usage,

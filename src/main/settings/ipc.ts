@@ -389,7 +389,7 @@ export function registerSettingsIpc(): void {
       input.enabled === undefined ? decisionEnabled() : setDecisionEnabled(input.enabled);
     return { endpoint, model, hasKey, enabled };
   });
-  // 执行审计的保留策略：默认只留最新的 10 条，用户要「保留全部」时就不删。
+  // 执行审计的保留策略：默认按天保留最近 7 天，用户要「保留全部」时就不删。
   ipcMain.handle('settings:get-audit-keep-all', (event) => {
     checkWorkspaceSender(event);
     return auditKeepAll();
@@ -398,7 +398,7 @@ export function registerSettingsIpc(): void {
     checkWorkspaceSender(event);
     const enabled = z.boolean().parse(value);
     setAuditKeepAll(enabled);
-    // 切回「只留 10 条」时立刻裁剪一次，不用等下一次写入。
+    // 切回「按天保留」时立刻裁剪一次，不用等下一次写入。
     if (!enabled) pruneAudit();
     return enabled;
   });
