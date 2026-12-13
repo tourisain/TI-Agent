@@ -243,6 +243,9 @@ vi.mock('../pi', () => ({
     abort: async () => {},
     refreshContext: () => {},
     sessionManager: {
+      // 统计缓存的失效键：这里的 stats 是常量，恒定键即可（永远命中同一份）。
+      getEntryCount: () => 0,
+      getLeafId: () => null,
       // 当前分支的条目：用户消息在前，工具结果在后（内核就是这样一条链）。
       getBranch: () => [...state.branch, ...state.entries],
       branch: (_parentId: string) => {

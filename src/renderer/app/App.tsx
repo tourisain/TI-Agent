@@ -1,26 +1,23 @@
 // 应用根组件：launch 阶段（首启引导）、AppShell 壳与视图切换。
 // 视图路由在 ./navigation；主题/缩放在 ./theme；通知镜像在 ./notifications；工作台在 workbench/WorkbenchShell。
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AppShell } from '../components/AppShell';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { MediaView } from '../features/media';
+
 import { CompletionOverlay } from '../features/onboarding/CompletionOverlay';
 import { OnboardingFlow } from '../features/onboarding/OnboardingFlow';
 import { CapabilitySetup } from '../features/onboarding/CapabilitySetup';
 import { OnboardingWindowBar } from '../features/onboarding/onboarding-window-bar';
 import { Button } from '../components/ui/button';
 import { isSmokeTest, onboardingCompleted } from '../features/onboarding/onboarding-state';
-import { NotificationsView } from '../features/notifications/NotificationsView';
-import { SettingsView } from '../features/settings';
 import { UpdatePrompt } from '../features/settings/UpdatePrompt';
 import { ExtensionUiHost } from '../content/chat/ExtensionUiHost';
 import { ReleaseNotesDialog } from '../features/release-notes/ReleaseNotesDialog';
 import { ApprovalDialog } from '../features/approval/ApprovalDialog';
 import { useUpdateState } from '../features/settings/update';
 import { GlobalSearchDialog } from '../features/search/GlobalSearchDialog';
-import { TasksView } from '../features/tasks';
-import { TodoView } from '../features/todo/TodoView';
+
 import type { ChatSessionSummary, GlobalSearchResult } from '../../shared/api';
 import type { NavSessionSummary } from '../navigation/ProjectSessionNav';
 import { useRuns } from '../sessions/runs';
@@ -36,6 +33,22 @@ import { useNotifications } from './notifications';
 import { useLocaleStore, t } from './i18n';
 import { useAppearance } from './theme';
 import { WorkbenchShell } from '../workbench/WorkbenchShell';
+
+// 整页视图各自独立成 chunk：首屏只有 home 与工作台，把它们装进主 chunk 等于每次启动
+// 都多解析一遍设置 / 任务 / 待办 / 通知 / 媒体面板。
+const TasksView = lazy(() => import('../features/tasks').then((m) => ({ default: m.TasksView })));
+const MediaView = lazy(() => import('../features/media').then((m) => ({ default: m.MediaView })));
+const TodoView = lazy(() =>
+  import('../features/todo/TodoView').then((m) => ({ default: m.TodoView })),
+);
+const NotificationsView = lazy(() =>
+  import('../features/notifications/NotificationsView').then((m) => ({
+    default: m.NotificationsView,
+  })),
+);
+const SettingsView = lazy(() =>
+  import('../features/settings').then((m) => ({ default: m.SettingsView })),
+);
 
 /** 项目会话导航的数据装配：sessions 镜像预热 + 按项目摘要（近期优先由 main 排序保证）。
  *  通用池（键 'general'）不入项目树，但保留镜像预热：会话标签标题解析（registry
@@ -307,55 +320,60 @@ export default function App() {
               >
                 {/* 视图切换层的错误边界：单个视图渲染崩溃降级为静态提示，可重试重挂载。 */}
                 <ErrorBoundary title={t('auto.993b2ade', '此视图遇到错误')}>
-                  {(view === 'workbench' || view === 'home') && (
-                    <WorkbenchShell home={view === 'home'} />
-                  )}
-                  {view === 'tasks' && (
-                    <TasksView
-                      onOpenTodo={(todoId) => void useNavigationStore.getState().openTodo(todoId)}
-                    />
-                  )}
-                  {view === 'media' && <MediaView />}
-                  {view === 'todo' && <TodoView request={todoRequest ?? undefined} />}
-                  {view === 'notifications' && (
-                    <NotificationsView
-                      state={notifications.notifications}
-                      loading={notifications.loading}
-                      error={notifications.error}
-                      onRefresh={() =>
-                        window.tiAgent?.notifications &&
-                        void notifications.run(() => window.tiAgent!.notifications.refresh())
-                      }
-                      onMarkRead={(id) =>
-                        window.tiAgent?.notifications &&
-                        void notifications.run(() => window.tiAgent!.notifications.markRead(id))
-                      }
-                      onMarkAllRead={() =>
-                        window.tiAgent?.notifications &&
-                        void notifications.run(() => window.tiAgent!.notifications.markAllRead())
-                      }
-                      onSnooze={(until) =>
-                        window.tiAgent?.notifications &&
-                        void notifications.run(() => window.tiAgent!.notifications.setSnooze(until))
-                      }
-                      onOpen={notifications.openNotification}
-                    />
-                  )}
-                  {view === 'settings' && (
-                    <SettingsView
-                      codeFont={codeFont}
-                      fontSize={fontSize}
-                      onCodeFontChange={changeCodeFont}
-                      onFontSizeChange={changeFontSize}
-                      onThemeChange={changeTheme}
-                      onUiFontChange={changeUiFont}
-                      onZoomChange={changeZoom}
-                      sectionRequest={settingsRequest ?? undefined}
-                      theme={theme}
-                      uiFont={uiFont}
-                      zoom={zoom}
-                    />
-                  )}
+                  {/* 懒加载视图切换的那一帧用同色底：不留白屏，也不挡住工作台（它不懒）。 */}
+                  <Suspense fallback={<div className="min-h-0 flex-1 bg-surface" />}>
+                    {(view === 'workbench' || view === 'home') && (
+                      <WorkbenchShell home={view === 'home'} />
+                    )}
+                    {view === 'tasks' && (
+                      <TasksView
+                        onOpenTodo={(todoId) => void useNavigationStore.getState().openTodo(todoId)}
+                      />
+                    )}
+                    {view === 'media' && <MediaView />}
+                    {view === 'todo' && <TodoView request={todoRequest ?? undefined} />}
+                    {view === 'notifications' && (
+                      <NotificationsView
+                        state={notifications.notifications}
+                        loading={notifications.loading}
+                        error={notifications.error}
+                        onRefresh={() =>
+                          window.tiAgent?.notifications &&
+                          void notifications.run(() => window.tiAgent!.notifications.refresh())
+                        }
+                        onMarkRead={(id) =>
+                          window.tiAgent?.notifications &&
+                          void notifications.run(() => window.tiAgent!.notifications.markRead(id))
+                        }
+                        onMarkAllRead={() =>
+                          window.tiAgent?.notifications &&
+                          void notifications.run(() => window.tiAgent!.notifications.markAllRead())
+                        }
+                        onSnooze={(until) =>
+                          window.tiAgent?.notifications &&
+                          void notifications.run(() =>
+                            window.tiAgent!.notifications.setSnooze(until),
+                          )
+                        }
+                        onOpen={notifications.openNotification}
+                      />
+                    )}
+                    {view === 'settings' && (
+                      <SettingsView
+                        codeFont={codeFont}
+                        fontSize={fontSize}
+                        onCodeFontChange={changeCodeFont}
+                        onFontSizeChange={changeFontSize}
+                        onThemeChange={changeTheme}
+                        onUiFontChange={changeUiFont}
+                        onZoomChange={changeZoom}
+                        sectionRequest={settingsRequest ?? undefined}
+                        theme={theme}
+                        uiFont={uiFont}
+                        zoom={zoom}
+                      />
+                    )}
+                  </Suspense>
                 </ErrorBoundary>
               </motion.div>
             </AnimatePresence>

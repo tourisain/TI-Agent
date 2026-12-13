@@ -10,21 +10,67 @@
  *
  * 放在动态节而不是 addendum：仓库内容随项目变，进了缓存前缀就等于每轮重建缓存。
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { projectFileList } from './changes';
+import { repoIndexCacheDirectory } from '../cache-dir';
 import { INDEX_BUDGET_MS, repoIndex, type RepoIndex } from './repo-index';
 
 /** 输出的字符预算（约 750 token）：再多就挤占对话上下文。 */
 const OUTPUT_BUDGET = 3000;
 
 /**
+ * 地图缓存的有效期。
+ *
+ * 建一次地图要 spawn 一次 git 列清单再 stat 一遍源文件（实测 205 ms），
+ * 而「同一个仓库连着开几个会话」是常态：切模型、/reload、每个子代理各建一次。
+ * 5 分钟内源文件大变的情形很少，而地图只是导览 —— 旧一点只是少列几个新文件，
+ * 不会给出错的位置。
+ */
+const OVERVIEW_TTL_MS = 5 * 60_000;
+
+function overviewCachePath(root: string): string {
+  const key = createHash('sha256').update(root).digest('hex').slice(0, 16);
+  return join(repoIndexCacheDirectory(), `${key}.overview.json`);
+}
+
+interface OverviewCache {
+  root: string;
+  at: number;
+  text: string;
+  sources: number;
+}
+
+function readOverviewCache(root: string): { text: string; sources: number } | null {
+  try {
+    const parsed = JSON.parse(readFileSync(overviewCachePath(root), 'utf8')) as OverviewCache;
+    if (parsed.root !== root || Date.now() - parsed.at > OVERVIEW_TTL_MS) return null;
+    return { text: parsed.text, sources: parsed.sources };
+  } catch {
+    // 缓存坏了就当没有。
+    return null;
+  }
+}
+
+function writeOverviewCache(root: string, text: string, sources: number): void {
+  try {
+    const value: OverviewCache = { root, at: Date.now(), text, sources };
+    writeFileSync(overviewCachePath(root), JSON.stringify(value), 'utf8');
+  } catch {
+    // 写不进去不影响这一轮：下次重建而已。
+  }
+}
+
+/**
  * 项目的工具链版本：模型写代码要跟着项目实际用的版本走
  * （TypeScript 7 与 5 的语法不同、Python 3.12 与 3.9 的写法也不同）。
  * 只认几个明确的标记文件，认不出就不说 —— 猜版本比不猜更坏。
  */
-async function toolchainVersions(cwd: string, files: string[]): Promise<string[]> {
-  const has = (name: string) => files.includes(name);
+async function toolchainVersions(cwd: string): Promise<string[]> {
+  // 直接看目录里有没有这几个标记文件：比先列一遍仓库清单便宜得多
+  // （列清单要 spawn 一次 git，实测 160–290 ms）。
+  const has = (name: string) => existsSync(join(cwd, name));
   const read = async (name: string) => {
     try {
       return await readFile(join(cwd, name), 'utf8');
@@ -81,15 +127,18 @@ async function toolchainVersions(cwd: string, files: string[]): Promise<string[]
  * 并在地图里说明只覆盖了一部分，不假装是全量。
  */
 export async function projectOverview(cwd: string): Promise<{ text: string; sources: number }> {
+  const cached = readOverviewCache(cwd);
+  if (cached) return cached;
   try {
-    const list = await projectFileList(cwd);
-    const index = await repoIndex(cwd, list.paths, { deadline: Date.now() + INDEX_BUDGET_MS });
-    const versions = await toolchainVersions(cwd, list.paths);
-    return {
-      text: renderOverview(index, versions, list.reason ?? index.warning),
-      // 索引里一个源文件都没有（空目录、纯文档）：search_code 无从查起，别把它挂给模型。
-      sources: Object.keys(index.files).length,
-    };
+    // 不给文件清单：repoIndex 自己走 cachedFilePaths（5 秒 TTL）。
+    // 之前这里裸调 projectFileList，等于每次开会话都 spawn 一次 git ls-files。
+    const index = await repoIndex(cwd, undefined, { deadline: Date.now() + INDEX_BUDGET_MS });
+    const versions = await toolchainVersions(cwd);
+    const text = renderOverview(index, versions, index.warning);
+    // 索引里一个源文件都没有（空目录、纯文档）：search_code 无从查起，别把它挂给模型。
+    const sources = Object.keys(index.files).length;
+    writeOverviewCache(cwd, text, sources);
+    return { text, sources };
   } catch {
     return { text: '', sources: 0 };
   }

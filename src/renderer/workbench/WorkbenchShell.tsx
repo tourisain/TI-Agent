@@ -161,9 +161,11 @@ export function WorkbenchShell({ home = false }: { home?: boolean }) {
   // init 对已就绪的同项目布局早退，视图往复切换不重复走 IPC。
   // -------------------------------------------------------------------------
   useEffect(() => {
-    if (!loaded) return;
+    // home 的 projectId 恒为 null，布局读取不依赖工作区镜像：两跳 IPC 一起发，
+    // 首屏不用先等镜像到齐。非 home 仍要等镜像 —— 条目树没来就解析标签会指错地方。
+    if (!loaded && !home) return;
     void useWorkbenchLayout.getState().init(projectId);
-  }, [loaded, projectId]);
+  }, [loaded, projectId, home]);
 
   const referenceSource: ReferenceSource = useMemo(
     () => ({

@@ -160,7 +160,8 @@ function changingWebSearch<T>(fn: () => T): T {
 }
 
 export function registerAgentIpc() {
-  void preloadPi().catch((error) => console.error('Pi 载入失败', error));
+  // Pi 内核的载入（约 2 秒）不在这里：构造窗口那一刻抢主线程会让首屏晚出来，
+  // 改由 createWindow 在页面载入完成后预热 —— 会话相关 IPC 自己会 await 它。
   registerPackagesIpc();
   registerVoiceIpc();
   registerBrowserIpc();

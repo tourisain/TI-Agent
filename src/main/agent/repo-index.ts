@@ -47,6 +47,15 @@ export interface RepoIndex {
 /** 抽取引擎版本。改动符号规则或标识符规则时 +1，旧缓存整份作废。 */
 const INDEX_VERSION = 4;
 
+/**
+ * 缓存刚写过（30 秒内）就直接用，不再逐个文件 stat 核对。
+ *
+ * 核对要按文件数分批 stat：本仓库 827 个源文件约 42 ms，而索引只增不减，
+ * 晚半分钟看到新符号的代价远小于每次检索都付这笔钱。与检索侧 30 秒有效期同一口径。
+ * shortcut: 30 秒内新增/改动的符号命不中，要更实时就调小。
+ */
+const INDEX_FRESH_MS = 30_000;
+
 /** 攒多少个变过的文件才给 worker 跑一趟：一次往返几十毫秒，批次太小大仓库要多花好几秒。 */
 const WORKER_BATCH = 128;
 
@@ -104,15 +113,22 @@ export async function repoIndex(
       !file.split('/').some((part) => excluded.has(part)),
   );
   let cached: RepoIndex = { root, version: INDEX_VERSION, files: {} };
+  let fresh = false;
   const path = cachePath(root);
   try {
     if (existsSync(path)) {
+      const age = Date.now() - statSync(path).mtimeMs;
       const parsed = JSON.parse(readFileSync(path, 'utf8')) as RepoIndex;
-      if (parsed.root === root && parsed.version === INDEX_VERSION) cached = parsed;
+      if (parsed.root === root && parsed.version === INDEX_VERSION) {
+        cached = parsed;
+        // 调用方显式给了清单就走核对：那是「按这份清单看」，不能拿旧缓存顶。
+        fresh = files === undefined && age < INDEX_FRESH_MS;
+      }
     }
   } catch {
     // 缓存坏了就重建。
   }
+  if (fresh) return cached;
   const next: RepoIndex = { root, version: INDEX_VERSION, files: {} };
   // 分批并发：串行 stat + 全文读在大仓库上是分钟级；一批 64 个并发后同一份工作几十毫秒。
   const BATCH = 64;

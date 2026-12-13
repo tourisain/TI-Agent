@@ -885,6 +885,28 @@ function markInterrupted(id: string, messages: ChatMessage[]): void {
   }
 }
 
+/**
+ * getSessionStats 一次聚合同时算上下文占用与累计用量（内部两趟全量遍历条目），而流式期间
+ * 每个事件都会发一次快照。会话文件只追加，唯一的原地变化是分支切换叶节点 —— 用「条目数 +
+ * 叶 id + 模型」作失效键：键相同则结果必然相同，键一变就重算。
+ */
+const statsCache = new Map<
+  string,
+  { key: string; stats: ReturnType<AgentSession['getSessionStats']> }
+>();
+
+function statsOf(id: string, entry: Live) {
+  // 用会话自己的模型而不是调用方传的：meta.model 与内存里的模型可能短暂不一致，
+  // 两个键来回切会让缓存彻底失效。
+  const manager = entry.session.sessionManager;
+  const key = `${manager.getEntryCount()}|${manager.getLeafId() ?? ''}|${entry.model ?? ''}`;
+  const hit = statsCache.get(id);
+  if (hit?.key === key) return hit.stats;
+  const stats = entry.session.getSessionStats();
+  statsCache.set(id, { key, stats });
+  return stats;
+}
+
 function usageOf(
   entry: Live | undefined,
   model: string | null,
@@ -893,7 +915,7 @@ function usageOf(
   // 一次聚合同时取上下文占用与累计用量：getSessionStats 内部已算过 getContextUsage，
   // 分开调用会把这件按消息估算的重活在同一个流式节拍里做两遍。
   if (!entry) return null;
-  const stats = entry.session.getSessionStats();
+  const stats = statsOf(sessionId, entry);
   const usage = contextUsageView(stats, entry.compactedTokens);
   if (!usage) return null;
   // 试验功能：按模型目录里的官方费率自动算花费；用户手填了价格表就按他填的算。
@@ -1920,14 +1942,17 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
   const startedAt = new Date().toISOString();
   let before: changes.DirectorySnapshot | null = null;
   let captureError: string | undefined;
+
   // 这一轮验证没过：打检查点时标出来，用户一眼知道哪份快照是坏状态。
   let verifyFailed = false;
   /** 判断模型判定「改了也白改」时给用户的一句话（走 runEvent 的 notice）。 */
   let verifyNotice: string | undefined;
   try {
-    if (meta0.project_id && remoteProjectOf(meta0.project_id))
+    // 轮前快照是变更记录的基线，必须在第一轮工具写入之前就拿到：把它与模型请求并行
+    // 发起的话，模型回得够快时工具已经改过文件，那份改动会被并进基线、这一轮就看不见了。
+    if (meta0.project_id && remoteProjectOf(meta0.project_id)) {
       captureError = '远程会话暂不记录目录快照';
-    else {
+    } else {
       try {
         before = await changes.captureDirectory(entry.cwd);
       } catch (error) {
@@ -2036,6 +2061,7 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
   } finally {
     let changesError: string | undefined;
     let changed: string[] = [];
+    // 这时模型已经跑完一轮（通常几秒以上），基线早就取好了；真没有才在这里等。
     try {
       changed = await changes.freezeTurnChanges(
         id,

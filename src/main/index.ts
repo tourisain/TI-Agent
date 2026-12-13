@@ -22,7 +22,7 @@ import { closeDatabase, getDatabase, SCHEMA_VERSION } from './database';
 import { runMigrations } from './migrations';
 import { registerTimetableIpc } from './timetable/ipc';
 import { registerTasksIpc } from './tasks/ipc';
-import { startLiveSessionSweep } from './agent/session';
+import { preloadPi, startLiveSessionSweep } from './agent/session';
 import { startTaskScheduler, stopTaskScheduler } from './tasks/scheduler';
 import { registerMediaIpc } from './media/ipc';
 import { attachContextMenu, checkWorkspaceSender } from './ipc';
@@ -59,6 +59,7 @@ import {
 } from './agent';
 import { loadModelCatalog } from './agent/model-capabilities';
 import { setMcpServerRunning } from './agent/mcp-server';
+import { warmMcpServers } from './agent/mcp';
 import {
   currentTaskStatus,
   onTaskStatus,
@@ -340,6 +341,9 @@ app
     registerTasksIpc();
     registerMediaIpc();
     registerAgentIpc();
+    // MCP 服务器在启动时就唤起：工具面在建会话那一刻定稿，开会话时等它连上纯属白等
+    // （最多 3 秒）。提前连，等到用户真正发第一条消息时通常已经连好了。
+    warmMcpServers();
     registerWorkspaceIpc(subscribeChat, invalidateSessions, refreshProjectTrust);
     registerTerminalIpc();
     registerRemoteIpc();
@@ -440,6 +444,11 @@ async function createWindow(): Promise<void> {
   if (fileArguments(process.argv).length)
     window.webContents.once('did-finish-load', () => openFilesAsDraft(process.argv));
   attachContextMenu(window.webContents);
+  // 首屏之后再载入 Pi 内核（两秒的模块求值）：窗口已经可见时抢主线程的代价最大，
+  // 而用户点开会话前它多半已经就位。
+  window.webContents.once('did-finish-load', () => {
+    void preloadPi().catch((error) => console.error('Pi 载入失败', error));
+  });
   window.on('closed', () => {
     mainWindow = undefined;
   });

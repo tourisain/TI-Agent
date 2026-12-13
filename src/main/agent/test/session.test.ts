@@ -55,6 +55,9 @@ const state = vi.hoisted(() => ({
   /** 假会话分支：降级时内核退回到用户消息之前，这里只记退到了哪。 */
   branch: [] as { id: string; parentId: string; message: { role: string } }[],
   branchedTo: null as string | null,
+  // 会话统计缓存的失效键：假会话没有真条目，每次自增让缓存永不命中，
+  // 测试里读到的永远是当次写进去的 stats。
+  statsKey: 0,
 }));
 vi.mock('electron', () => ({ app: { getPath: () => state.root }, shell: {} }));
 vi.mock('../../database', () => ({ getDatabase: () => state.db }));
@@ -108,6 +111,8 @@ vi.mock('../pi', () => ({
     },
     // 降级时内核会退回到用户消息之前再重发；这里照着做：把这一轮从上下文里摘掉。
     sessionManager: {
+      getEntryCount: () => (state.statsKey += 1),
+      getLeafId: () => null,
       getBranch: () => state.branch,
       branch: (parentId: string) => {
         state.branchedTo = parentId;

@@ -383,12 +383,22 @@ function findServer(id: string): ManagedServer {
 
 // ===== CapabilityRuntime 面（manager 的 Skill 索引、registry 的 MCP 并集与路由消费） =====
 
-/** 当前已连接服务器的命名空间工具定义；顺带完成惰性连接的首次触发。 */
-export function mcpToolDefinitions(): DynamicToolDefinition[] {
+/**
+ * 触发一轮惰性连接（不等待）。
+ *
+ * 启动时先调一次：开会话时 readyMcpServers 就没有「正在连接」可等了 ——
+ * 那 3 秒是纯等待，不是工作。工具面在建会话时定稿，所以只能靠提前连，不能靠不 await。
+ */
+export function warmMcpServers(): void {
   syncFromConfigs();
   for (const entry of servers.values())
     if (entry.config.enabled && entry.status === 'disconnected' && !entry.connecting)
       void connectServer(entry).catch(() => {});
+}
+
+/** 当前已连接服务器的命名空间工具定义；顺带完成惰性连接的首次触发。 */
+export function mcpToolDefinitions(): DynamicToolDefinition[] {
+  warmMcpServers();
   const definitions: DynamicToolDefinition[] = [];
   for (const entry of servers.values()) {
     if (!entry.config.enabled || entry.status !== 'connected') continue;

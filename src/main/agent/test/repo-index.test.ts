@@ -53,6 +53,15 @@ describe('仓库索引', () => {
     expect(index.files['src/a.ts']?.symbols).not.toContain('Widget');
   });
 
+  it('刚写过的缓存直接复用，不再逐文件核对', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    await repoIndex(cwd, ['src/a.ts']);
+    // 不带清单 = 生产路径：缓存刚写过就用，30 秒内的改动当次看不到（已记在 INDEX_FRESH_MS）。
+    write('src/a.ts', 'export class Gadget {}\n');
+    const again = await repoIndex(cwd);
+    expect(again.files['src/a.ts']?.symbols).toContain('Widget');
+  });
+
   it('渲染出仓库地图', async () => {
     write('src/a.ts', 'export class Widget {}\n');
     const index = await repoIndex(cwd, ['src/a.ts']);
