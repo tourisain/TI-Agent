@@ -190,6 +190,46 @@ export function neverTouchHit(
   return null;
 }
 
+/**
+ * TI Agent 自己的状态目录：审计日志、MCP 配置与桥接脚本、模型密钥、会话记录。
+ *
+ * 这些不是工作区。写进去的每一份文件都会在下一次启动时被加载或执行 —— 改一份
+ * `mcp/config.json` 等于让下次启动跑任意命令，删一条审计等于让取证失效。
+ *
+ * 所以写入与删除一律拒绝，**与档位无关**：连「不受限」档也不放行。那一档的意思是
+ * 「什么都能做」，不包括「改软件自己」。读取仍然允许 —— 排查问题要看审计与配置。
+ * shortcut: 只认字面路径，`$env:APPDATA\…` 这类命令里的变量展开判不到（与 roots 同一限制）。
+ */
+export function selfStatePaths(): { path: string; label: string }[] {
+  const items: { path: string; label: string }[] = [];
+  const add = (base: string | undefined, ...rest: string[]) => {
+    if (base)
+      items.push({ path: join(base, ...rest), label: '审计、MCP 配置、会话记录与模型密钥' });
+  };
+  const roaming = process.env.APPDATA;
+  const home = process.env.USERPROFILE ?? process.env.HOME;
+  // Windows：userData 就是 %APPDATA%\ti-agent。
+  add(roaming, 'ti-agent');
+  // Pi 内核自己的目录（用户级配置与会话）。
+  add(home, '.pi');
+  add(home, '.config', 'ti-agent');
+  add(home, 'Library', 'Application Support', 'ti-agent');
+  return items;
+}
+
+/** 路径是否落在自身状态目录里；命中返回命中项。与档位无关。 */
+export function selfStateHit(path: string): { path: string; label: string } | null {
+  const target = resolve(path);
+  const real = realTarget(target);
+  for (const item of selfStatePaths())
+    if (covers(item.path, target) || (real !== null && covers(item.path, real))) return item;
+  return null;
+}
+
+/** 自身状态目录的写入拒绝文案：理由 + 下一步。 */
+const SELF_STATE_HINT =
+  '这里装着软件自己的审计与配置，写进去等于改软件本身：要改这些请用设置 › 相应页面，或让用户自己在文件管理器里改；需要一份工作副本就先复制到项目目录。';
+
 /** 路径是否落在允许的根内。access=write 时只读档一律拒绝（项目目录内也不行）。 */
 export function checkPath(
   tier: SandboxTier,
@@ -204,6 +244,16 @@ export function checkPath(
       allowed: false,
       reason: `路径在「永不触碰」清单里（${never.label}）：${never.path}。它装着别处的登录态或本机凭据，任何档位都不允许读写；确实要处理它的话，先复制一份到项目目录再操作。`,
     };
+  // 自身状态目录：写与删一律拒绝，且必须排在「不限档直接放行」之前。
+  if (access === 'write') {
+    const self = selfStateHit(path);
+    if (self)
+      return {
+        allowed: false,
+        reason: `这是 TI Agent 自己的状态目录（${self.label}）：${self.path}`,
+        hint: SELF_STATE_HINT,
+      };
+  }
   if (isUnlimited(tier)) return { allowed: true };
   if (access === 'write' && tier === 'read-only')
     return { allowed: false, reason: '只读档不允许写入或删除文件', hint: READ_ONLY_HINT };
@@ -384,6 +434,17 @@ export function checkCommand(tier: SandboxTier, roots: string[], command: string
         hint: '先把它复制到项目目录，再在项目里处理。',
       };
   }
+  // 命令里出现自身状态目录、又带着写/删类动词：与档位无关地拒绝（「不受限」档也不放行）。
+  if (WRITE_COMMANDS.some((pattern) => pattern.test(command)))
+    for (const candidate of [...candidates, ...windowsPathCandidates(command)]) {
+      const self = selfStateHit(candidate);
+      if (self)
+        return {
+          allowed: false,
+          reason: `命令要改的是 TI Agent 自己的状态目录（${self.label}）：${candidate}`,
+          hint: SELF_STATE_HINT,
+        };
+    }
   if (isUnlimited(tier)) return { allowed: true };
   if (tier === 'read-only')
     for (const pattern of WRITE_COMMANDS)

@@ -17,6 +17,42 @@ const MAX_REDIRECTS = 5;
 // 单次返回的字符数；超出部分经 offset 续读，分页本身不截断。
 const TEXT_LIMIT = 20000;
 
+/**
+ * 抓取失败的原因。undici 只抛一句 `fetch failed`，真正的 code 在 cause 里；
+ * 不翻译的话，模型分不清是域名解析、证书、还是链路不通 —— 只能原样重试。
+ */
+function fetchFailureReason(error: unknown, timeoutMs: number): string {
+  const cause = (error as { cause?: { code?: string; name?: string; message?: string } })?.cause;
+  const code = cause?.code;
+  if (
+    cause?.name === 'TimeoutError' ||
+    cause?.name === 'AbortError' ||
+    code === 'UND_ERR_CONNECT_TIMEOUT' ||
+    code === 'UND_ERR_HEADERS_TIMEOUT'
+  )
+    return `超过 ${timeoutMs / 1000} 秒没有响应（超时）：对方不可达，或链路中途丢包`;
+  switch (code) {
+    case 'ENOTFOUND':
+      return '域名解析失败（DNS）：域名拼错，或本机解析不了它';
+    case 'EAI_AGAIN':
+      return 'DNS 暂时不可用：稍后重试，或检查本机 DNS 与代理设置';
+    case 'ECONNREFUSED':
+      return '连接被拒绝：目标端口没有在监听';
+    case 'ECONNRESET':
+    case 'EPIPE':
+      return '连接被重置：多半被中间设备中断';
+    case 'EHOSTUNREACH':
+    case 'ENETUNREACH':
+      return '网络不可达：没有到目标的出口';
+    case 'CERT_HAS_EXPIRED':
+    case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+    case 'SELF_SIGNED_CERT_IN_CHAIN':
+    case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+      return 'TLS 证书校验失败：证书过期、自签名或链不完整';
+  }
+  return code ?? cause?.message ?? (error instanceof Error ? error.message : String(error));
+}
+
 interface WebPageContent {
   source: { url: string; fetchedAt: string };
   title: string | null;
@@ -76,15 +112,22 @@ export async function fetchWebPage(
   }
   let response: Response | null = null;
   for (let hop = 0; ; hop += 1) {
-    response = await fetch(url, {
-      redirect: 'manual',
-      headers: {
-        'user-agent': BROWSER_UA,
-        accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8',
-        'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
-      },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
+    try {
+      response = await fetch(url, {
+        redirect: 'manual',
+        headers: {
+          'user-agent': BROWSER_UA,
+          accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8',
+          'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const target = url.toString();
+      throw new Error(
+        `抓取 ${target} 失败：${fetchFailureReason(error, REQUEST_TIMEOUT_MS)}。换一条路：改用官网或镜像地址、先用 web_search 找摘要，或请用户把内容贴进来。`,
+      );
+    }
     const location =
       response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
     if (!location) break;

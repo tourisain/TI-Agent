@@ -10,8 +10,8 @@
  * 每一次执行都留一条审计（audit.ts）：放行的、被拦下的、改文件前的原文都记。
  */
 import { spawn } from 'node:child_process';
-import { access, mkdir, readFile, stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { access, mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { basename, dirname, resolve } from 'node:path';
 import type { BashOperations, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { loadPi } from './pi';
 import { auditWrite, hashOf } from './audit';
@@ -79,6 +79,78 @@ function rootsOf(context: SandboxContext): string[] {
  */
 function rootsHint(roots: string[]): string {
   return `允许的目录：${roots.join('、')}。把文件写到这些目录里，或改用 read/write/edit 工具操作其中的路径。`;
+}
+
+/** 二进制探测：前 8 KB 里有 NUL 就当二进制（UTF-16 带 BOM 的文件正常含 NUL，排除掉）。 */
+export function looksBinary(buffer: Buffer): boolean {
+  const head = buffer.subarray(0, 8192);
+  if (
+    head.length >= 2 &&
+    ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff))
+  )
+    return false;
+  return head.includes(0);
+}
+
+/** 同目录下与目标名字相近的条目（最多 5 个）：给「是不是名字打错了」一个抓手。 */
+async function nearbyNames(path: string): Promise<string[]> {
+  try {
+    const names = await readdir(dirname(path));
+    const base = basename(path).toLowerCase();
+    const stem = base.split('.')[0]!.slice(0, 3);
+    return names
+      .filter((name) => name.toLowerCase() !== base && name.toLowerCase().includes(stem))
+      .slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 读不到目标时的报错：带上「下一步」。
+ *
+ * 内核原本把 Node 的原文直接丢给模型（`ENOENT: no such file or directory, access '…'`），
+ * 它只能把整个目录重列一遍再猜路径 —— 一轮 token 换一句「文件不存在」。
+ */
+async function readFailure(path: string, error: unknown): Promise<Error> {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === 'ENOENT') {
+    const nearby = await nearbyNames(path);
+    return new Error(
+      `${path} 不存在。${nearby.length ? `同目录下有：${nearby.join('、')}。` : '父目录里没有同名条目。'}先用 ls 看一眼目录，或用 glob / grep 按名字找，别猜路径。`,
+    );
+  }
+  if (code === 'EISDIR')
+    return new Error(`${path} 是目录，不是文件：用 ls 列出它里面的文件再读具体那一个。`);
+  if (code === 'EACCES' || code === 'EPERM')
+    return new Error(
+      `${path} 读不了（${code}）：权限不足，或文件被别的程序独占；先复制到项目目录再读。`,
+    );
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/**
+ * 写入失败时的报错：说清目标与原因，不露出内部的临时文件名。
+ *
+ * 内核的实现是「写同目录临时文件再改名」，失败时原文是
+ * `EPERM: operation not permitted, rename '…\.a.txt.ti-agent-<uuid>.tmp' -> '…\a.txt'`：
+ * 模型会把它读成「权限不足」，然后再试一次同样的写法。
+ */
+function writeFailure(path: string, error: unknown): Error {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  const why =
+    code === 'EPERM' || code === 'EACCES'
+      ? '权限不足，或目标被其它程序占用（只读文件、以管理员身份装过、或正被打开）'
+      : code === 'ENOENT'
+        ? '上级目录不存在，先用 bash 的 mkdir -p 建出来'
+        : code === 'ENOSPC'
+          ? '磁盘空间不足'
+          : code === 'EBUSY'
+            ? '文件正被占用'
+            : undefined;
+  return new Error(
+    `${path} 写入失败${code ? `（${code}）` : ''}：${why ?? (error instanceof Error ? error.message : String(error))}`,
+  );
 }
 
 /** 拒绝消息：理由 + 下一步。理由常以句号结尾，拼之前先剪掉，别出现「。。」。 */
@@ -347,7 +419,7 @@ export function sandboxReadOperations(context: SandboxContext) {
       } catch (error) {
         // 读不到目标文件：模型要的证据没拿到，记一次缺页。
         countGap(context.sessionId ?? null);
-        throw error;
+        throw await readFailure(absolutePath, error);
       }
       if (size > MAX_READ_BYTES)
         throw new Error(
@@ -359,8 +431,13 @@ export function sandboxReadOperations(context: SandboxContext) {
       } catch (error) {
         // 读不到目标文件：模型要的证据没拿到，记一次缺页。
         countGap(context.sessionId ?? null);
-        throw error;
+        throw await readFailure(absolutePath, error);
       }
+      // 二进制文件不往模型那边送：一屏乱码它还会当成文本去 edit，把 .docx 改坏是不可逆的。
+      if (looksBinary(content))
+        throw new Error(
+          `${absolutePath} 是二进制文件（前 8 KB 里有 NUL 字节），文本工具读不了它：文档（pdf/docx/xlsx/pptx）用 document-reading skill，图片音视频用预览或 read_resource；确实要看字节就用 bash 的 Format-Hex（PowerShell）或 xxd。`,
+        );
       auditWrite({
         sessionId: context.sessionId ?? null,
         tool: 'read',
@@ -374,7 +451,9 @@ export function sandboxReadOperations(context: SandboxContext) {
     access: async (absolutePath: string) => {
       const decision = checkPath(context.tier, roots, absolutePath);
       if (!decision.allowed) throw new Error(denyText('访问', decision, roots));
-      await access(absolutePath);
+      await access(absolutePath).catch(async (error: unknown) => {
+        throw await readFailure(absolutePath, error);
+      });
     },
   };
 }
@@ -395,6 +474,13 @@ export function sandboxWriteOperations(context: SandboxContext) {
       });
       throw new Error(denyText('写入', decision, roots));
     }
+    // 目标是目录：内核要走到 rename 才报 EPERM，还会把内部的临时文件名露出来，
+    // 模型读成「权限不足」再试一次同样的写法。先判，直接说清。
+    const existing = await stat(absolutePath).catch(() => null);
+    if (existing?.isDirectory())
+      throw new Error(
+        `${absolutePath} 是目录，不是文件：写文件要给出目录里的文件名（例如同一个目录下的 index.ts），要批量建目录用 bash 的 mkdir -p。`,
+      );
     // 写前预检：语法有问题就别落盘（坏文件留在磁盘上才是真麻烦）。
     const precheck = await precheckFile(absolutePath, content, context);
     if (precheck.syntax.reliable && precheck.syntax.message) {
@@ -434,7 +520,7 @@ export function sandboxWriteOperations(context: SandboxContext) {
       // 写失败也可能已经落盘（临时文件已 rename，收尾阶段报错或被超时打断）。
       // 先以磁盘为准核一遍：误报失败会让模型重试或让上层回滚，反而把写好的内容弄丢。
       const onDisk = await readFile(absolutePath, 'utf8').catch(() => null);
-      if (onDisk !== content) throw error;
+      if (onDisk !== content) throw writeFailure(absolutePath, error);
     }
     auditWrite({
       sessionId: context.sessionId ?? null,
@@ -465,7 +551,12 @@ export function sandboxWriteOperations(context: SandboxContext) {
       if (!decision.allowed) throw new Error(`访问已被 TI Agent 拦截：${decision.reason}。`);
       await access(absolutePath);
     },
-    mkdir: (dir: string) => mkdir(dir, { recursive: true }).then(() => {}),
+    // 建目录同样要过路径判定：否则 write 被拦下了，目录却已经在允许根之外建出来。
+    mkdir: async (dir: string) => {
+      const decision = checkPath(context.tier, roots, dir, 'write');
+      if (!decision.allowed) throw new Error(denyText('创建目录', decision, roots));
+      await mkdir(dir, { recursive: true });
+    },
   };
 }
 
@@ -475,6 +566,16 @@ export function sandboxWriteOperations(context: SandboxContext) {
  * 内核这三个工具只把路径解析到会话目录，不查允许根 —— 工作区档下 read 越界被拦，
  * grep 越界却不拦。判定与 read/write 同一套，允许目录之外就说清楚。
  */
+/**
+ * grep / find 的报错原文带着内部实现（`rg: regex parse error: …`），与其它工具的说法不一致，
+ * 模型也认不出那是「正则写坏了」。这里把这一段翻成能照着改的话，其它输出原样返回。
+ */
+function explainToolText(text: string): string {
+  if (!/^rg: regex parse error/m.test(text)) return text;
+  const reason = /error:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? '语法不合法';
+  return `正则写坏了：${reason}。检查括号与字符类 [] 是否配对，别让 ? * + 出现在开头；不确定就先用字面量（把特殊字符转义）搜一次，再逐步加条件。`;
+}
+
 export function guardPathTool(tool: ToolDefinition, context: SandboxContext): ToolDefinition {
   const roots = rootsOf(context);
   return {
@@ -505,7 +606,17 @@ export function guardPathTool(tool: ToolDefinition, context: SandboxContext): To
           };
         }
       }
-      return tool.execute(toolCallId, params, signal, onUpdate, ctx);
+      const result = await tool.execute(toolCallId, params, signal, onUpdate, ctx);
+      const content = (result as { content?: { type: string; text?: string }[] }).content;
+      if (!Array.isArray(content)) return result;
+      return {
+        ...result,
+        content: content.map((part) =>
+          part.type === 'text' && typeof part.text === 'string'
+            ? { ...part, text: explainToolText(part.text) }
+            : part,
+        ),
+      } as typeof result;
     },
   };
 }
@@ -566,7 +677,7 @@ export async function createSandboxTools(context: SandboxContext): Promise<ToolD
   const write = pi.createWriteToolDefinition(context.cwd, {
     operations: {
       writeFile: writeOperations.writeFile,
-      mkdir: (dir: string) => mkdir(dir, { recursive: true }).then(() => {}),
+      mkdir: writeOperations.mkdir,
     },
   });
   const edit = guardEditTool(

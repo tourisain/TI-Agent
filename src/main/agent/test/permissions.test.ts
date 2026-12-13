@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkCommand, checkCommandUrls, checkPath } from '../permissions';
+import { checkCommand, checkCommandUrls, checkPath, selfStatePaths } from '../permissions';
 
 const roots = ['D:\\work\\项目', 'D:\\work\\资料 库'];
 
@@ -23,6 +23,28 @@ describe('拒绝之后给得出下一步', () => {
     const outside = checkCommand('workspace', roots, 'type "C:\\Program Files\\app\\a.txt"');
     expect(outside.hint).toContain('完全');
     expect(checkCommand('workspace', roots, 'rm -rf /').hint).toContain('具体目录');
+  });
+});
+
+describe('自身状态目录：写一律拒绝', () => {
+  const configDir = selfStatePaths()[0]?.path;
+
+  it.runIf(configDir)('不受限档也不许写自己的审计与 MCP 配置', () => {
+    const audit = join(configDir!, 'audit', '2026-12-13.jsonl');
+    const decision = checkPath('unrestricted', roots, audit, 'write');
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain('自己的状态目录');
+    // 读仍然允许：排查问题要看审计与配置。
+    expect(checkPath('unrestricted', roots, audit).allowed).toBe(true);
+    expect(
+      checkPath('unrestricted', roots, join(configDir!, 'mcp', 'config.json'), 'write').allowed,
+    ).toBe(false);
+  });
+
+  it.runIf(configDir)('命令里的写动词同样被拒，读动词照旧放行', () => {
+    const config = join(configDir!, 'mcp', 'config.json');
+    expect(checkCommand('unrestricted', roots, `Remove-Item "${config}"`).allowed).toBe(false);
+    expect(checkCommand('unrestricted', roots, `Get-Content "${config}"`).allowed).toBe(true);
   });
 });
 
