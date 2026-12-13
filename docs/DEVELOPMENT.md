@@ -554,6 +554,7 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **「永不触碰」清单与网络目标判定（2.63.0）**：授权范围（roots）管「能碰什么」，清单管「永远不能碰什么」，两者独立。
   - 清单内容（`permissions.ts` 的 `neverTouchPaths()`）：浏览器用户数据（Chrome / Edge / Firefox 的 Cookie 与会话令牌）、Windows 凭据库、TI Agent 自己的模型服务密钥文件。命中即拒，**与档位无关** —— `checkPath` 里排在「不限档直接放行」之前，只有不受限档例外。
   - 文件工具、命令（`checkCommand` 的路径候选）、grep/find/ls 与 MCP 工具走同一份清单，命中照旧写审计。
+  - **自身状态目录单独一份、且不受「不受限」档放行**（`selfStatePaths()`）：`%APPDATA%\ti-agent`（审计、MCP 配置与桥接脚本、会话记录）与 `~/.pi`。写与删一律拒绝，读仍然允许（排查要看审计与配置）。理由：提示注入写一份 `mcp/config.json`，下次启动就是任意命令执行；删一条审计，取证直接失效。目录创建（`mkdir`）走同一判定。
   - **命令里的网络目标**（`checkCommandUrls`）：除了字面的 `http(s)://` 地址，`ping`/`nslookup`/`tracert`/`dig` 这类命令的主机参数、以及任意位置的裸 IP（`curl 10.0.0.5/admin`）也按公网地址判定；主机判定抽到 `url-guard.ts` 的 `publicHost`，与 web_fetch 共用一套。
   - **已知边界**：变量与命令替换（`curl $URL`）、脚本内部发起的请求判不到；Git Bash 的 `/c/…` 写法与环境变量展开后的路径也判不到（与 roots 判定同一限制）。真正兜底要 OS 级的文件与网络策略 —— 评估过 **Microsoft MXC**（`@microsoft/mxc-sdk`，MIT，本机实测读越界、写越界、出网都拦得住），但它的 Required 诊断数据**不受任何设置、同意或策略控制**（官方 `docs/telemetry.md`：关掉 `telemetry.enabled`、撤回同意、配管理策略都不行），与「不采集遥测」的承诺冲突，所以没有接入。
 - **装之前先扫（2.64.0，`src/main/agent/skill-scan.ts`）**：第三方 Skill 的正文与 MCP 工具的描述都会进模型上下文，攻击者把指令藏在里面就是「工具投毒」。扫描是纯正则、零依赖；规则分类借鉴 NVIDIA SkillSpector 的公开分类（提示注入 / 数据外泄 / 危险代码 / 记忆投毒 / 越权），只借思路，不引它的 Python 依赖（那要 pip 装包，还会联网查 CVE）。
