@@ -456,13 +456,14 @@ export function sandboxReadOperations(context: SandboxContext) {
         throw new Error(
           `${absolutePath} 是二进制文件（前 8 KB 里有 NUL 字节），文本工具读不了它：文档（pdf/docx/xlsx/pptx）用 document-reading skill，图片音视频用预览或 read_resource；确实要看字节就用 bash 的 Format-Hex（PowerShell）或 xxd。`,
         );
+      // 读不改文件，不给它算哈希：那要把整篇 buffer 再转成字符串（内存峰值翻倍）
+      // 再跑一次 sha256，读 8 MB 的文件要多花几十毫秒，换来的指纹没有任何用处。
       auditWrite({
         sessionId: context.sessionId ?? null,
         tool: 'read',
         target: absolutePath,
         path: absolutePath,
         allowed: true,
-        afterHash: hashOf(content.toString('utf8')),
       });
       return content;
     },

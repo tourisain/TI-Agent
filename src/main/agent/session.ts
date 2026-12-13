@@ -4,11 +4,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { app, shell, type WebContents } from 'electron';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
-import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import type { ImageContent, TextContent, AssistantMessage } from '@earendil-works/pi-ai';
+import type { ImageContent, AssistantMessage } from '@earendil-works/pi-ai';
 import type {
   AgentToolResult,
   ChatAskInput,
@@ -32,13 +31,25 @@ import {
   routeCandidates,
   markProviderUnhealthy,
   isTransientProviderFailure,
-  pickReachableProvider,
 } from './providers';
 import { offlineMode } from './offline';
 import { decide, DECISION_THRESHOLD } from './decision';
 import { noteRunFinished, noteRunStarted } from './task-status';
-import { openPiSession, resolveModel, type SessionModel } from './pi';
+import { openPiSession, resolveModel } from './pi';
+import { modelChoice, modelView, reachableChoice, type ModelChoice } from './session-choice';
+import {
+  lastAssistantText,
+  META_PREFIX,
+  META_SUFFIX,
+  projectMessages,
+  toolActivity,
+  toolOutput,
+  withoutToolImages,
+} from './session-messages';
 import { COMPACTION_INSTRUCTIONS } from './rules';
+
+// 投影与活动文案已搬到 session-messages.ts；这里保留对外导出，调用方不用改。
+export { projectMessages, toolActivity } from './session-messages';
 import {
   CompactionProgressReporter,
   EMPTY_REPLY_MAX_RETRIES,
@@ -52,8 +63,7 @@ import {
 } from './compaction-progress';
 import { indexOutput } from './output-index';
 import { isLoopbackUrl } from '../../shared/llm';
-import { llmModelSettings } from '../../shared/llm-presets';
-import type { StoredLlmProvider } from '../credentials';
+
 import { agentEnvironment } from './environment';
 import { createSubagentTool } from './subagent';
 import { createPlannerTool } from './planner';
@@ -93,7 +103,7 @@ import {
 } from './approval';
 import * as changes from './changes';
 import { registerSessionOutputs, registerTurnFiles } from './workspace-register';
-import { effortFor, effortLevelsFor, modelCost } from './model-capabilities';
+import { modelCost } from './model-capabilities';
 import {
   bindSessionExtensions,
   extensionCommand,
@@ -110,7 +120,8 @@ import type { ApprovalMode } from '../../shared/permissions';
 
 type ChatMessage = WorkspaceChat['messages'][number];
 
-interface SessionRow {
+/** sessions 表的一行：模型选择那一段只以类型身份用它，所以导出。 */
+export interface SessionRow {
   id: string;
   project_id: string | null;
   cwd: string | null;
@@ -334,132 +345,6 @@ export async function uncommittedAvailability(
   return changes.probeUncommitted(cwd);
 }
 
-type ModelChoice =
-  | { kind: 'none' }
-  | {
-      kind: 'unavailable';
-      providerId: string;
-      providerName: string | null;
-      model: string;
-      effort: string | null;
-    }
-  | {
-      kind: 'ready';
-      selection: SessionModel;
-      effortLevels: string[];
-      stored: boolean;
-      /** 自动模式：模型由路由策略挑，没有被会话钉死（端点不通时可以换一家）。 */
-      auto: boolean;
-    };
-
-function readyChoice(
-  provider: StoredLlmProvider,
-  model: string,
-  effort: string | null,
-  stored: boolean,
-  auto = false,
-): ModelChoice {
-  const settings = llmModelSettings(provider, model);
-  // 档位：用户手勾的优先，没勾过就按模型目录给该模型真实支持的档位。
-  const effortLevels = effortLevelsFor(model, provider.presetId, settings.effortLevels);
-  const valid = effort && effortLevels.includes(effort) ? effort : null;
-  return {
-    kind: 'ready',
-    selection: {
-      provider,
-      model,
-      effort: valid ?? effortFor(effortLevels, settings.effort) ?? null,
-    },
-    effortLevels,
-    stored,
-    auto,
-  };
-}
-
-/**
- * 会话自己的选择优先；显式选过模型的会话不参与路由（用户点过就是钉死的）。
- * 没显式选过的：手动策略沿用最近发过消息的会话，那个也用不了时取第一个可用提供商的首个模型；
- * 本地优先 / 云端优先按策略排序后取第一个可用端点。
- */
-function modelChoice(meta: SessionRow): ModelChoice {
-  const providers = llmProviders();
-  const usable = usableLlmProviders(providers);
-  if (meta.provider_id && meta.model) {
-    const provider = usable.find(({ id }) => id === meta.provider_id);
-    if (provider?.models.includes(meta.model))
-      return readyChoice(provider, meta.model, meta.effort, true);
-    return {
-      kind: 'unavailable',
-      providerId: meta.provider_id,
-      providerName: providers.find(({ id }) => id === meta.provider_id)?.name ?? null,
-      model: meta.model,
-      effort: meta.effort,
-    };
-  }
-  const policy = savedRoutingPolicy();
-  if (!meta.provider_id && policy !== 'manual') {
-    const [first] = routeCandidates(policy, usable);
-    return first ? readyChoice(first, first.models[0]!, null, false, true) : { kind: 'none' };
-  }
-  const recent = getDatabase()
-    .prepare(
-      'SELECT provider_id, model, effort FROM sessions WHERE message_count > 0 AND provider_id IS NOT NULL ORDER BY updated_at DESC LIMIT 1',
-    )
-    .get() as Pick<SessionRow, 'provider_id' | 'model' | 'effort'> | undefined;
-  const inherited = recent && usable.find(({ id }) => id === recent.provider_id);
-  if (inherited && recent.model && inherited.models.includes(recent.model))
-    return readyChoice(inherited, recent.model, recent.effort, false);
-  const first = usable[0];
-  return first ? readyChoice(first, first.models[0]!, null, false) : { kind: 'none' };
-}
-
-function modelView(choice: ModelChoice) {
-  if (choice.kind === 'ready')
-    return {
-      configured: true,
-      providerId: choice.selection.provider.id,
-      providerName: choice.selection.provider.name,
-      model: choice.selection.model,
-      modelUnavailable: false,
-      effortLevels: choice.effortLevels,
-      effort: choice.selection.effort,
-      auto: choice.auto,
-    };
-  if (choice.kind === 'unavailable')
-    return {
-      configured: true,
-      providerId: choice.providerId,
-      providerName: choice.providerName,
-      model: choice.model,
-      modelUnavailable: true,
-      effortLevels: [],
-      effort: choice.effort,
-    };
-  return {
-    configured: false,
-    providerId: null,
-    providerName: null,
-    model: '',
-    modelUnavailable: false,
-    effortLevels: [],
-    effort: null,
-  };
-}
-
-/**
- * 自动路由时，判断模型说这个端点大概不通就换下一家。
- *
- * 省掉的是「明知端点不通，还要等内核重试三轮」的那十几秒。
- * 用户手动钉死的端点不换（点过就是钉死的）；判断不了就照旧。
- */
-async function reachableChoice(choice: ModelChoice): Promise<ModelChoice> {
-  if (choice.kind !== 'ready' || !choice.auto) return choice;
-  const candidates = routeCandidates(savedRoutingPolicy(), usableLlmProviders());
-  const next = await pickReachableProvider(candidates, choice.selection.provider);
-  if (!next) return choice;
-  return readyChoice(next, next.models[0]!, null, false, true);
-}
-
 async function ensureLive(id: string): Promise<Live> {
   const existing = live.get(id);
   // 每次拿到实例都算一次「还在用」：闲置回收据此判断，不用在每处调用点手写 touch。
@@ -574,6 +459,8 @@ export async function listSessionCommands(id: string): Promise<ChatSlashCommand[
 function disposeLive(id: string, entry: Live, reason: 'quit' | 'reload'): Promise<void> {
   entry.unsubscribe();
   live.delete(id);
+  // 统计缓存按会话 id 存的：会话实例没了就一起扔掉，别让进程活得越久攒得越多。
+  statsCache.delete(id);
   releaseExtensionUi(id);
   return shutdownSession(entry.session, reason).catch(() => {});
 }
@@ -656,154 +543,6 @@ export function invalidateSessions(providerId?: string) {
       entry.stale = true;
     }
   }
-}
-
-// ===== Pi 消息 → WorkspaceChat 投影 =====
-
-const textOf = (content: string | (TextContent | ImageContent)[]) =>
-  typeof content === 'string'
-    ? content
-    : content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
-
-/** TI Agent 在用户消息前附加的 <ti-agent-meta> 块（引用、附件、turnId）不进展示。 */
-const META_PREFIX = '<ti-agent-meta>';
-const META_SUFFIX = '</ti-agent-meta>\n';
-
-function splitMeta(text: string): { meta: Partial<ChatMessage>; text: string } {
-  if (!text.startsWith(META_PREFIX)) return { meta: {}, text };
-  const end = text.indexOf(META_SUFFIX);
-  if (end < 0) return { meta: {}, text };
-  try {
-    const meta = JSON.parse(text.slice(META_PREFIX.length, end)) as Partial<ChatMessage> & {
-      body?: string;
-    };
-    return { meta, text: meta.body ?? '' };
-  } catch {
-    return { meta: {}, text };
-  }
-}
-
-function toolOutput(result: { content?: (TextContent | ImageContent)[]; details?: unknown }) {
-  const image = (result.content ?? []).find((block) => block.type === 'image');
-  return {
-    text: textOf(result.content ?? []),
-    ...(image ? { image: { mimeType: image.mimeType, data: image.data } } : {}),
-    ...(result.details !== undefined ? { details: result.details } : {}),
-  };
-}
-
-/** running：会话正在执行时末条回复不写 finishedAt（renderer 据此合并流式增量）。 */
-export function projectMessages(
-  messages: AgentMessage[],
-  pending?: Map<string, AgentToolResult>,
-  running = false,
-  tailOnly = false,
-): ChatMessage[] {
-  const out: ChatMessage[] = [];
-  let reply: ChatMessage | null = null;
-  let lastUserAt = 0;
-  let lastTurnId: string | undefined;
-  const results = new Map<string, AgentToolResult>();
-  // tailOnly：只投影最后一轮（流式推送用）。长会话里每 100ms 把全部历史重新展开一遍
-  // 是纯浪费 —— 前面的轮次内容不会被这一帧用到，起点取最后一条用户消息即可。
-  let start = 0;
-  if (tailOnly)
-    for (let index = messages.length - 1; index >= 0; index -= 1)
-      if (messages[index]!.role === 'user') {
-        start = index;
-        break;
-      }
-  for (let index = start; index < messages.length; index += 1) {
-    const message = messages[index]!;
-    if (message.role === 'user') {
-      lastUserAt = message.timestamp;
-      const { meta, text } = splitMeta(textOf(message.content));
-      lastTurnId = meta.turnId;
-      out.push({ role: 'user', content: text, ...meta });
-      reply = null;
-    } else if (message.role === 'assistant') {
-      if (!reply) {
-        // 一轮回复以用户消息的时间戳为 startedAt：占位、流式与落定的快照是同一条消息。
-        reply = {
-          role: 'assistant',
-          content: '',
-          parts: [],
-          toolResults: [],
-          startedAt: lastUserAt || message.timestamp,
-          ...(lastTurnId ? { turnId: lastTurnId } : {}),
-        };
-        out.push(reply);
-      }
-      for (const block of message.content) {
-        if (block.type === 'thinking' && block.thinking.trim())
-          reply.parts!.push({ type: 'reasoning', text: block.thinking });
-        else if (block.type === 'text' && block.text)
-          reply.parts!.push({ type: 'text', text: block.text });
-        else if (block.type === 'toolCall') {
-          const step: AgentToolResult = pending?.get(block.id) ?? {
-            id: block.id,
-            name: block.name,
-            input: block.arguments,
-          };
-          results.set(block.id, step);
-          const last = reply.parts!.at(-1);
-          if (last?.type === 'tools') last.results.push(step);
-          else reply.parts!.push({ type: 'tools', results: [step] });
-          reply.toolResults!.push(step);
-        }
-      }
-      reply.content = reply
-        .parts!.flatMap((part) => (part.type === 'text' ? [part.text] : []))
-        .join('\n\n');
-      if (message.stopReason === 'aborted') reply.stopped = true;
-      if (message.stopReason === 'error') {
-        reply.interrupted = true;
-        const notice = `本次执行中断：${message.errorMessage ?? '未知错误'}`;
-        reply.parts!.push({ type: 'text', text: notice });
-        reply.content = reply.content ? `${reply.content}\n\n${notice}` : notice;
-      }
-      reply.finishedAt = message.timestamp + (message.durationMs ?? 0);
-    } else if (message.role === 'toolResult') {
-      const step = results.get(message.toolCallId);
-      if (step) {
-        step.output = { ...toolOutput(message), ...(message.isError ? { isError: true } : {}) };
-        step.finishedAt = message.timestamp;
-      }
-    } else if (message.role === 'custom') {
-      // 扩展的可见消息自成一条，不并进前后的模型回复；display=false 的只给模型看。
-      // appendEntry 写的扩展状态不是消息，根本不会出现在这里。
-      if (message.display) {
-        out.push({
-          role: 'assistant',
-          content: textOf(message.content),
-          parts: [],
-          extension: { customType: message.customType },
-        });
-        reply = null;
-      }
-    } else if (message.role === 'compactionSummary') {
-      // 压缩点之前的历史仍在 JSONL；投影只保留摘要后的上下文，开头标注一条。
-      out.push({
-        role: 'assistant',
-        content: '（较早的对话已压缩为摘要）',
-        parts: [],
-        compacted: true,
-      });
-      reply = null;
-    }
-  }
-  const last = out.at(-1);
-  if (running && last?.role === 'assistant') delete last.finishedAt;
-  if (running && last?.role === 'user')
-    out.push({
-      role: 'assistant',
-      content: '',
-      parts: [],
-      toolResults: [],
-      startedAt: lastUserAt,
-      ...(lastTurnId ? { turnId: lastTurnId } : {}),
-    });
-  return out;
 }
 
 function snapshot(id: string): WorkspaceChat {
@@ -1004,29 +743,6 @@ function publish(id: string) {
   send('session:on-update', id, snapshot(id));
 }
 
-/**
- * 「正在执行 X（N 秒）」里 X 具体在做什么：工具名 + 动的是哪个文件、多少字符。
- *
- * 只给文件名与字数，不给正文与命令 —— 这一行会出现在托盘、置顶条和系统通知里，
- * 命令里常带 token（`curl -H "Authorization: ..."`），不能抄进去。
- */
-export function toolActivity(name: string, args: unknown): string {
-  const record = args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
-  const text = (...keys: string[]): string => {
-    for (const key of keys) {
-      const value = record[key];
-      if (typeof value === 'string' && value.trim()) return value;
-    }
-    return '';
-  };
-  const path = text('path', 'file_path', 'filePath', 'file');
-  const file = path ? basename(path) : '';
-  if (!file) return name;
-  const chars = text('content', 'newText', 'new_string', 'text').length;
-  if (!chars) return `${name} ${file}`;
-  return `${name} ${file} · ${chars >= 1000 ? `${Math.round(chars / 100) / 10}k` : chars} 字符`;
-}
-
 // ===== 事件 =====
 
 /** 运行中的工具步骤（含 start/update 期间的输入与增量输出），按 toolCallId 索引。 */
@@ -1107,42 +823,6 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
       publish(id);
       break;
   }
-}
-
-/** 一轮里助手说的最后一段话（没有就空串）。 */
-function lastAssistantText(messages: AgentMessage[]): string {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (!message || message.role !== 'assistant') continue;
-    // 消息联合里有自定义消息（看屏唤醒发的那种），它们没有 content。
-    const content = (message as AssistantMessage).content;
-    if (!Array.isArray(content)) continue;
-    const text = content
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text)
-      .join('\n\n')
-      .trim();
-    if (text) return text;
-  }
-  return '';
-}
-
-/** 流式增量不带工具图片：图片已随工具结束的全量快照到过渲染端，
- *  而 ~100ms 一帧的增量重传 base64 会让 IPC 包随图片体积与历史步骤线性膨胀。 */
-function withoutToolImages(message: ChatMessage): ChatMessage {
-  const strip = (step: AgentToolResult): AgentToolResult => {
-    if (!step.output?.image) return step;
-    const { image: _image, ...output } = step.output;
-    return { ...step, output };
-  };
-  const parts = message.parts?.map((part) =>
-    part.type === 'tools' ? { ...part, results: part.results.map(strip) } : part,
-  );
-  return {
-    ...message,
-    ...(message.toolResults && { toolResults: message.toolResults.map(strip) }),
-    ...(parts && { parts }),
-  };
 }
 
 /** 流式期 ~100ms 节流推送末条 assistant 消息（含未完成的流式消息）。 */

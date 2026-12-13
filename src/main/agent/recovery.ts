@@ -10,8 +10,12 @@
 import { app } from 'electron';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { logMainError } from '../main-log';
 
 const WRITE_INTERVAL_MS = 1000;
+
+/** 写失败只记一次日志：节拍一秒一次，不节流会把 main-error.log 刷满。 */
+let recoveryFailureLogged = false;
 const lastWrite = new Map<string, number>();
 
 function directory(): string {
@@ -31,8 +35,13 @@ export function saveRecovery(sessionId: string, text: string): void {
   try {
     mkdirSync(directory(), { recursive: true });
     writeFileSync(fileOf(sessionId), text, 'utf8');
-  } catch {
-    // 写不进去不影响这一轮的执行。
+  } catch (error) {
+    // 写不进去不影响这一轮的执行，但要留痕：这份草稿是崩溃时唯一能把回复捡回来的东西。
+    // 节拍是一秒一次，所以同一进程只记第一次，别把日志刷满。
+    if (!recoveryFailureLogged) {
+      recoveryFailureLogged = true;
+      logMainError('[recovery] 崩溃草稿写入失败（后续同类失败不再重复记录）', error);
+    }
   }
 }
 

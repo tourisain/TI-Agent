@@ -62,6 +62,19 @@ describe('仓库索引', () => {
     expect(again.files['src/a.ts']?.symbols).toContain('Widget');
   });
 
+  it('删掉的文件从索引里移除，不再查得到', async () => {
+    write('src/a.ts', 'export class Widget {}\n');
+    write('src/b.ts', 'export class Gadget {}\n');
+    await repoIndex(cwd, ['src/a.ts', 'src/b.ts']);
+    // 删掉 b.ts，再按剩下的清单走一遍：索引里不该再留它。
+    rmSync(join(cwd, 'src/b.ts'), { force: true });
+    await repoIndex(cwd, ['src/a.ts']);
+    // 不带清单的调用会直接命中刚写过的缓存 —— 拿到的就是落盘的那份索引。
+    const cached = await repoIndex(cwd);
+    expect(cached.files['src/a.ts']?.symbols).toContain('Widget');
+    expect(cached.files['src/b.ts']).toBeUndefined();
+  });
+
   it('渲染出仓库地图', async () => {
     write('src/a.ts', 'export class Widget {}\n');
     const index = await repoIndex(cwd, ['src/a.ts']);

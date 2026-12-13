@@ -16,7 +16,8 @@ import { registerCacheIpc } from './cache';
 import { registerUsageIpc } from './usage';
 import { registerConsentIpc } from './consent';
 import { join, dirname } from 'node:path';
-import { appendFileSync, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { logMainError } from './main-log';
 import { tmpdir } from 'node:os';
 import { closeDatabase, getDatabase, SCHEMA_VERSION } from './database';
 import { runMigrations } from './migrations';
@@ -159,22 +160,8 @@ ipcMain.handle('window:get-state', (event) => ({
   maximized: BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false,
 }));
 
-/**
- * 兜住的异常要留下现场：打包后的 GUI 进程没有控制台，只写 console 等于全部丢掉。
- * 日志超过 1 MB 就重开头 —— 它给人看现场，不是账本。
- */
-function recordCrash(label: string, error: unknown): void {
-  console.error(label, error);
-  try {
-    const file = join(app.getPath('userData'), 'main-error.log');
-    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    const text = `[${new Date().toISOString()}] ${label}\n${detail}\n\n`;
-    if (existsSync(file) && statSync(file).size > 1024 * 1024) writeFileSync(file, text);
-    else appendFileSync(file, text);
-  } catch {
-    // 记日志本身失败就算了：这是兜底路径，不能再抛。
-  }
-}
+/** 兜住的异常要留下现场：实现搬到 main-log.ts，别的模块的「尽力而为」也用它。 */
+const recordCrash = logMainError;
 
 // 主进程里的未捕获异常与未处理的 Promise 拒绝会让整个应用退出（Electron 与 Node 的默认行为）。
 // 一次偶发的 IPC 失败就把用户正在写的会话带走，代价比一次报错大得多：兜住、记日志、继续跑。

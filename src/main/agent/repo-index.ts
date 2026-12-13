@@ -194,19 +194,39 @@ export async function repoIndex(
   // 写缓存时**合并**已有的条目：这次的索引可能只是部分（比如开了时间预算），
   // 直接覆盖会把上一次的全量索引弄丢，检索就会大面积漏命中。
   // 这次没重算过任何文件 → 合并结果与缓存一致，不必重写整份。
-  if (recomputed > 0 || next.warning !== cached.warning) writeCache(path, mergeIndex(cached, next));
+  // 清单就是权威：这次列出来的文件之外，索引里的条目要么被删了、要么改了名，
+  // 留着它们 search_code 会返回不存在的路径。原来只增不删，删掉的文件永远查得到。
+  const merged = mergeIndex(cached, next, new Set(source));
+  if (recomputed > 0 || next.warning !== cached.warning || merged.removed > 0)
+    writeCache(path, merged.index);
   // 预算用尽不意味着放弃：剩下的文件在后台扫完并回写缓存，下次开会话就是全量。
   if (pending.length > 0 && options.background !== false)
     scheduleBackgroundScan(root, pending, cached);
   return next;
 }
 
-/** 合并两个索引：新的优先，旧的条目保留（部分索引不能覆盖全量索引）。 */
-function mergeIndex(base: RepoIndex, update: RepoIndex): RepoIndex {
-  return {
-    ...update,
-    files: { ...base.files, ...update.files },
-  };
+/**
+ * 合并两个索引：新的优先，旧的条目保留（部分索引不能覆盖全量索引）。
+ *
+ * `alive` 是这次列出的文件清单：不在里面的旧条目直接丢掉。没有它（后台补扫那种
+ * 只知道一部分的场合）就保持旧行为，只增不删。
+ */
+function mergeIndex(
+  base: RepoIndex,
+  update: RepoIndex,
+  alive?: Set<string>,
+): { index: RepoIndex; removed: number } {
+  const files: Record<string, IndexFile> = { ...update.files };
+  let removed = 0;
+  for (const [file, entry] of Object.entries(base.files)) {
+    if (file in files) continue;
+    if (alive && !alive.has(file)) {
+      removed += 1;
+      continue;
+    }
+    files[file] = entry;
+  }
+  return { index: { ...update, files }, removed };
 }
 
 /** 批量抽符号：把路径丢给 worker，读取与扫描都在别的线程，主进程不占 CPU。 */

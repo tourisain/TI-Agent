@@ -21,6 +21,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import type { AuditEvent } from '../../shared/permissions';
+import { logMainError } from '../main-log';
+
+/** 审计写失败只记一次日志：目录不可写时每条操作都会失败。 */
+let auditFailureLogged = false;
+
+/** 上一次做过跨天清理的日期：readdir 不必每次工具调用都跑一遍。 */
+let lastPruneDay: string | null = null;
 
 /** 原文的哈希：回滚前用它确认文件此后没被改过。 */
 export function hashOf(content: string): string {
@@ -81,10 +88,20 @@ export function auditWrite(event: Omit<AuditEvent, 'id' | 'time'>): AuditEvent {
       // 平时只看一眼文件大小（一次 stat），超上限才读整份重写；
       // 原来每次工具调用都要把 7 天的日志全读、全解析、全排序再写回。
       if (statSync(file).size > AUDIT_DAY_MAX_BYTES) pruneDay(file, AUDIT_DAY_MAX_BYTES);
-      pruneOldDays();
+      // 跨天清理按天做一次就够：readdir 不必每次工具调用都来一遍。
+      const today = new Date().toISOString().slice(0, 10);
+      if (lastPruneDay !== today) {
+        lastPruneDay = today;
+        pruneOldDays();
+      }
     }
-  } catch {
-    // 磁盘满了或目录没了：审计尽力而为。
+  } catch (error) {
+    // 磁盘满了或目录没了：审计尽力而为，但失败要留痕 —— 否则「审计丢了」是静默的。
+    // 同一个进程只记一次：目录不可写时每条操作都会失败，刷屏反而把别的现场挤掉。
+    if (!auditFailureLogged) {
+      auditFailureLogged = true;
+      logMainError('[audit] 审计写入失败（后续同类失败不再重复记录）', error);
+    }
   }
   return full;
 }

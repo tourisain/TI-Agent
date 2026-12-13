@@ -7,7 +7,10 @@ import { listTasks, removeTask, renameTask, saveTask, setTaskEnabled } from './s
 const id = z.string().min(1);
 
 export function registerTasksIpc(): void {
-  ipcMain.handle('tasks:list', () => listTasks());
+  ipcMain.handle('tasks:list', (event) => {
+    checkWorkspaceSender(event);
+    return listTasks();
+  });
   ipcMain.handle('tasks:save', (event, input: unknown) => {
     checkWorkspaceSender(event);
     return saveTask(input);

@@ -70,7 +70,16 @@ export default defineConfig({
       apply: 'serve',
       transformIndexHtml(html) {
         // React Refresh injects an inline preamble in development only.
-        return html.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+        return (
+          html
+            .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+            // Vite 的 HMR websocket 只在开发时连：这条不能留在产物里 ——
+            // 留着等于允许渲染进程连本机 5173 上的任意 ws 服务。
+            .replace(
+              "connect-src 'self' ti-resource:",
+              "connect-src 'self' ti-resource: ws://127.0.0.1:5173",
+            )
+        );
       },
     },
   ],
