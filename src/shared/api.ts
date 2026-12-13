@@ -48,6 +48,7 @@ import type { RuntimeApi } from './runtimes';
 import type { VoiceApi } from './voice';
 import type { WindowApi } from './window';
 import type { WorkspaceApi } from './workspace';
+import type { ReportApi } from './report';
 
 export interface TiAgentApi {
   readonly platform: string;
@@ -59,6 +60,8 @@ export interface TiAgentApi {
   /** NSIS 更新安装完成后启动，供界面提示实际运行的版本。 */
   readonly updatedOnLaunch: boolean;
   readonly window: WindowApi;
+  /** 渲染层错误上报口：落进主进程的 main-error.log。 */
+  readonly report: ReportApi;
   readonly settings: SettingsApi;
   /** 条款接受记录与导出本机数据只在引导的条款接受页使用（见 docs/DEVELOPMENT.md）。 */
   readonly consent: ConsentApi;

@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 import { errorTitle, showToast } from '../app/toasts';
 import { errorText } from '../workspace/store';
 import { t } from '../app/i18n';
+import { reportRendererError } from '../lib/report-error';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -31,6 +32,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       error,
       info.componentStack,
     );
+    // 打包后的 GUI 没有控制台：同时送到主进程，落进 main-error.log。
+    reportRendererError('boundary', error, info.componentStack ?? undefined);
   }
 
   /** 重试 = 清除错误状态；出错子树在上次捕获时已被 React 卸载，重渲即全新挂载。 */

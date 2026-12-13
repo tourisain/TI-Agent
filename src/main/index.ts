@@ -18,6 +18,7 @@ import { registerConsentIpc } from './consent';
 import { join, dirname } from 'node:path';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { logMainError } from './main-log';
+import { registerRendererErrorIpc } from './renderer-errors';
 import { tmpdir } from 'node:os';
 import { closeDatabase, getDatabase, SCHEMA_VERSION } from './database';
 import { runMigrations } from './migrations';
@@ -323,6 +324,8 @@ app
     registerConsentIpc();
     registerBackupIpc();
     registerCacheIpc();
+    // 渲染层的错误出口：越早注册越好，界面刚起来时的崩溃才留得下。
+    registerRendererErrorIpc();
     registerUsageIpc();
     registerTimetableIpc();
     registerTasksIpc();

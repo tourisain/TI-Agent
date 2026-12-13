@@ -28,6 +28,7 @@ import { voice } from './voice';
 import { terminal } from './terminal';
 import { update } from './update';
 import { windowApi } from './window';
+import { reportApi } from './report';
 import { workspace } from './workspace';
 
 contextBridge.exposeInMainWorld('tiAgent', {
@@ -42,6 +43,7 @@ contextBridge.exposeInMainWorld('tiAgent', {
   search,
   notifications,
   window: windowApi,
+  report: reportApi,
   settings,
   consent,
   backup,
