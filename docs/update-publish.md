@@ -58,12 +58,12 @@ updaterCacheDirName: ti-agent-updater
 ```
 https://tiagent.net/update/
 ├── latest.yml
-├── TI-Agent-2.78.9-win-x64.exe           ← 当前版
+├── TI-Agent-2.78.10-win-x64.exe          ← 当前版
+├── TI-Agent-2.78.10-win-x64.exe.blockmap
+├── TI-Agent-2.78.9-win-x64.exe           ← 上一版
 ├── TI-Agent-2.78.9-win-x64.exe.blockmap
-├── TI-Agent-2.78.8-win-x64.exe           ← 上一版
-├── TI-Agent-2.78.8-win-x64.exe.blockmap
-└── TI-Agent-2.78.7-win-x64.exe           ← 再上一版
-    └── TI-Agent-2.78.7-win-x64.exe.blockmap
+└── TI-Agent-2.78.8-win-x64.exe           ← 再上一版
+    └── TI-Agent-2.78.8-win-x64.exe.blockmap
 ```
 
 理由：
@@ -74,17 +74,17 @@ https://tiagent.net/update/
 
 > `latest.yml` **永远只指向当前版本**，且只保留一份。它是「有更新吗」的唯一依据，历史版本的元数据不单独存。
 
-当前版本 2.78.9 的实际校验值：
+当前版本 2.78.10 的实际校验值：
 
 ```
 latest.yml
-  version: 2.78.9
-  url/path: TI-Agent-2.78.9-win-x64.exe
-  size: 168574762
-  sha512: Uponvqg4tDDsrp+cAQV23EBRHJBdA6knLsPoH39S8IJA/pOO718Lh6l6p66iY+n6Xn4lOdQuun41KS9yP4IPnA==
+  version: 2.78.10
+  url/path: TI-Agent-2.78.10-win-x64.exe
+  size: 168628676
+  sha512: ursJdnipj2uNmrEvXz8yar5rXGSaSkd3kvoWJAylO7Vu5aCd7JblUVNOEj7auOfbUQ+JQ2OTMh9UA0ycvFegAQ==
 
-安装包 SHA256: 543EBAEC637D7CCDD33E8A079CDE1AAD64E53FF382BE09B4C297B12C330CBF40
-blockmap SHA256: FCC7F3B5AF32819E5880441CA93F48F937EC6972D4951C91FB37AB634D332C88
+安装包 SHA256: 3E751B20A25BEB980FEEE06A300F05005B85308004A32635ED0FE05605F1CDFD
+blockmap SHA256: 431F663DE33A495368C245F0C9F9D854383845B63269A94C1C8A06DA8D12E820
 ```
 
 > `latest.yml` 由 electron-builder 生成，**不要手改**；要重新出包就重跑 `package:dist`，让它自己算 sha512 与 size。

@@ -40,7 +40,7 @@ TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows
    - 读取失败（网络不通、文件还没上传、站点未启用）时**不要报错**，显示「暂时查不到最新版本」并保留手动下载入口。
    - 缓存 latest.yml（例如 10 分钟），别让每次刷新都打一次 CDN；CDN 上要带 Cache-Control。
    - 不要在官网另存一份版本号或写死「最新版本 2.15.0」；一切以 latest.yml 为准。确实需要举例时用下面这组真实值：
-       version 2.78.9 / size 168574762 字节 / sha512 Uponvqg4tDDsrp+cAQV23EBRHJBdA6knLsPoH39S8IJA/pOO718Lh6l6p66iY+n6Xn4lOdQuun41KS9yP4IPnA==
+       version 2.78.10 / size 168628676 字节 / sha512 ursJdnipj2uNmrEvXz8yar5rXGSaSkd3kvoWJAylO7Vu5aCd7JblUVNOEj7auOfbUQ+JQ2OTMh9UA0ycvFegAQ==
 
 2) 下载与安装说明（与软件实际行为一致，不要自创）
    - 安装向导的顺序：安装范围 → 安装位置（可改，带「浏览」按钮）→ 安装选项 → 安装 → 完成。
@@ -88,8 +88,8 @@ TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows
 - 官网只是下载与文档入口，不托管用户数据、不提供云同步。
 
 【最新版本与下载】
-- 当前最新版本：2.78.9（以 https://tiagent.net/update/latest.yml 为准，那份文件里的版本号才是真的；读不到时就说「暂时查不到最新版本」并给出下载页 https://tiagent.net/update/）。
-- Windows 安装包：https://tiagent.net/update/TI-Agent-2.78.9-win-x64.exe（约 161 MB）。
+- 当前最新版本：2.78.10（以 https://tiagent.net/update/latest.yml 为准，那份文件里的版本号才是真的；读不到时就说「暂时查不到最新版本」并给出下载页 https://tiagent.net/update/）。
+- Windows 安装包：https://tiagent.net/update/TI-Agent-2.78.10-win-x64.exe（约 161 MB）。
 - 安装包未做代码签名：Windows SmartScreen 可能拦截，选择「更多信息 → 仍要运行」，并只从官网下载。
 
 【安装与首次使用】
