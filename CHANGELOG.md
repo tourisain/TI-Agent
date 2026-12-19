@@ -13,6 +13,12 @@ TI Agent 遵循 [语义化版本规范 2.0.0](https://semver.org/lang/zh-CN/)。
 
 > 2.30.0 之前的条目记录的是项目早期的开源发布历史，保留以说明沿革；自 2.30.0 起本软件以专有许可发布。
 
+## 2.78.10 - 2026-12-20
+
+- **内核跟进到 Pi 1.10.0**：四个 `@earendil-works/pi-*` 包从 1.8.0 一起升到 1.10.0，同时拿到 1.9/1.10 的模型目录更新（MiniMax M4、M3.1-Flash，智谱 GLM-5.4 / 5.3 / 5.3-Flash 等）与上游修复（关闭或退出时 MCP 不再挂住、Windows 上 wrapper 起的 MCP 子进程不再残留）。
+- **1.10 改了系统提示词措辞，身份替换差点失效**：上游把开场白（`You are a coding assistant running inside pi`）与文档触发句（`when the user asks about the harness itself`）换了说法，原先按 1.8 原文逐字替换会悄悄落空，模型又开始自称 Pi、把「你是什么」当作去读 Pi 文档的理由。现在用正则同时认两版措辞，并补了对应测试。
+- **预设模型跟上目录**：新建提供商配置的默认模型改为 MiniMax M4 / M3.1-Flash / M3 / M2.7 与 GLM-5.4 / 5.3 / 5.3-Flash（M2.5 已不在目录，智谱 Coding Plan 也不再列 GLM-5.2 / 4.7）。MiniMax 的思考档位：目录已带真实映射的 M3.1-Flash 与 M4 按目录给（low / medium / high / xhigh / max），目录没有映射的 M3、M2 系列仍按官方口径只有开 / 关。
+
 ## 2.78.9 - 2026-12-13
 
 - **渲染层的错不再静默**：打包后的 GUI 进程没有控制台 —— 未捕获异常、未处理的 Promise 拒绝、`ErrorBoundary` 捕获到的渲染期错误，此前全都只写 `console.error`（`ErrorBoundary` 的注释里甚至写着「不做错误上报」）。用户侧看到的是「点了没反应」，开发侧拿不到任何现场。现在三条路都经 `app:report-error` 送到主进程，落进与主进程同一个 `main-error.log`：载荷过校验并截断（消息 2 KB、堆栈 8 KB），渲染层 30 秒去重、主进程再按「同一种错一分钟一次」节流，一次渲染抖动不会把日志刷满、把真正有用的现场挤掉。
