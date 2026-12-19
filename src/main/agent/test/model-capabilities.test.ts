@@ -20,9 +20,17 @@ describe('模型目录给的思考档位', () => {
     expect(modelThinking('glm-4.7')?.levels).toEqual(['none', 'high']);
   });
 
-  it('MiniMax 按官方口径：M3 只开关，M2 不能关也没有档位', () => {
+  it('MiniMax 按目录/官方口径：M3 只开关，M2 不能关也没有档位，M3.1-Flash 与 M4 按目录档位', () => {
     expect(modelThinking('MiniMax-M3')?.levels).toEqual(['none', 'high']);
     expect(modelThinking('MiniMax-M2.7')?.levels).toEqual([]);
+    expect(modelThinking('MiniMax-M3.1-Flash')?.levels).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ]);
+    expect(modelThinking('MiniMax-M4')?.levels).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
   });
 
   it('目录里没有的模型没有档位', () => {

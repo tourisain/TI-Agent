@@ -39,7 +39,7 @@
 
 `@earendil-works/pi-coding-agent` 的 `createAgentSession` 就是 agent 内核。会话树（JSONL）、多轮工具上下文、自动压缩、重试、`AGENTS.md` 上下文文件、skills 发现与渐进加载都由 Pi 承担，TI Agent 不另写执行循环、上下文组装或压缩。
 
-**内核版本跟着上游走（当前 1.8.0）**：四个 `@earendil-works/pi-*` 包一起升，`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 逐包同步（1.8 新增了 `pi-schema`）。升级前把上游 release notes 的 Breaking Changes 逐条对着我们的调用点核实 —— typecheck 抓不到运行期语义变化（1.8 的 `getShellConfig()` 改用环境变量传命令、1.2 的 `before_agent_start` 变成按 `messageType` 区分的联合类型都属于这种；我们的处理器只读基类上的 `systemPromptOptions` 与 `systemPrompt`，所以后者不受影响）。1.8 起工具参数按 pi-schema 校验：第三方 MCP 工具的 `inputSchema` 不规范时，工具仍能连上、仍列在工具面里，模型一调用就被拒（校验在调用时，不在连接时）；Windows 上 MCP 的 `command` 也不能再夹带参数，参数填 `args`。上游 1.7 已移除安装遥测；`pi-telemetry` 只是厂商中立的契约包、默认走 NOOP，我们不传 `telemetry`。
+**内核版本跟着上游走（当前 1.10.0）**：四个 `@earendil-works/pi-*` 包一起升，`pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 逐包同步（1.8 新增了 `pi-schema`）。升级前把上游 release notes 的 Breaking Changes 逐条对着我们的调用点核实 —— typecheck 抓不到运行期语义变化（1.8 的 `getShellConfig()` 改用环境变量传命令、1.2 的 `before_agent_start` 变成按 `messageType` 区分的联合类型、1.10 改了系统提示词开场白与文档触发句的措辞都属于这种；我们的处理器只读基类上的 `systemPromptOptions` 与 `systemPrompt`，所以 `before_agent_start` 的联合类型不受影响）。1.9 起系统提示词多了 `model` 节（记录当前模型信息），原样保留；1.10 的 codemode 变更（`reachesTools` 返回空、`inlineBudget` 默认改成 0、脚本不再等 MCP）我们没有调用这些 API。1.8 起工具参数按 pi-schema 校验：第三方 MCP 工具的 `inputSchema` 不规范时，工具仍能连上、仍列在工具面里，模型一调用就被拒（校验在调用时，不在连接时）；Windows 上 MCP 的 `command` 也不能再夹带参数，参数填 `args`。上游 1.7 已移除安装遥测；`pi-telemetry` 只是厂商中立的契约包、默认走 NOOP，我们不传 `telemetry`。
 
 工具来源分四类：Pi 内置（read / write / edit / bash / grep / find / ls）、TI Agent 自写（web_search / web_fetch）、MCP（stdio 服务器）、Pi package 扩展（见 §2.3.1）。read/write/edit/bash 常驻不可关。
 
@@ -50,7 +50,7 @@
 
 `web_fetch` 用纯 JS `@mdream/js` 转 Markdown，不执行 JavaScript。PDF 按 MIME 或文件头识别，完整下载后交给 document-reading skill 解析——**不能把网页截断的字节当成完整 PDF**。`web_search` 由用户提供搜索服务，默认关闭；`web_fetch` 默认开启。`web_fetch` 的出站边界在 `src/main/agent/url-guard.ts`：只允许 http/https 与 80/443 端口，主机名解析后必须全是公网地址，每一跳重定向重新解析。
 
-**内核是冻结的，但内核写死的身份要换掉**：Pi 的开场白第一句是「You are an expert coding assistant operating inside pi」，文档索引节又把「用户问到 pi 本身」列为去读 Pi 文档的触发条件——用户问「你是什么」正好命中，模型去读 Pi 的 README 然后自称 Pi。Pi 不允许用自定义节覆盖 `preamble`（只有 tools/rules/docs 等别的节可以），所以改法是在 `before_agent_start` 里把整段提示词渲染出来、换掉身份句再交回去（`src/main/agent/identity.ts`）。
+**内核是冻结的，但内核写死的身份要换掉**：Pi 的开场白第一句是「You are a coding assistant running inside pi, a coding agent harness.」（1.10 的措辞；1.8 是「You are an expert coding assistant operating inside pi, ...」，`identity.ts` 用正则同时认两版），文档索引节又把「用户问到 pi 本身 / harness 本身」列为去读 Pi 文档的触发条件——用户问「你是什么」正好命中，模型去读 Pi 的 README 然后自称 Pi。Pi 不允许用自定义节覆盖 `preamble`（只有 tools/rules/docs 等别的节可以），所以改法是在 `before_agent_start` 里把整段提示词渲染出来、换掉身份句再交回去（`src/main/agent/identity.ts`）。
 
 这么改不影响缓存：交回去的文本与 Pi 原本发给模型的**同构**（同样的分节与顺序），会话记录里的分节仍然照旧可比对。真机实测换身份句后缓存命中率不变（96%+），静态前缀只多了身份句本身的 128 token。
 
@@ -58,7 +58,7 @@
 
 **模型参数按模型配**：温度等采样参数挂在模型设置里（`LlmModelSettings.temperature`），注册 Pi 模型时进 `samplingParams`，OpenAI 兼容适配器会把它原样并进请求体。留空＝服务端默认；代码续写想要更稳就把温度调低。上下文窗口与最大输出同理，在同一个对话框里配。
 
-**思考强度档位读模型目录，不靠用户手勾**：每个模型真实支持的档位从内核自带的模型目录（models.dev 生成物）读，见 `src/main/agent/model-capabilities.ts`。目录里既记着官方档位，也记着「档位 → 服务商实际收到的值」的映射，注册 Pi 模型时一并给 `thinkingLevelMap`，内核据此把档位换成各家认的值、该模型不支持的档位直接不发（DeepSeek 走 `thinking.type` + `reasoning_effort`，智谱走 `thinking.type`，各家形状不同也由目录带出来）。目录里没有的模型才退回手动勾选，手动勾选也只是在真实档位里做减法。MiniMax 是目录的例外：官方只有「思考 / 不思考」两档且深度不可调，按公开口径单独写死（映射写全为 null，越界档位由内核降级成「不思考」，不会把参数发给服务端）。
+**思考强度档位读模型目录，不靠用户手勾**：每个模型真实支持的档位从内核自带的模型目录（models.dev 生成物）读，见 `src/main/agent/model-capabilities.ts`。目录里既记着官方档位，也记着「档位 → 服务商实际收到的值」的映射，注册 Pi 模型时一并给 `thinkingLevelMap`，内核据此把档位换成各家认的值、该模型不支持的档位直接不发（DeepSeek 走 `thinking.type` + `reasoning_effort`，智谱走 `thinking.type`，各家形状不同也由目录带出来）。目录里没有的模型才退回手动勾选，手动勾选也只是在真实档位里做减法。MiniMax 里目录没有档位映射的 M3、M2 系列是例外：官方只有「思考 / 不思考」两档且深度不可调，按公开口径单独写死（映射写全为 null，越界档位由内核降级成「不思考」，不会把参数发给服务端）；M3.1-Flash 与 M4 目录里已带真实档位映射，按目录走。
 
 ### 2.1.1 轮次文件变化与 Git 审阅
 

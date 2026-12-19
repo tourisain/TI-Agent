@@ -108,13 +108,16 @@ function compatOf(entry: Model<Api>): OpenAICompletionsCompat {
 }
 
 /**
- * MiniMax 目录里的条目走 Anthropic 协议、没有档位映射，这里按厂商公开口径补：
+ * 目录里没有档位映射的 MiniMax 条目（M3、M2 系列）按厂商公开口径补：
  * M3 只有「思考 / 不思考」两种模式，官方明确短期内不提供思考等级；M2 系列只能思考、不能关。
  * 映射写全（其余档位标 null）是为了让内核自己把越界的档位降级成「不思考」，不会把参数发给服务端。
+ * 1.10 起目录给 M3.1-Flash 与 M4 带了真实档位映射（forceAdaptiveThinking），那些以目录为准，不再覆盖。
  */
 function minimaxThinking(
   model: string,
+  entry: Model<Api>,
 ): { levels: string[]; levelMap: ThinkingLevelMap } | undefined {
+  if (entry.thinkingLevelMap) return undefined;
   const closed = {
     off: null,
     minimal: null,
@@ -145,7 +148,7 @@ export function modelThinking(model: string, presetId?: string | null): ModelThi
   const entry = findModel(model, presetId);
   if (!entry) return undefined;
   const compat = compatOf(entry);
-  const override = minimaxThinking(model);
+  const override = minimaxThinking(model, entry);
   return {
     levels: override ? override.levels : appLevels(entry),
     levelMap: override ? override.levelMap : entry.thinkingLevelMap,

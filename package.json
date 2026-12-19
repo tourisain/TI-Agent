@@ -55,10 +55,10 @@
     "prepare:runtime": "node scripts/prepare-runtime.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-agent-core": "1.8.0",
-    "@earendil-works/pi-ai": "1.8.0",
-    "@earendil-works/pi-coding-agent": "1.8.0",
-    "@earendil-works/pi-mcp": "1.8.0",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-mcp": "1.10.0",
     "better-sqlite3": "13.0.3",
     "electron-updater": "6.8.10",
     "node-pty": "1.1.0",

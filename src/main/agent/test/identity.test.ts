@@ -78,7 +78,9 @@ describe('提示词里的身份', () => {
     await session.prompt('你是什么？');
     const prompt = sentSystemPrompt();
     expect(prompt).toContain('You are TI Agent');
-    expect(prompt).not.toContain('operating inside pi');
+    expect(prompt).not.toContain('inside pi');
+    // 1.10 的 docs 触发句是「the harness itself」：同样不能被换回成去读 Pi 文档的来源。
+    expect(prompt).not.toContain('when the user asks about the harness itself');
   });
 
   it('换身份句没有动别的节：规则、命令清单与 skills 仍在提示词里', async () => {
@@ -101,7 +103,16 @@ describe('提示词里的身份', () => {
 });
 
 describe('身份替换', () => {
-  it('换掉 Pi 的开场白，并换成自己的身份句', () => {
+  it('换掉 Pi 的开场白，并换成自己的身份句（1.10 的措辞）', () => {
+    const patched = withTiIdentity(
+      'You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\n\n<rules>\n- Be concise\n</rules>',
+    );
+    expect(patched.startsWith(IDENTITY)).toBe(true);
+    expect(patched).not.toContain('running inside pi');
+    expect(patched).toContain('<rules>');
+  });
+
+  it('旧版措辞（1.8 及之前）同样认得出', () => {
     const patched = withTiIdentity(
       'You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.\n\n<rules>\n- Be concise\n</rules>',
     );
@@ -126,6 +137,14 @@ describe('身份替换', () => {
       'Pi documentation (read only when the user asks about pi itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /x',
     );
     expect(patched).not.toContain('when the user asks about pi itself');
+    expect(patched).toContain('Main documentation: /x');
+  });
+
+  it('1.10 的文档触发句同样换掉', () => {
+    const patched = withTiIdentity(
+      'Pi documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: /x',
+    );
+    expect(patched).not.toContain('when the user asks about the harness itself');
     expect(patched).toContain('Main documentation: /x');
   });
 });
