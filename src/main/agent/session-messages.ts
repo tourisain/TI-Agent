@@ -179,13 +179,16 @@ export function lastAssistantText(messages: AgentMessage[]): string {
   return '';
 }
 
-/** 流式增量不带工具图片：图片已随工具结束的全量快照到过渲染端，
- *  而 ~100ms 一帧的增量重传 base64 会让 IPC 包随图片体积与历史步骤线性膨胀。 */
-export function withoutToolImages(message: ChatMessage): ChatMessage {
+/**
+ * 流式增量不带已结束工具步骤的 output：输出（大段文本与图片 base64）只会在运行中变化，
+ * 结束后的那一份已随全量快照到过渲染端，每帧重传会让 IPC 包随步骤体积线性膨胀。
+ * 渲染端按步骤 id 从上一份消息回填（见 renderer sessions/store.ts）。
+ */
+export function withoutSettledToolOutputs(message: ChatMessage): ChatMessage {
   const strip = (step: AgentToolResult): AgentToolResult => {
-    if (!step.output?.image) return step;
-    const { image: _image, ...output } = step.output;
-    return { ...step, output };
+    if (step.finishedAt === undefined || step.output === undefined) return step;
+    const { output: _output, ...rest } = step;
+    return rest;
   };
   const parts = message.parts?.map((part) =>
     part.type === 'tools' ? { ...part, results: part.results.map(strip) } : part,
@@ -195,6 +198,26 @@ export function withoutToolImages(message: ChatMessage): ChatMessage {
     ...(message.toolResults && { toolResults: message.toolResults.map(strip) }),
     ...(parts && { parts }),
   };
+}
+
+/** 流式帧的节奏：短回复 50ms（每秒 20 帧，token 出现更跟手），长回复回到 100ms 给 Markdown 重排留预算。 */
+export const STREAM_FRAME_FAST_MS = 50;
+export const STREAM_FRAME_SLOW_MS = 100;
+export const STREAM_LONG_CHARS = 12_000;
+
+/** 按当前流式内容（正文 + 思考）的字符数选帧间隔。 */
+export function streamFrameInterval(streaming: unknown): number {
+  const blocks = (streaming as { content?: unknown } | undefined)?.content;
+  if (!Array.isArray(blocks)) return STREAM_FRAME_FAST_MS;
+  let chars = 0;
+  for (const block of blocks) {
+    const item = block as { type?: string; text?: unknown; thinking?: unknown };
+    if (item.type === 'text' && typeof item.text === 'string') chars += item.text.length;
+    else if (item.type === 'thinking' && typeof item.thinking === 'string')
+      chars += item.thinking.length;
+    if (chars > STREAM_LONG_CHARS) return STREAM_FRAME_SLOW_MS;
+  }
+  return STREAM_FRAME_FAST_MS;
 }
 
 /**

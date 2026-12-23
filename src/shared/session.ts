@@ -177,9 +177,9 @@ export interface RunEvent {
 }
 
 /** session:on-stream 载荷：流式增量只携带本轮正在生成的末条 assistant 消息，
- *  渲染端合并进已缓存快照——全量历史广播的代价随会话长度线性放大，流式期每
- *  ~100ms 一次会导致 IPC 巨包与渲染端整线程重渲。工具图片只在工具结束的全量
- *  快照里下发，增量不带 image，渲染端按 toolCallId 从旧消息回填。 */
+ *  渲染端合并进已缓存快照——全量历史广播的代价随会话长度线性放大。帧间隔按内容长度走
+ *  50ms（短内容）或 100ms（长内容）。已结束工具步骤的 output（文本与图片）只在全量
+ *  快照里下发，增量不带，渲染端按 toolCallId 从旧消息回填。 */
 export interface ChatStreamEvent {
   sessionId: string;
   message: WorkspaceChat['messages'][number];

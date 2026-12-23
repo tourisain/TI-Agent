@@ -5,8 +5,12 @@ import {
   META_PREFIX,
   META_SUFFIX,
   projectMessages,
+  STREAM_FRAME_FAST_MS,
+  STREAM_FRAME_SLOW_MS,
+  STREAM_LONG_CHARS,
+  streamFrameInterval,
   toolActivity,
-  withoutToolImages,
+  withoutSettledToolOutputs,
 } from '../session-messages';
 
 const user = (text: string, timestamp = 1) =>
@@ -92,22 +96,45 @@ describe('消息投影', () => {
     expect(out[1]!.finishedAt).toBeUndefined();
   });
 
-  it('流式增量不带工具图片，全量快照照旧带', () => {
-    const step = {
+  it('流式帧不带已结束工具的 output（文本与图片都在内），运行中的步骤照带', () => {
+    const done = {
       id: 't1',
       name: 'screenshot',
       input: {},
-      output: { text: '', image: { mimeType: 'image/png', data: 'AAA' } },
+      output: { text: '长输出', image: { mimeType: 'image/png', data: 'AAA' } },
+      finishedAt: 5,
     };
+    const running = { id: 't2', name: 'bash', input: {}, output: { text: '一半' } };
     const message = {
       role: 'assistant',
       content: '',
-      parts: [{ type: 'tools', results: [step] }],
-      toolResults: [step],
+      parts: [{ type: 'tools', results: [done, running] }],
+      toolResults: [done, running],
     } as never;
-    const light = withoutToolImages(message);
-    expect(light.toolResults![0]!.output?.image).toBeUndefined();
-    expect(light.toolResults![0]!.output?.text).toBe('');
+    const light = withoutSettledToolOutputs(message);
+    expect(light.toolResults![0]!.output).toBeUndefined();
+    expect(light.toolResults![1]!.output?.text).toBe('一半');
+    expect(light.parts![0]!.type === 'tools' && light.parts![0]!.results[0]!.output).toBeFalsy();
+  });
+
+  it('流式帧间隔：短内容快、长内容慢，思考字符也算', () => {
+    expect(streamFrameInterval(undefined)).toBe(STREAM_FRAME_FAST_MS);
+    expect(streamFrameInterval({ content: [{ type: 'text', text: 'x'.repeat(100) }] })).toBe(
+      STREAM_FRAME_FAST_MS,
+    );
+    expect(
+      streamFrameInterval({
+        content: [{ type: 'thinking', thinking: '想'.repeat(STREAM_LONG_CHARS + 1) }],
+      }),
+    ).toBe(STREAM_FRAME_SLOW_MS);
+    expect(
+      streamFrameInterval({
+        content: [
+          { type: 'thinking', thinking: '想'.repeat(STREAM_LONG_CHARS / 2) },
+          { type: 'text', text: '答'.repeat(STREAM_LONG_CHARS / 2) },
+        ],
+      }),
+    ).toBe(STREAM_FRAME_FAST_MS);
   });
 });
 

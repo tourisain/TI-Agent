@@ -132,7 +132,7 @@ export function initSessionsMirror(): void {
     if (previous?.running && !chat.running) refreshWorkspaceTree();
   });
   // 流式增量只改末条 assistant 消息：历史消息保持对象身份，memo 化的消息组件
-  // 不重渲（全量推送会让整线程每 100ms 重新解析一次 markdown）。
+  // 不重渲（全量推送会让整线程每帧重新解析一次 markdown）。
   window.tiAgent.session.onStream(({ sessionId, message, activeTool, contextUsage }) => {
     const current = useSessions.getState().chats[sessionId];
     // 无缓存（会话未打开）或非运行态：丢弃增量，等待工具边界/终态的全量推送兜底。
@@ -146,7 +146,7 @@ export function initSessionsMirror(): void {
     const messages = !useChatPreferences.getState().streamOutput
       ? current.messages
       : replaceLast
-        ? [...current.messages.slice(0, -1), keepToolImages(last, message)]
+        ? [...current.messages.slice(0, -1), keepToolOutputs(last, message)]
         : [...current.messages, message];
     useSessions.getState().putChat(sessionId, { ...current, messages, activeTool, contextUsage });
   });
@@ -154,18 +154,22 @@ export function initSessionsMirror(): void {
 
 type ToolStep = NonNullable<ChatMessage['toolResults']>[number];
 
-/** 流式增量不带工具图片（见 ChatStreamEvent），替换末条消息时按 toolCallId 从旧消息回填：
- *  图片仍停留在界面，但不必每帧重传 base64。 */
-function keepToolImages(previous: ChatMessage | undefined, next: ChatMessage): ChatMessage {
-  const images = new Map<string, NonNullable<AgentToolOutput['image']>>();
+/**
+ * 流式帧不带已结束工具步骤的 output（见 ChatStreamEvent 与 withoutSettledToolOutputs）：
+ * 替换末条消息时按步骤 id 从旧消息回填，界面不丢输出、也不每帧重传大段文本与图片 base64。
+ */
+export function keepToolOutputs(previous: ChatMessage | undefined, next: ChatMessage): ChatMessage {
+  const outputs = new Map<string, NonNullable<AgentToolOutput>>();
   for (const step of previous?.toolResults ?? [])
-    if (step.output?.image) images.set(step.id, step.output.image);
-  if (!images.size) return next;
+    if (step.output) outputs.set(step.id, step.output);
+  if (!outputs.size) return next;
   const fill = (step: ToolStep): ToolStep => {
-    const image = images.get(step.id);
-    return image && step.output && !step.output.image
-      ? { ...step, output: { ...step.output, image } }
-      : step;
+    const old = outputs.get(step.id);
+    if (!old) return step;
+    if (step.finishedAt !== undefined && !step.output) return { ...step, output: old };
+    if (step.output && !step.output.image && old.image)
+      return { ...step, output: { ...step.output, image: old.image } };
+    return step;
   };
   return {
     ...next,

@@ -9,6 +9,10 @@
 /** 全局规则：每个会话都生效。 */
 export const GLOBAL_RULES: readonly string[] = [
   'Read a file before editing it; never guess its current contents',
+  // 思考链要短而有效：每步先定下一个具体动作，想清楚就停 —— 空转的推理既慢又费钱。
+  'Think briefly before acting: decide the next concrete step from what you already know, and stop reasoning once the next action is clear',
+  // 工具刚给过的证据直接用，不重复核对同一件事。
+  'When a tool result already answers the question, act on it instead of re-reading or re-checking the same thing',
   'After changing code, run the project checks (typecheck, lint, tests) and fix what they report',
   'If a command fails, read the error output and fix the cause instead of retrying it unchanged',
   'Prefer searching the project for existing patterns over inventing a new way to do something',

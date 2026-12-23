@@ -15,7 +15,7 @@ vi.mock('../workspace/store', () => ({
   useWorkspaceStore: { getState: () => ({ refresh: refreshMock }) },
 }));
 
-import { initSessionsMirror, sameMessage, useSessions } from './store';
+import { initSessionsMirror, keepToolOutputs, sameMessage, useSessions } from './store';
 import { useChatPreferences } from '../app/chat-preferences';
 
 type ChatMessage = WorkspaceChat['messages'][number];
@@ -77,6 +77,26 @@ describe('消息身份复用', () => {
     const messages = useSessions.getState().chats['s1']!.messages;
     expect(messages[0]).toBe(before);
     expect(messages[1]!.content).toBe('第二条');
+  });
+});
+
+describe('流式帧回填已结束工具的输出', () => {
+  it('流式帧丢了 output 的已结束步骤，从上一份消息按 id 补回来；运行中的步骤以新值为准', () => {
+    const old = assistant('答', {
+      toolResults: [
+        { id: 'a', name: 'read', input: {}, output: { text: '旧输出' }, finishedAt: 3 },
+        { id: 'b', name: 'bash', input: {}, output: { text: '旧的一部分' } },
+      ],
+    } as Partial<ChatMessage>);
+    const next = assistant('答', {
+      toolResults: [
+        { id: 'a', name: 'read', input: {}, finishedAt: 3 },
+        { id: 'b', name: 'bash', input: {}, output: { text: '旧的一部分 + 新增' } },
+      ],
+    } as Partial<ChatMessage>);
+    const filled = keepToolOutputs(old, next);
+    expect(filled.toolResults![0]!.output?.text).toBe('旧输出');
+    expect(filled.toolResults![1]!.output?.text).toBe('旧的一部分 + 新增');
   });
 });
 

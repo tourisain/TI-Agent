@@ -44,7 +44,8 @@ import {
   projectMessages,
   toolActivity,
   toolOutput,
-  withoutToolImages,
+  streamFrameInterval,
+  withoutSettledToolOutputs,
 } from './session-messages';
 import { COMPACTION_INSTRUCTIONS } from './rules';
 
@@ -825,12 +826,12 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
   }
 }
 
-/** 流式期 ~100ms 节流推送末条 assistant 消息（含未完成的流式消息）。 */
+/** 流式期节流推送末条 assistant 消息（含未完成的流式消息）：短回复 50ms 一帧，长回复 100ms。 */
 function stream(id: string, entry: Live) {
   const now = Date.now();
-  if (now - (streamTimers.get(id) ?? 0) < 100) return;
-  streamTimers.set(id, now);
   const streaming = entry.session.state.streamingMessage;
+  if (now - (streamTimers.get(id) ?? 0) < streamFrameInterval(streaming)) return;
+  streamTimers.set(id, now);
   const messages = projectMessages(
     streaming ? [...entry.session.messages, streaming] : entry.session.messages,
     liveSteps.get(id),
@@ -844,7 +845,7 @@ function stream(id: string, entry: Live) {
     saveRecovery(id, last.content ?? '');
     send('session:on-stream', {
       sessionId: id,
-      message: withoutToolImages(last),
+      message: withoutSettledToolOutputs(last),
       activeTool: entry.run?.tool,
       contextUsage: usageOf(entry, entry.model, id),
     });

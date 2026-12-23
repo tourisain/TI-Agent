@@ -160,8 +160,13 @@ it('正文与过程按顺序交错，流式增长不重建正文节点', async (
   expect([...host.querySelectorAll('[data-assistant-body]')]).toEqual(bodies);
 });
 
-it('思考默认收起，展开后看到内容', async () => {
+it('思考进行中自动展开看到实时内容，点一下可收起；结束后回到默认收起的思考过程', async () => {
   await render([{ type: 'reasoning', text: '核对资料' }], true);
+  expect(host.querySelector('[data-reasoning-body]')?.textContent).toBe('核对资料');
+  await act(async () => rows()[0]!.click());
+  expect(host.querySelector('[data-reasoning-body]')).toBeNull();
+  // 思考结束：折叠回一行「思考过程」，点开仍能看到内容。
+  await render([{ type: 'reasoning', text: '核对资料' }], false);
   expect(host.querySelector('[data-reasoning-body]')).toBeNull();
   await act(async () => rows()[0]!.click());
   expect(host.querySelector('[data-reasoning-body]')?.textContent).toBe('核对资料');

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { AgentToolResult, WorkspaceChat } from '../../../shared/api';
 import { Shimmer } from '@/components/ui/beautifului/atoms/Shimmer';
@@ -259,12 +259,22 @@ function ToolGroup({ results, live }: { results: AgentToolResult[]; live: boolea
   );
 }
 
-/** 思考：运行中且是最后一块时为进行态；Pi 不提供思考结束时刻，不显示时长。 */
+/**
+ * 思考：进行中自动展开并贴底跟着跑 —— 思考 token 实时可见，不用等回答出来；
+ * 思考结束（live 翻为 false）重建折叠行，回到默认收起的「思考过程」。
+ * Pi 不提供思考结束时刻，不显示时长。
+ */
 function Reasoning({ part, live }: { part: Extract<Part, { type: 'reasoning' }>; live: boolean }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (live && el) el.scrollTop = el.scrollHeight;
+  }, [live, part.text]);
   return (
     <div className="my-1">
       <Disclosure
-        defaultOpen={false}
+        key={live ? 'live' : 'done'}
+        defaultOpen={live}
         head={
           live ? (
             <Shimmer>{t('auto.24b3f404', '正在思考')}</Shimmer>
@@ -274,6 +284,7 @@ function Reasoning({ part, live }: { part: Extract<Part, { type: 'reasoning' }>;
         }
       >
         <div
+          ref={bodyRef}
           data-reasoning-body
           className="max-h-72 overflow-y-auto border-l border-line pl-3 text-13 leading-6 whitespace-pre-wrap text-ink-3"
         >
