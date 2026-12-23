@@ -15,6 +15,7 @@ import { cn } from '../../lib/utils';
 import { mermaidConfig, renderMermaid } from '../../lib/mermaid';
 import { t, useLocaleStore } from '../../app/i18n';
 import { createIncrementalHighlighter } from './code-highlight-cache';
+import { splitStableMarkdown } from './markdown-blocks';
 
 // mermaid 本体体积大，这里只注册插件对象，首次渲染图表时才动态加载真正的库。
 const lazyMermaidPlugin: DiagramPlugin = {
@@ -142,6 +143,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   children,
   className,
   mode = 'static',
+  isAnimating,
   ...props
 }: ComponentProps<typeof Streamdown>) {
   // 订阅语言：切语言时整棵树重渲染，代码块上的译文（复制、全屏）也得跟着换。
@@ -151,6 +153,23 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     void locale;
     return chatTranslations();
   }, [locale]);
+  // 流式正文切成稳定前缀与尾部：前缀按 static 渲染后被 memo 冻住，每帧只重解析还在写的那一块。
+  const split = useMemo(
+    () =>
+      mode === 'streaming' && typeof children === 'string' ? splitStableMarkdown(children) : null,
+    [children, mode],
+  );
+  if (split?.stable)
+    return (
+      <div className={cn('space-y-2', className)}>
+        <ChatMarkdown {...props} animated={false} isAnimating={false} mode="static">
+          {split.stable}
+        </ChatMarkdown>
+        <ChatMarkdown {...props} isAnimating={isAnimating} mode="streaming">
+          {split.tail}
+        </ChatMarkdown>
+      </div>
+    );
   return (
     <Streamdown
       caret="block"
@@ -158,7 +177,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       codeBlockMaxHeight={0}
       components={chatComponents}
       controls={chatControls}
-      isAnimating={mode === 'streaming'}
+      isAnimating={isAnimating ?? mode === 'streaming'}
       mermaid={mermaidOptions()}
       mode={mode}
       plugins={chatStreamdownPlugins}

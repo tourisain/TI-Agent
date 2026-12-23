@@ -160,6 +160,9 @@ export interface WorkspaceChat {
   }[];
 }
 
+/** 界面里的单条消息（WorkspaceChat.messages 的元素）。 */
+export type ChatMessage = WorkspaceChat['messages'][number];
+
 /** Run 状态机；waiting_input 本轮不触发，interrupted 用于「上一轮没跑完」（启动时补发）与压缩取消。 */
 export type RunStatus =
   'pending' | 'running' | 'waiting_input' | 'completed' | 'failed' | 'stopped' | 'interrupted';
@@ -176,17 +179,39 @@ export interface RunEvent {
   notice?: string;
 }
 
-/** session:on-stream 载荷：流式增量只携带本轮正在生成的末条 assistant 消息，
+/** 流式增量：以主进程上一帧基线为起点，只带新增部分。
+ *  只有 text / reasoning 允许追加；新增块、工具步骤变化等结构变化退回 kind='full'。
+ *  patches 按 parts 下标定位：from 是该块上一帧的文本长度，append 是追加文本。
+ *  content 同理整体追加（from 是上一帧正文长度）。 */
+export interface ChatStreamGrowth {
+  startedAt: number;
+  patches: { index: number; from: number; append: string }[];
+  content: { from: number; append: string };
+}
+
+/** session:on-stream 载荷：只携带本轮正在生成的末条 assistant 消息（或它的文本增量），
  *  渲染端合并进已缓存快照——全量历史广播的代价随会话长度线性放大。帧间隔按内容长度走
  *  33 / 50 / 100ms 三档。已结束工具步骤的 output（文本与图片）只在全量快照里下发，
- *  增量不带，渲染端按 toolCallId 从旧消息回填。 */
-export interface ChatStreamEvent {
-  sessionId: string;
-  message: WorkspaceChat['messages'][number];
-  /** 当前执行中的工具名；空闲段为 undefined。 */
-  activeTool?: string;
-  contextUsage?: ContextUsageView | null;
-}
+ *  增量不带，渲染端按 toolCallId 从旧消息回填。
+ *  多数帧是 kind='growth'（只发新增文本）；结构变化或每隔约 1 秒发一次 kind='full'
+ *  整包，让渲染端在漏帧、开关过流式输出后重新对齐。 */
+export type ChatStreamEvent =
+  | {
+      sessionId: string;
+      kind: 'full';
+      message: ChatMessage;
+      /** 当前执行中的工具名；空闲段为 undefined。 */
+      activeTool?: string;
+      contextUsage?: ContextUsageView | null;
+    }
+  | {
+      sessionId: string;
+      kind: 'growth';
+      growth: ChatStreamGrowth;
+      /** 当前执行中的工具名；空闲段为 undefined。 */
+      activeTool?: string;
+      contextUsage?: ContextUsageView | null;
+    };
 
 /** 通用会话的工作目录归属：'chat' = 首页随聊的私有目录，'library' = 资料页的课程目录。
  *  项目会话（projectId 非空）由项目目录决定 cwd，忽略 scope。 */
@@ -251,7 +276,7 @@ export interface SessionApi {
   /** 回话：这次授权请求同意还是拒绝。 */
   respondApproval(id: string, approved: boolean): Promise<boolean>;
   onSessionUpdate(listener: (sessionId: string, chat: WorkspaceChat) => void): () => void;
-  /** 流式增量推送（仅末条 assistant 消息）：合并进镜像缓存，不广播全量历史。 */
+  /** 流式推送（仅末条 assistant 消息）：整包或文本增量，合并进镜像缓存，不广播全量历史。 */
   onStream(listener: (event: ChatStreamEvent) => void): () => void;
   onRunEvent(listener: (event: RunEvent) => void): () => void;
 }

@@ -7,10 +7,7 @@
 import { basename } from 'node:path';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import type { AssistantMessage, ImageContent, TextContent } from '@earendil-works/pi-ai';
-import type { AgentToolResult, WorkspaceChat } from '../../shared/api';
-
-/** 界面的单条消息：与 session.ts 里同名别名同源（都从 WorkspaceChat 派生）。 */
-type ChatMessage = WorkspaceChat['messages'][number];
+import type { AgentToolResult, ChatMessage, ChatStreamGrowth } from '../../shared/api';
 
 export const textOf = (content: string | (TextContent | ImageContent)[]) =>
   typeof content === 'string'
@@ -49,7 +46,8 @@ export function toolOutput(result: {
 
 /** running：会话正在执行时末条回复不写 finishedAt（renderer 据此合并流式增量）。
  *  omitSettledToolOutputs：流式帧只带还会变的内容 —— 不复制已结束工具步骤的 output（大段文本与图片），
- *  渲染端按步骤 id 从上一份消息回填（见 renderer sessions/store.ts）。 */
+ *  渲染端按步骤 id 从上一份消息回填（见 renderer sessions/store.ts）；运行中步骤取快照，
+ *  便于主进程拿上一帧比较增量。 */
 export function projectMessages(
   messages: AgentMessage[],
   pending?: Map<string, AgentToolResult>,
@@ -58,10 +56,15 @@ export function projectMessages(
   omitSettledToolOutputs = false,
 ): ChatMessage[] {
   const settle = (step: AgentToolResult): AgentToolResult => {
-    if (!omitSettledToolOutputs || step.finishedAt === undefined || step.output === undefined)
-      return step;
-    const { output: _output, ...rest } = step;
-    return rest;
+    if (!omitSettledToolOutputs) return step;
+    if (step.finishedAt !== undefined) {
+      if (step.output === undefined) return step;
+      const { output: _output, ...rest } = step;
+      return rest;
+    }
+    // 运行中的步骤在 liveSteps 里会被后续事件原地改写；流式投影必须是快照，
+    // 否则上一帧基线跟着变，主进程就比不出工具输出变了。
+    return step.output ? { ...step, output: { ...step.output } } : { ...step };
   };
   const out: ChatMessage[] = [];
   let reply: ChatMessage | null = null;
@@ -212,6 +215,71 @@ export function streamFrameInterval(streaming: unknown): number {
     if (chars > STREAM_LONG_CHARS) return STREAM_FRAME_SLOW_MS;
   }
   return chars > STREAM_SHORT_CHARS ? STREAM_FRAME_FAST_MS : STREAM_FRAME_TURBO_MS;
+}
+
+/** 同一个工具步骤在相邻两帧是否完全没变（流式增量只追加文本，工具一变就退回整包）。 */
+function sameToolStep(left: AgentToolResult, right: AgentToolResult): boolean {
+  return (
+    left.id === right.id &&
+    left.name === right.name &&
+    left.startedAt === right.startedAt &&
+    left.finishedAt === right.finishedAt &&
+    left.input === right.input &&
+    (left.output?.text ?? '') === (right.output?.text ?? '') &&
+    Boolean(left.output?.isError) === Boolean(right.output?.isError) &&
+    (left.output?.image?.data ?? '') === (right.output?.image?.data ?? '')
+  );
+}
+
+/**
+ * 相邻两帧流式消息能不能只发增量：只允许往已有的 text / reasoning 块后面追加，
+ * 工具步骤与其它结构都不能变。返回 null 表示要发整包（结构变了或没有增量）。
+ */
+export function streamGrowth(previous: ChatMessage, next: ChatMessage): ChatStreamGrowth | null {
+  const startedAt = previous.startedAt;
+  if (
+    previous.role !== 'assistant' ||
+    next.role !== 'assistant' ||
+    startedAt === undefined ||
+    startedAt !== next.startedAt ||
+    previous.finishedAt !== undefined ||
+    next.finishedAt !== undefined ||
+    Boolean(previous.stopped) !== Boolean(next.stopped) ||
+    Boolean(previous.interrupted) !== Boolean(next.interrupted) ||
+    previous.extension !== next.extension
+  )
+    return null;
+  const before = previous.parts ?? [];
+  const after = next.parts ?? [];
+  if (before.length !== after.length) return null;
+  const patches: ChatStreamGrowth['patches'] = [];
+  for (let index = 0; index < after.length; index += 1) {
+    const left = before[index]!;
+    const right = after[index]!;
+    if (left.type === 'tools' || right.type === 'tools') {
+      if (
+        left.type !== 'tools' ||
+        right.type !== 'tools' ||
+        left.results.length !== right.results.length
+      )
+        return null;
+      for (let step = 0; step < left.results.length; step += 1)
+        if (!sameToolStep(left.results[step]!, right.results[step]!)) return null;
+      continue;
+    }
+    if (left.type !== right.type) return null;
+    if (!right.text.startsWith(left.text)) return null;
+    if (right.text.length > left.text.length)
+      patches.push({ index, from: left.text.length, append: right.text.slice(left.text.length) });
+  }
+  if (!next.content.startsWith(previous.content)) return null;
+  const append = next.content.slice(previous.content.length);
+  if (!patches.length && !append) return null;
+  return {
+    startedAt,
+    patches,
+    content: { from: previous.content.length, append },
+  };
 }
 
 /**

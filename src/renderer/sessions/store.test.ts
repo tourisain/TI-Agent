@@ -16,6 +16,8 @@ vi.mock('../workspace/store', () => ({
 }));
 
 import {
+  applyStreamEvent,
+  applyStreamGrowth,
   chatChromeFields,
   initSessionsMirror,
   keepToolOutputs,
@@ -148,6 +150,149 @@ describe('流式帧回填已结束工具的输出', () => {
     const filled = keepToolOutputs(old, next);
     expect(filled.toolResults![0]!.output?.text).toBe('旧输出');
     expect(filled.toolResults![1]!.output?.text).toBe('旧的一部分 + 新增');
+  });
+});
+
+describe('流式增量合并', () => {
+  beforeEach(() => {
+    useChatPreferences.getState().setStreamOutput(true);
+  });
+
+  const chat = (messages: ChatMessage[], overrides: Partial<WorkspaceChat> = {}) =>
+    ({
+      sessionId: 's1',
+      projectId: null,
+      messages,
+      running: true,
+      ...overrides,
+    }) as WorkspaceChat;
+
+  it('把正文与思考增量接到末条回复上，未改动的块复用引用', () => {
+    const kept = { type: 'reasoning' as const, text: '想' };
+    const last = assistant('你好', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [kept, { type: 'text', text: '你好' }],
+    });
+    const next = applyStreamGrowth(last, {
+      startedAt: 10,
+      patches: [
+        { index: 0, from: 1, append: '一下' },
+        { index: 1, from: 2, append: '世界' },
+      ],
+      content: { from: 2, append: '世界' },
+    })!;
+    expect(next.content).toBe('你好世界');
+    expect(next.parts![0]).toEqual({ type: 'reasoning', text: '想一下' });
+    expect(next.parts![1]).toEqual({ type: 'text', text: '你好世界' });
+    expect(next.toolResults).toEqual(last.toolResults);
+
+    const untouched = applyStreamGrowth(last, {
+      startedAt: 10,
+      patches: [{ index: 1, from: 2, append: '！' }],
+      content: { from: 2, append: '！' },
+    })!;
+    expect(untouched.parts![0]).toBe(kept);
+  });
+
+  it('基线长度或时间戳对不上返回 null', () => {
+    const last = assistant('你好', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [{ type: 'text', text: '你好' }],
+    });
+    expect(
+      applyStreamGrowth(last, {
+        startedAt: 10,
+        patches: [{ index: 0, from: 1, append: 'x' }],
+        content: { from: 2, append: 'x' },
+      }),
+    ).toBeNull();
+    expect(
+      applyStreamGrowth(last, {
+        startedAt: 11,
+        patches: [{ index: 0, from: 2, append: 'x' }],
+        content: { from: 2, append: 'x' },
+      }),
+    ).toBeNull();
+    expect(
+      applyStreamGrowth(
+        { ...last, finishedAt: 20 },
+        { startedAt: 10, patches: [], content: { from: 2, append: '' } },
+      ),
+    ).toBeNull();
+  });
+
+  it('流式事件把增量合进快照，外壳字段跟着更新', () => {
+    const last = assistant('你好', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [{ type: 'text', text: '你好' }],
+    });
+    const current = chat([last]);
+    const next = applyStreamEvent(current, {
+      sessionId: 's1',
+      kind: 'growth',
+      growth: {
+        startedAt: 10,
+        patches: [{ index: 0, from: 2, append: '世界' }],
+        content: { from: 2, append: '世界' },
+      },
+      activeTool: 'bash',
+      contextUsage: { tokens: 1, contextWindow: 10, percent: 10 },
+    });
+    expect(next.messages.at(-1)!.content).toBe('你好世界');
+    expect(next.activeTool).toBe('bash');
+    expect(next.contextUsage?.tokens).toBe(1);
+  });
+
+  it('增量对不上时保留正文，整包仍按旧逻辑替换末条', () => {
+    const last = assistant('你好', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [{ type: 'text', text: '你好' }],
+    });
+    const current = chat([last]);
+    const stale = applyStreamEvent(current, {
+      sessionId: 's1',
+      kind: 'growth',
+      growth: {
+        startedAt: 10,
+        patches: [{ index: 0, from: 1, append: 'x' }],
+        content: { from: 2, append: '' },
+      },
+    });
+    expect(stale.messages).toBe(current.messages);
+    const fullMessage = assistant('你好呀', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [{ type: 'text', text: '你好呀' }],
+    });
+    const replaced = applyStreamEvent(current, {
+      sessionId: 's1',
+      kind: 'full',
+      message: fullMessage,
+    });
+    expect(replaced.messages.at(-1)!.content).toBe('你好呀');
+  });
+
+  it('关掉流式输出时正文不动，只更新外壳', () => {
+    useChatPreferences.getState().setStreamOutput(false);
+    const last = assistant('你好', {
+      startedAt: 10,
+      finishedAt: undefined,
+      parts: [{ type: 'text', text: '你好' }],
+    });
+    const current = chat([last]);
+    const next = applyStreamEvent(current, {
+      sessionId: 's1',
+      kind: 'full',
+      message: assistant('整段', { startedAt: 10, finishedAt: undefined }),
+      activeTool: 'read',
+    });
+    expect(next.messages).toBe(current.messages);
+    expect(next.activeTool).toBe('read');
+    useChatPreferences.getState().setStreamOutput(true);
   });
 });
 

@@ -1,7 +1,7 @@
 // Pi 消息 → 界面消息的投影：这一段决定用户看到什么，投影错了界面就是错的。
 import { describe, expect, it } from 'vitest';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import type { AgentToolResult } from '../../../shared/api';
+import type { AgentToolResult, ChatMessage } from '../../../shared/api';
 import {
   META_PREFIX,
   META_SUFFIX,
@@ -12,6 +12,7 @@ import {
   STREAM_LONG_CHARS,
   STREAM_SHORT_CHARS,
   streamFrameInterval,
+  streamGrowth,
   toolActivity,
 } from '../session-messages';
 
@@ -170,6 +171,104 @@ describe('消息投影', () => {
         ],
       }),
     ).toBe(STREAM_FRAME_FAST_MS);
+  });
+});
+
+describe('流式增量（相邻帧只发新增文本）', () => {
+  const reply = (content: string, parts: ChatMessage['parts'], extra: Partial<ChatMessage> = {}) =>
+    ({
+      role: 'assistant',
+      content,
+      parts,
+      toolResults: [],
+      startedAt: 10,
+      ...extra,
+    }) as ChatMessage;
+
+  it('正文与思考追加时给出补丁，按 parts 下标定位', () => {
+    const before = reply('你好', [
+      { type: 'reasoning', text: '先想' },
+      { type: 'text', text: '你好' },
+    ]);
+    const after = reply('你好世界', [
+      { type: 'reasoning', text: '先想一下' },
+      { type: 'text', text: '你好世界' },
+    ]);
+    expect(streamGrowth(before, after)).toEqual({
+      startedAt: 10,
+      patches: [
+        { index: 0, from: 2, append: '一下' },
+        { index: 1, from: 2, append: '世界' },
+      ],
+      content: { from: 2, append: '世界' },
+    });
+  });
+
+  it('没有新增内容、结构变化、工具步骤变化都退回整包', () => {
+    const base = reply('答', [{ type: 'text', text: '答' }]);
+    expect(streamGrowth(base, base)).toBeNull();
+    expect(
+      streamGrowth(
+        base,
+        reply('答', [
+          { type: 'text', text: '答' },
+          { type: 'text', text: '二' },
+        ]),
+      ),
+    ).toBeNull();
+    expect(
+      streamGrowth(
+        reply('答', [{ type: 'text', text: '答' }]),
+        reply('回', [{ type: 'text', text: '回' }]),
+      ),
+    ).toBeNull();
+    expect(streamGrowth(base, { ...base, startedAt: 11 })).toBeNull();
+    expect(streamGrowth(base, { ...base, finishedAt: 20 })).toBeNull();
+    const input = {};
+    const tool = (text: string) =>
+      reply('', [
+        {
+          type: 'tools',
+          results: [{ id: 't1', name: 'bash', input, output: { text }, startedAt: 4 }],
+        },
+      ]);
+    expect(streamGrowth(tool('一半'), tool('一半多'))).toBeNull();
+    const withTool = (answer: string) =>
+      reply(answer, [
+        {
+          type: 'tools',
+          results: [{ id: 't1', name: 'bash', input, output: { text: '输出' }, startedAt: 4 }],
+        },
+        { type: 'text', text: answer },
+      ]);
+    expect(streamGrowth(withTool('答'), withTool('答更多'))).toEqual({
+      startedAt: 10,
+      patches: [{ index: 1, from: 1, append: '更多' }],
+      content: { from: 1, append: '更多' },
+    });
+  });
+
+  it('流式投影是工具步骤的快照：liveSteps 原地改写不影响上一帧基线', () => {
+    const messages = [
+      user('跑命令'),
+      assistant([
+        { type: 'toolCall', id: 't1', name: 'bash', arguments: { command: 'x' } },
+        { type: 'text', text: '答' },
+      ]),
+    ] as AgentMessage[];
+    const step: AgentToolResult = {
+      id: 't1',
+      name: 'bash',
+      input: { command: 'x' },
+      output: { text: '一' },
+      startedAt: 4,
+    };
+    const pending = new Map<string, AgentToolResult>([['t1', step]]);
+    const frame1 = projectMessages(messages, pending, true, true, true).at(-1)!;
+    step.output = { text: '一 + 二' };
+    const frame2 = projectMessages(messages, pending, true, true, true).at(-1)!;
+    expect(frame1.toolResults![0]!.output?.text).toBe('一');
+    expect(streamGrowth(frame1, frame2)).toBeNull();
   });
 });
 

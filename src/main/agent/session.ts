@@ -11,6 +11,7 @@ import type { ImageContent, AssistantMessage } from '@earendil-works/pi-ai';
 import type {
   AgentToolResult,
   ChatAskInput,
+  ChatMessage,
   ChatScope,
   ChatSessionSummary,
   CheckpointRestoreView,
@@ -45,6 +46,7 @@ import {
   toolActivity,
   toolOutput,
   streamFrameInterval,
+  streamGrowth,
 } from './session-messages';
 import { COMPACTION_INSTRUCTIONS } from './rules';
 
@@ -117,8 +119,6 @@ import { setWakeupHandler, rememberWakeup, takeWakeup } from './wakeup';
 import { reportWatchResult } from './screen-watch';
 import type { ChatSlashCommand } from '../../shared/chat';
 import type { ApprovalMode } from '../../shared/permissions';
-
-type ChatMessage = WorkspaceChat['messages'][number];
 
 /** sessions 表的一行：模型选择那一段只以类型身份用它，所以导出。 */
 export interface SessionRow {
@@ -459,6 +459,8 @@ export async function listSessionCommands(id: string): Promise<ChatSlashCommand[
 function disposeLive(id: string, entry: Live, reason: 'quit' | 'reload'): Promise<void> {
   entry.unsubscribe();
   live.delete(id);
+  streamed.delete(id);
+  streamTimers.delete(id);
   // 统计缓存按会话 id 存的：会话实例没了就一起扔掉，别让进程活得越久攒得越多。
   statsCache.delete(id);
   releaseExtensionUi(id);
@@ -748,6 +750,10 @@ function publish(id: string) {
 /** 运行中的工具步骤（含 start/update 期间的输入与增量输出），按 toolCallId 索引。 */
 const liveSteps = new Map<string, Map<string, AgentToolResult>>();
 const streamTimers = new Map<string, number>();
+/** 流式增量基线：上一帧推给渲染端的末条回复，以及上次发整包的时刻（毫秒）。 */
+const streamed = new Map<string, { message: ChatMessage; fullAt: number }>();
+/** 每隔这么久强制发一次整包：渲染端漏掉增量帧（关过流式输出、替换过消息）时靠它重新对齐。 */
+const STREAM_FULL_REFRESH_MS = 1_000;
 
 function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
   const steps = liveSteps.get(id) ?? new Map<string, AgentToolResult>();
@@ -825,7 +831,8 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
   }
 }
 
-/** 流式期节流推送末条 assistant 消息（含未完成的流式消息）：33 / 50 / 100ms 三档，按内容长度取。 */
+/** 流式期节流推送末条 assistant 消息（含未完成的流式消息）：33 / 50 / 100ms 三档，按内容长度取。
+ *  能只发新增文本就发增量；结构变了或距上次整包超过 1 秒时发整包兜底。 */
 function stream(id: string, entry: Live) {
   const now = Date.now();
   const streaming = entry.session.state.streamingMessage;
@@ -841,16 +848,33 @@ function stream(id: string, entry: Live) {
     true,
   );
   const last = messages.at(-1);
-  if (last?.role === 'assistant') {
-    // 崩溃时的紧急保存：这段回复在 Pi 落盘前只存在内存里。
-    saveRecovery(id, last.content ?? '');
+  if (last?.role !== 'assistant') return;
+  // 崩溃时的紧急保存：这段回复在 Pi 落盘前只存在内存里。
+  saveRecovery(id, last.content ?? '');
+  const previous = streamed.get(id);
+  const growth =
+    previous && now - previous.fullAt < STREAM_FULL_REFRESH_MS
+      ? streamGrowth(previous.message, last)
+      : null;
+  if (growth && previous) {
+    streamed.set(id, { message: last, fullAt: previous.fullAt });
     send('session:on-stream', {
       sessionId: id,
-      message: last,
+      kind: 'growth',
+      growth,
       activeTool: entry.run?.tool,
       contextUsage: usageOf(entry, entry.model, id),
     });
+    return;
   }
+  streamed.set(id, { message: last, fullAt: now });
+  send('session:on-stream', {
+    sessionId: id,
+    kind: 'full',
+    message: last,
+    activeTool: entry.run?.tool,
+    contextUsage: usageOf(entry, entry.model, id),
+  });
 }
 
 function touch(id: string, entry: Live) {
@@ -1627,6 +1651,7 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
   };
   entry.run = run;
   liveSteps.set(id, new Map());
+  streamed.delete(id);
   // 落盘运行状态：这一轮没跑完就被强杀的话，下次启动据此说清「上一轮中断了」。
   interruptedSessions.delete(id);
   markRunStarted(id);
@@ -1790,6 +1815,7 @@ export async function askSession(id: string, input: ChatAskInput): Promise<Works
       releaseChatAttachments(input.attachments);
       entry.run = undefined;
       liveSteps.delete(id);
+      streamed.delete(id);
       // 这一轮结束了：撤掉落盘的运行状态与紧急保存的草稿。
       markRunFinished(id);
       clearRecovery(id);

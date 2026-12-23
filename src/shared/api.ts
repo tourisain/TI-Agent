@@ -268,7 +268,9 @@ export type {
   SessionApi,
   RunEvent,
   RunStatus,
+  ChatMessage,
   ChatStreamEvent,
+  ChatStreamGrowth,
   MainSessionCommand,
   SessionCommandName,
 } from './session';

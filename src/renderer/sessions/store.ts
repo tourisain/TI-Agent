@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import type { AgentToolOutput, ChatSessionSummary, WorkspaceChat } from '../../shared/api';
+import type {
+  AgentToolOutput,
+  ChatSessionSummary,
+  ChatStreamEvent,
+  ChatStreamGrowth,
+  WorkspaceChat,
+} from '../../shared/api';
 import { useChatPreferences } from '../app/chat-preferences';
 import { useWorkspaceStore } from '../workspace/store';
 import { useWorkbenchLayout } from '../workbench/layout-store';
@@ -173,22 +179,11 @@ export function initSessionsMirror(): void {
   });
   // 流式增量只改末条 assistant 消息：历史消息保持对象身份，memo 化的消息组件
   // 不重渲（全量推送会让整线程每帧重新解析一次 markdown）。
-  window.tiAgent.session.onStream(({ sessionId, message, activeTool, contextUsage }) => {
-    const current = useSessions.getState().chats[sessionId];
+  window.tiAgent.session.onStream((event) => {
+    const current = useSessions.getState().chats[event.sessionId];
     // 无缓存（会话未打开）或非运行态：丢弃增量，等待工具边界/终态的全量推送兜底。
     if (!current?.running) return;
-    const last = current.messages.at(-1);
-    const replaceLast =
-      last?.role === 'assistant' &&
-      last.startedAt === message.startedAt &&
-      last.finishedAt === undefined;
-    // 关掉流式输出时不渲染中间帧（内容在变，每帧都要重解析 markdown）：等终态的全量推送。
-    const messages = !useChatPreferences.getState().streamOutput
-      ? current.messages
-      : replaceLast
-        ? [...current.messages.slice(0, -1), keepToolOutputs(last, message)]
-        : [...current.messages, message];
-    useSessions.getState().putChat(sessionId, { ...current, messages, activeTool, contextUsage });
+    useSessions.getState().putChat(event.sessionId, applyStreamEvent(current, event));
   });
 }
 
@@ -219,6 +214,68 @@ export function keepToolOutputs(previous: ChatMessage | undefined, next: ChatMes
         part.type === 'tools' ? { ...part, results: part.results.map(fill) } : part,
       ),
     }),
+  };
+}
+
+/**
+ * 把一条流式事件合进会话快照：关掉流式输出时只更新外壳（activeTool/contextUsage），正文等终态快照。
+ * growth 对不上基线（漏帧或渲染端换过消息）时保持旧消息不动，主进程约 1 秒内会补发整包。
+ */
+export function applyStreamEvent(current: WorkspaceChat, event: ChatStreamEvent): WorkspaceChat {
+  const { activeTool, contextUsage } = event;
+  const last = current.messages.at(-1);
+  let messages = current.messages;
+  if (useChatPreferences.getState().streamOutput) {
+    if (event.kind === 'growth') {
+      const next =
+        last?.role === 'assistant' &&
+        last.finishedAt === undefined &&
+        last.startedAt === event.growth.startedAt
+          ? applyStreamGrowth(last, event.growth)
+          : null;
+      if (next) messages = [...current.messages.slice(0, -1), next];
+    } else if (
+      last?.role === 'assistant' &&
+      last.finishedAt === undefined &&
+      last.startedAt === event.message.startedAt
+    ) {
+      messages = [...current.messages.slice(0, -1), keepToolOutputs(last, event.message)];
+    } else {
+      messages = [...current.messages, event.message];
+    }
+  }
+  return { ...current, messages, activeTool, contextUsage };
+}
+
+/** 把文本增量合到末条回复上；基线长度或时间戳对不上返回 null（调用方等整包重同步）。 */
+export function applyStreamGrowth(
+  message: ChatMessage,
+  growth: ChatStreamGrowth,
+): ChatMessage | null {
+  if (
+    message.role !== 'assistant' ||
+    message.startedAt !== growth.startedAt ||
+    message.finishedAt !== undefined ||
+    message.content.length !== growth.content.from
+  )
+    return null;
+  const parts = message.parts ?? [];
+  const patches = new Map(growth.patches.map((patch) => [patch.index, patch]));
+  for (const patch of growth.patches) {
+    const part = parts[patch.index];
+    if (!part || part.type === 'tools' || part.text.length !== patch.from) return null;
+  }
+  const nextParts = patches.size
+    ? parts.map((part, index) => {
+        const patch = patches.get(index);
+        if (!patch || part.type === 'tools') return part;
+        return { ...part, text: part.text + patch.append };
+      })
+    : message.parts;
+  return {
+    ...message,
+    content: message.content + growth.content.append,
+    ...(nextParts !== undefined ? { parts: nextParts } : {}),
   };
 }
 
