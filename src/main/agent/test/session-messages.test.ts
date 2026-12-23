@@ -1,16 +1,18 @@
 // Pi 消息 → 界面消息的投影：这一段决定用户看到什么，投影错了界面就是错的。
 import { describe, expect, it } from 'vitest';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
+import type { AgentToolResult } from '../../../shared/api';
 import {
   META_PREFIX,
   META_SUFFIX,
   projectMessages,
   STREAM_FRAME_FAST_MS,
   STREAM_FRAME_SLOW_MS,
+  STREAM_FRAME_TURBO_MS,
   STREAM_LONG_CHARS,
+  STREAM_SHORT_CHARS,
   streamFrameInterval,
   toolActivity,
-  withoutSettledToolOutputs,
 } from '../session-messages';
 
 const user = (text: string, timestamp = 1) =>
@@ -96,32 +98,65 @@ describe('消息投影', () => {
     expect(out[1]!.finishedAt).toBeUndefined();
   });
 
-  it('流式帧不带已结束工具的 output（文本与图片都在内），运行中的步骤照带', () => {
+  it('流式帧的投影不复制已结束工具的 output（文本与图片），运行中的步骤照带；全量投影照旧带', () => {
+    const messages = [
+      user('读文件'),
+      assistant([
+        { type: 'toolCall', id: 't1', name: 'screenshot', arguments: {} },
+        { type: 'toolCall', id: 't2', name: 'bash', arguments: { command: 'x' } },
+      ]),
+      {
+        role: 'toolResult',
+        toolCallId: 't1',
+        content: [{ type: 'text', text: '很长的输出' }],
+        timestamp: 5,
+        isError: false,
+      },
+    ] as AgentMessage[];
     const done = {
       id: 't1',
       name: 'screenshot',
       input: {},
-      output: { text: '长输出', image: { mimeType: 'image/png', data: 'AAA' } },
+      output: { text: '很长的输出', image: { mimeType: 'image/png', data: 'AAA' } },
+      startedAt: 4,
       finishedAt: 5,
     };
-    const running = { id: 't2', name: 'bash', input: {}, output: { text: '一半' } };
-    const message = {
-      role: 'assistant',
-      content: '',
-      parts: [{ type: 'tools', results: [done, running] }],
-      toolResults: [done, running],
-    } as never;
-    const light = withoutSettledToolOutputs(message);
-    expect(light.toolResults![0]!.output).toBeUndefined();
-    expect(light.toolResults![1]!.output?.text).toBe('一半');
-    expect(light.parts![0]!.type === 'tools' && light.parts![0]!.results[0]!.output).toBeFalsy();
+    const running = {
+      id: 't2',
+      name: 'bash',
+      input: { command: 'x' },
+      output: { text: '一半' },
+      startedAt: 4,
+    };
+    const pending = new Map<string, AgentToolResult>([
+      ['t1', done],
+      ['t2', running],
+    ]);
+    const [light] = projectMessages(messages, pending, true, true, true).filter(
+      (message) => message.role === 'assistant',
+    );
+    const lightSteps = light!.toolResults!;
+    expect(lightSteps.find((step) => step.id === 't1')!.output).toBeUndefined();
+    expect(lightSteps.find((step) => step.id === 't1')!.finishedAt).toBe(5);
+    expect(lightSteps.find((step) => step.id === 't2')!.output?.text).toBe('一半');
+    // 原对象不被改写：全量快照仍拿得到完整输出。
+    expect(done.output.image.data).toBe('AAA');
+    const [full] = projectMessages(messages, pending).filter(
+      (message) => message.role === 'assistant',
+    );
+    expect(full!.toolResults!.find((step) => step.id === 't1')!.output?.text).toBe('很长的输出');
   });
 
-  it('流式帧间隔：短内容快、长内容慢，思考字符也算', () => {
-    expect(streamFrameInterval(undefined)).toBe(STREAM_FRAME_FAST_MS);
+  it('流式帧间隔：短内容 33ms、中等 50ms、长内容 100ms，思考字符也算长度', () => {
+    expect(streamFrameInterval(undefined)).toBe(STREAM_FRAME_TURBO_MS);
     expect(streamFrameInterval({ content: [{ type: 'text', text: 'x'.repeat(100) }] })).toBe(
-      STREAM_FRAME_FAST_MS,
+      STREAM_FRAME_TURBO_MS,
     );
+    expect(
+      streamFrameInterval({
+        content: [{ type: 'text', text: 'x'.repeat(STREAM_SHORT_CHARS + 1) }],
+      }),
+    ).toBe(STREAM_FRAME_FAST_MS);
     expect(
       streamFrameInterval({
         content: [{ type: 'thinking', thinking: '想'.repeat(STREAM_LONG_CHARS + 1) }],

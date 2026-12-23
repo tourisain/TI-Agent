@@ -15,7 +15,13 @@ vi.mock('../workspace/store', () => ({
   useWorkspaceStore: { getState: () => ({ refresh: refreshMock }) },
 }));
 
-import { initSessionsMirror, keepToolOutputs, sameMessage, useSessions } from './store';
+import {
+  chatChromeFields,
+  initSessionsMirror,
+  keepToolOutputs,
+  sameMessage,
+  useSessions,
+} from './store';
 import { useChatPreferences } from '../app/chat-preferences';
 
 type ChatMessage = WorkspaceChat['messages'][number];
@@ -77,6 +83,51 @@ describe('消息身份复用', () => {
     const messages = useSessions.getState().chats['s1']!.messages;
     expect(messages[0]).toBe(before);
     expect(messages[1]!.content).toBe('第二条');
+  });
+});
+
+describe('会话外壳字段（流式帧不带动整页与输入区重渲）', () => {
+  const fixture = (overrides: Partial<WorkspaceChat> = {}) =>
+    ({
+      sessionId: 's1',
+      projectId: null,
+      cwd: null,
+      configured: true,
+      providerId: null,
+      providerName: null,
+      model: 'm',
+      modelUnavailable: false,
+      effortLevels: [],
+      effort: null,
+      approvalMode: 'auto',
+      messages: [assistant('答')],
+      ...overrides,
+    }) as WorkspaceChat;
+
+  it('只改末条消息正文时外壳一致', () => {
+    expect(chatChromeFields(fixture())).toEqual(
+      chatChromeFields(fixture({ messages: [assistant('答得更长一些')] })),
+    );
+  });
+
+  it('消息条数、运行状态、工具与用量变化都算不同', () => {
+    const base = chatChromeFields(fixture());
+    expect(
+      chatChromeFields(fixture({ messages: [assistant('答'), assistant('再答')] })),
+    ).not.toEqual(base);
+    expect(chatChromeFields(fixture({ running: true }))).not.toEqual(base);
+    expect(chatChromeFields(fixture({ activeTool: 'bash' }))).not.toEqual(base);
+    expect(
+      chatChromeFields(
+        fixture({
+          contextUsage: {
+            tokens: 10,
+            contextWindow: 100,
+            percent: 10,
+          },
+        }),
+      ),
+    ).not.toEqual(base);
   });
 });
 

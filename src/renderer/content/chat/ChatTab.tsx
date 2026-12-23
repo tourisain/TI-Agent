@@ -127,6 +127,33 @@ function ChatComposerArea({
   );
 }
 
+/**
+ * 流式消息单独订阅完整会话快照：每帧（50ms）只重渲这里与末条回复。
+ * 聊天页其余部分经 useChatChrome 订阅外壳字段，输入区与对话列表不跟着动。
+ */
+const LiveChatThread = memo(function LiveChatThread({
+  sessionId,
+  onEditLast,
+  onOpenSource,
+  onSaveNote,
+}: {
+  sessionId: string;
+  onEditLast?: (text: string, comments?: ChatComment[]) => void;
+  onOpenSource?: (key: string) => void;
+  onSaveNote?: (text: string) => void;
+}) {
+  const chat = useSessions((state) => state.chats[sessionId] ?? null);
+  if (!chat) return null;
+  return (
+    <ChatThread
+      chat={chat}
+      onEditLast={onEditLast}
+      onOpenSource={onOpenSource}
+      onSaveNote={onSaveNote}
+    />
+  );
+});
+
 const noReferences: ChatReference[] = [];
 const noComments: ChatComment[] = [];
 /** @ 候选：会话快照就位前（projectId/cwd 未知）不列候选，避免列出别的项目的文件。 */
@@ -243,8 +270,8 @@ const ChatSessionView = memo(function ChatSessionView({
         </div>
       )}
       {conversation ? (
-        <ChatThread
-          chat={chat}
+        <LiveChatThread
+          sessionId={active}
           onEditLast={editLast}
           onOpenSource={onOpenSource}
           onSaveNote={onSaveNote}

@@ -45,7 +45,6 @@ import {
   toolActivity,
   toolOutput,
   streamFrameInterval,
-  withoutSettledToolOutputs,
 } from './session-messages';
 import { COMPACTION_INSTRUCTIONS } from './rules';
 
@@ -826,7 +825,7 @@ function onEvent(id: string, entry: Live, event: AgentSessionEvent) {
   }
 }
 
-/** 流式期节流推送末条 assistant 消息（含未完成的流式消息）：短回复 50ms 一帧，长回复 100ms。 */
+/** 流式期节流推送末条 assistant 消息（含未完成的流式消息）：33 / 50 / 100ms 三档，按内容长度取。 */
 function stream(id: string, entry: Live) {
   const now = Date.now();
   const streaming = entry.session.state.streamingMessage;
@@ -838,6 +837,8 @@ function stream(id: string, entry: Live) {
     true,
     // 只要最后一轮：这一帧只推末条回复，全量投影在长会话里纯属浪费。
     true,
+    // 已结束工具步骤的 output 不复制也不重传：渲染端从上一份消息回填。
+    true,
   );
   const last = messages.at(-1);
   if (last?.role === 'assistant') {
@@ -845,7 +846,7 @@ function stream(id: string, entry: Live) {
     saveRecovery(id, last.content ?? '');
     send('session:on-stream', {
       sessionId: id,
-      message: withoutSettledToolOutputs(last),
+      message: last,
       activeTool: entry.run?.tool,
       contextUsage: usageOf(entry, entry.model, id),
     });

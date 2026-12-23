@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css';
 
-import { memo, type ComponentProps } from 'react';
+import { memo, useMemo, type ComponentProps } from 'react';
 import ayuDark from '@shikijs/themes/ayu-dark';
 import { createCodePlugin } from '@streamdown/code';
 import { createMathPlugin } from '@streamdown/math';
@@ -145,7 +145,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   ...props
 }: ComponentProps<typeof Streamdown>) {
   // 订阅语言：切语言时整棵树重渲染，代码块上的译文（复制、全屏）也得跟着换。
-  useLocaleStore((state) => state.locale);
+  const locale = useLocaleStore((state) => state.locale);
+  // 译文表随语言切换才重建：流式帧每秒二十帧，不必每帧重新拼一份再让 Streamdown 逐次比较。
+  const translations = useMemo(() => {
+    void locale;
+    return chatTranslations();
+  }, [locale]);
   return (
     <Streamdown
       caret="block"
@@ -158,7 +163,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       mode={mode}
       plugins={chatStreamdownPlugins}
       skipHtml
-      translations={chatTranslations()}
+      translations={translations}
       {...props}
     >
       {children}

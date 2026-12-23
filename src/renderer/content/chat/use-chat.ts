@@ -16,7 +16,7 @@ import {
   stripChatImageTokens,
 } from '../../../shared/chat-input';
 import { errorTitle, showToast } from '../../app/toasts';
-import { useSessions } from '../../sessions/store';
+import { useChatChrome, useSessions } from '../../sessions/store';
 import { runBadge, useRuns } from '../../sessions/runs';
 import { errorText } from '../../workspace/store';
 import {
@@ -70,7 +70,8 @@ export function useChat(
   referenceSource?: ReferenceSource,
   onNewChat?: () => void,
 ) {
-  const chat = useSessions((state) => state.chats[sessionId] ?? null);
+  // 只订阅会话外壳：流式帧（每 50ms 改末条正文）不再带动输入区与整页重渲。
+  const chat = useChatChrome(sessionId);
   const [attachments, setAttachments] = useState<ChatMediaView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

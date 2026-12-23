@@ -47,13 +47,22 @@ export function toolOutput(result: {
   };
 }
 
-/** running：会话正在执行时末条回复不写 finishedAt（renderer 据此合并流式增量）。 */
+/** running：会话正在执行时末条回复不写 finishedAt（renderer 据此合并流式增量）。
+ *  omitSettledToolOutputs：流式帧只带还会变的内容 —— 不复制已结束工具步骤的 output（大段文本与图片），
+ *  渲染端按步骤 id 从上一份消息回填（见 renderer sessions/store.ts）。 */
 export function projectMessages(
   messages: AgentMessage[],
   pending?: Map<string, AgentToolResult>,
   running = false,
   tailOnly = false,
+  omitSettledToolOutputs = false,
 ): ChatMessage[] {
+  const settle = (step: AgentToolResult): AgentToolResult => {
+    if (!omitSettledToolOutputs || step.finishedAt === undefined || step.output === undefined)
+      return step;
+    const { output: _output, ...rest } = step;
+    return rest;
+  };
   const out: ChatMessage[] = [];
   let reply: ChatMessage | null = null;
   let lastUserAt = 0;
@@ -95,11 +104,13 @@ export function projectMessages(
         else if (block.type === 'text' && block.text)
           reply.parts!.push({ type: 'text', text: block.text });
         else if (block.type === 'toolCall') {
-          const step: AgentToolResult = pending?.get(block.id) ?? {
-            id: block.id,
-            name: block.name,
-            input: block.arguments,
-          };
+          const step = settle(
+            pending?.get(block.id) ?? {
+              id: block.id,
+              name: block.name,
+              input: block.arguments,
+            },
+          );
           results.set(block.id, step);
           const last = reply.parts!.at(-1);
           if (last?.type === 'tools') last.results.push(step);
@@ -121,7 +132,9 @@ export function projectMessages(
     } else if (message.role === 'toolResult') {
       const step = results.get(message.toolCallId);
       if (step) {
-        step.output = { ...toolOutput(message), ...(message.isError ? { isError: true } : {}) };
+        // 流式帧不复制工具输出：已结束步骤的 output 由渲染端从上一份消息回填。
+        if (!omitSettledToolOutputs)
+          step.output = { ...toolOutput(message), ...(message.isError ? { isError: true } : {}) };
         step.finishedAt = message.timestamp;
       }
     } else if (message.role === 'custom') {
@@ -179,36 +192,17 @@ export function lastAssistantText(messages: AgentMessage[]): string {
   return '';
 }
 
-/**
- * 流式增量不带已结束工具步骤的 output：输出（大段文本与图片 base64）只会在运行中变化，
- * 结束后的那一份已随全量快照到过渲染端，每帧重传会让 IPC 包随步骤体积线性膨胀。
- * 渲染端按步骤 id 从上一份消息回填（见 renderer sessions/store.ts）。
- */
-export function withoutSettledToolOutputs(message: ChatMessage): ChatMessage {
-  const strip = (step: AgentToolResult): AgentToolResult => {
-    if (step.finishedAt === undefined || step.output === undefined) return step;
-    const { output: _output, ...rest } = step;
-    return rest;
-  };
-  const parts = message.parts?.map((part) =>
-    part.type === 'tools' ? { ...part, results: part.results.map(strip) } : part,
-  );
-  return {
-    ...message,
-    ...(message.toolResults && { toolResults: message.toolResults.map(strip) }),
-    ...(parts && { parts }),
-  };
-}
-
-/** 流式帧的节奏：短回复 50ms（每秒 20 帧，token 出现更跟手），长回复回到 100ms 给 Markdown 重排留预算。 */
+/** 流式帧的节奏：短回复 33ms（每秒 30 帧，token 出现最跟手），中等 50ms，长回复 100ms 给 Markdown 重排留预算。 */
+export const STREAM_FRAME_TURBO_MS = 33;
 export const STREAM_FRAME_FAST_MS = 50;
 export const STREAM_FRAME_SLOW_MS = 100;
+export const STREAM_SHORT_CHARS = 3_000;
 export const STREAM_LONG_CHARS = 12_000;
 
 /** 按当前流式内容（正文 + 思考）的字符数选帧间隔。 */
 export function streamFrameInterval(streaming: unknown): number {
   const blocks = (streaming as { content?: unknown } | undefined)?.content;
-  if (!Array.isArray(blocks)) return STREAM_FRAME_FAST_MS;
+  if (!Array.isArray(blocks)) return STREAM_FRAME_TURBO_MS;
   let chars = 0;
   for (const block of blocks) {
     const item = block as { type?: string; text?: unknown; thinking?: unknown };
@@ -217,7 +211,7 @@ export function streamFrameInterval(streaming: unknown): number {
       chars += item.thinking.length;
     if (chars > STREAM_LONG_CHARS) return STREAM_FRAME_SLOW_MS;
   }
-  return STREAM_FRAME_FAST_MS;
+  return chars > STREAM_SHORT_CHARS ? STREAM_FRAME_FAST_MS : STREAM_FRAME_TURBO_MS;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import type { AgentToolOutput, ChatSessionSummary, WorkspaceChat } from '../../shared/api';
 import { useChatPreferences } from '../app/chat-preferences';
 import { useWorkspaceStore } from '../workspace/store';
@@ -83,6 +84,45 @@ export function sameMessage(previous: ChatMessage | undefined, next: ChatMessage
   return true;
 }
 
+/**
+ * 会话外壳字段（不含消息正文）：流式帧只改末条消息正文，外壳没变就不该带动整页与输入区重渲。
+ * 消息条数变化（新消息、工具结果、压缩摘要）算结构变化；正文由 ChatThread 自己订阅完整快照。
+ */
+export function chatChromeFields(chat: WorkspaceChat): Record<string, unknown> {
+  return {
+    sessionId: chat.sessionId,
+    projectId: chat.projectId,
+    cwd: chat.cwd,
+    projectTrust: chat.projectTrust ? JSON.stringify(chat.projectTrust) : '',
+    running: chat.running ?? false,
+    activeTool: chat.activeTool ?? '',
+    compacting: chat.compacting ?? false,
+    compactionProgress: chat.compactionProgress ? JSON.stringify(chat.compactionProgress) : '',
+    configured: chat.configured,
+    providerId: chat.providerId,
+    providerName: chat.providerName,
+    auto: chat.auto ?? false,
+    approvalMode: chat.approvalMode,
+    model: chat.model,
+    modelUnavailable: chat.modelUnavailable,
+    effortLevels: chat.effortLevels.join('\u0000'),
+    effort: chat.effort ?? '',
+    contextUsage: chat.contextUsage ? JSON.stringify(chat.contextUsage) : '',
+    messageCount: chat.messages.length,
+  };
+}
+
+/** 订阅会话外壳：只在 chatChromeFields 变化时重渲调用方；读当前完整快照（正文可能新一点，无害）。 */
+export function useChatChrome(sessionId: string): WorkspaceChat | null {
+  useSessions(
+    useShallow((state) => {
+      const chat = state.chats[sessionId];
+      return chat ? chatChromeFields(chat) : null;
+    }),
+  );
+  return useSessions.getState().chats[sessionId] ?? null;
+}
+
 /** 面板搜索直查（session:list 带查询词）：查询态属于调用方，结果不进镜像。 */
 export function querySessions(
   projectId: string | null,
@@ -155,7 +195,7 @@ export function initSessionsMirror(): void {
 type ToolStep = NonNullable<ChatMessage['toolResults']>[number];
 
 /**
- * 流式帧不带已结束工具步骤的 output（见 ChatStreamEvent 与 withoutSettledToolOutputs）：
+ * 流式帧不带已结束工具步骤的 output（见 ChatStreamEvent 与 projectMessages 的 omitSettledToolOutputs）：
  * 替换末条消息时按步骤 id 从旧消息回填，界面不丢输出、也不每帧重传大段文本与图片 base64。
  */
 export function keepToolOutputs(previous: ChatMessage | undefined, next: ChatMessage): ChatMessage {
