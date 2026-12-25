@@ -2,78 +2,77 @@
 
 <div align="center">
 
-![TI Agent](docs/images/banner.png)
+![TI Agent banner](docs/images/banner.png)
 
-**A local-first desktop AI agent and study workbench for students**
+**A local-first desktop AI agent and workspace**
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-2F6FEB?style=flat-square)](LICENSE)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](#download-and-install)
-[![Website](https://img.shields.io/badge/Website-tiagent.net-1F2328?style=flat-square&logo=googlechrome&logoColor=white)](https://tiagent.net)
-[![Issues](https://img.shields.io/github/issues/tourisain/TI-Agent?style=flat-square)](https://github.com/tourisain/TI-Agent/issues)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](CONTRIBUTING.md)
+[![CI](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tourisain/TI-Agent?style=flat-square)](https://github.com/tourisain/TI-Agent/releases)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3b82f6?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](#download-and-install)
+[![Website](https://img.shields.io/badge/website-tiagent.net-38bdf8?style=flat-square)](https://tiagent.net)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=flat-square)](CONTRIBUTING.md)
 
 [简体中文](README.md) | **English**
 
-_The world keeps changing. TI Agent stays with you._
-
 </div>
 
----
+## Overview
 
-> [!IMPORTANT]
-> By downloading, installing, or using TI Agent, you acknowledge that you have read and agree to the [Terms of Use](docs/terms.md) and [Privacy Policy](docs/privacy.md).
-> If you disagree with parts of them, you can skip the corresponding service configuration and credentials and keep using the remaining features. If you disagree with all of them, please stop using the software and uninstall it.
->
-> Demo and downloads: [tiagent.net](https://tiagent.net).
+TI Agent is a local-first desktop AI agent and workspace for study, coding, and everyday knowledge work. It brings chat, code editing, a terminal, files, and study tasks into one desktop app, with data and credentials stored on your machine by default.
 
-TI Agent is a local-first desktop agent workbench.
+- **Local-first**: SQLite, session logs, workspace files, and encrypted credentials stay on your device; no account system, remote database, or usage analytics.
+- **Model freedom**: connect any OpenAI-compatible service, or local inference servers such as Ollama, llama.cpp, vLLM, and LM Studio.
+- **Coding and extensibility**: built on the Pi Agent runtime with planning, subagents, checkpoints, code search, Skills, MCP, and Pi Packages.
+- **Open source**: licensed under GPL-3.0-or-later; contributions are welcome.
 
-Its core is built on Pi, and all capabilities run locally. Credentials are encrypted with the system keychain and stored on your machine; all other data stays local and is not uploaded to any server.
+> [!NOTE]
+> By downloading, installing, or using TI Agent, you acknowledge that you have read and agree to the [Terms of Use](docs/terms.md) and [Privacy Policy](docs/privacy.md). Official downloads and updates are available at [tiagent.net](https://tiagent.net).
 
-![Features](docs/images/features.png)
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Preview](#preview)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
 ## Features
 
-**Every sidebar entry can be hidden in Settings › General › Navigation.**
+![Feature overview](docs/images/features.png)
 
-### Local information management
+- **Agent core**: Pi Coding Agent runtime with planning, subagents, checkpoints, project memory, code search, and semantic recall; 256K / 512K context budgets.
+- **Model access**: multiple providers, manual / local-first / cloud-first routing with automatic fallback, offline mode, thinking levels, and prompt caching.
+- **Extensibility**: built-in and third-party Skills, MCP client and local MCP server, Pi Packages, and security scanning before loading.
+- **Workbench**: tabs and split panes, Markdown notes, arbitrary text file editing, multi-format previews, and a built-in terminal (Git Bash / SSH).
+- **Remote projects**: register remote directories over SSH; a helper runtime maintains a stable channel while file operations, commands, and directory changes sync in real time.
+- **Study and productivity**: timetable import, calendar, TODO, global search, scheduled tasks, notification center, and Obsidian vaults.
+- **Multimodal input**: voice input with local transcription, region screenshots with annotation, live screen view, built-in browser, and migration from other agents.
+- **Security and privacy**: OS keychain encryption, four permission tiers, execution audit and rollback, network boundaries, and a never-touch list.
 
-- **Timetable & calendar**: paste timetable text or select a screenshot to generate a timetable (model recognition when a model is configured, local rule parser otherwise); the month view supports drag-to-create events and two-way sync with TODOs
-- **Global search**: search across projects, sessions, notes, and settings
-- **TODO**: completion reminders and calendar sync, with month and list views
+See [Features](docs/FEATURES.md) for the full feature list and settings paths (documentation is primarily in Chinese).
 
-### Agent capabilities
+## Preview
 
-TI Agent is a general-purpose agent with extra focus on coding. It can import third-party skills and connect to MCP servers. Built-in campus skills expose timetable and course-material context.
+![Workbench preview](docs/images/workbench.png)
 
-- Custom `web_search` providers (DeepSeek, Brave, Google, or a custom endpoint; off by default, bring your own API key) and a free `web_fetch` tool (on by default, limited to public HTTP/HTTPS ports 80/443; private and loopback addresses are rejected).
-- Connect directly to **local inference services** (llama.cpp llama-server, Ollama, vLLM, LM Studio) by pointing the API base URL at `127.0.0.1`, with no API key. Model routing policies (manual / local-first / cloud-first) automatically fall back to the next healthy endpoint and tell you when they switch.
-- Local voice input: configure a transcription endpoint (whisper-server or any OpenAI-compatible transcription service) in Settings › General › Voice and your recordings are transcribed on your own machine.
-- Optional semantic code search via a local embedding endpoint configured in Settings › Model providers.
-- Expose TI Agent to other local agents: enable "Offer local MCP server" in Settings › MCP Server (localhost only, token required, off by default).
-- Offline mode (Settings › General): the agent only uses local inference; web search, web fetch, browser automation, and update checks are disabled.
-- Resource visibility (Settings › General › Local resources) and bounded caches/backups.
-- Evaluation datasets can be generated from your own commit history with `pnpm eval:history` / `pnpm eval:history:run`.
-- Long sessions: stale tool results are replaced by placeholders with recovery hints; the session log itself is untouched.
-- Security scan for third-party skills and MCP servers before loading; prompt injection, download-and-execute, and local-secret exfiltration attempts are blocked with a visible reason.
-- Hard boundaries for file and command tools: browser credentials, the Windows Credential Store, and TI Agent's own model keys are never accessible (except in unrestricted mode); protocol-less network targets such as `ping 169.254.169.254` are still classified as public addresses.
-- Prompt caching for endpoints that accept Anthropic-style `cache_control` (off by default).
-- Pi Packages ecosystem compatibility: install extensions, skills, and prompt templates from npm, git, or local directories. Extensions run with the same privileges as TI Agent — only install trusted packages.
-- **Remote projects**: register a directory on a remote server over SSH. TI Agent uploads a small helper runtime to keep a stable channel, executes file operations and commands on the server, syncs directory changes into the file tree, and supports in-app preview and download.
-
-### Workbench
-
-- **Markdown notes**: instant rendering and editing of `.md` files, including math and Mermaid diagrams
-- **File editing**: any text file can be opened and edited (including `.env`, `Makefile`, extensionless logs), detected by content rather than extension; files over 1 MB are read-only preview
-- **Built-in terminal**: open a terminal inside the app (Git Bash, or SSH for remote projects) starting in the project directory
+> UI illustration; the actual interface may differ in the latest release.
 
 ## Architecture
 
 ![Architecture](docs/images/architecture.svg)
 
-- **Layered locally**: the React renderer talks to the main process only through the limited API exposed by preload; the main process owns files, SQLite, model providers, tool execution, remote projects, and updates.
-- **Data stays local**: database, session JSONL, workspace files, and credentials encrypted with the system keychain all live on the user's device.
-- **Explicit network boundaries**: model services, search services, campus services, SSH hosts, and the update/notification service (tiagent.net) are contacted only when the corresponding feature is used. The app contains no usage analytics or crash reporting.
+- **Local layers**: the React renderer only talks to the main process through the limited API exposed by preload; the main process owns the agent runtime, tool execution, database, workspace, and remote projects.
+- **Data stays local**: SQLite, session JSONL, workspace files, and credentials encrypted with the OS keychain stay on the user's device.
+- **Explicit network boundaries**: model services, web capabilities, SSH hosts, and the update/notification service are contacted only when the corresponding feature is used; no telemetry.
+
+See [Architecture](docs/ARCHITECTURE.md) for details (Chinese).
 
 ## Tech stack
 
@@ -82,32 +81,34 @@ TI Agent is a general-purpose agent with extra focus on coding. It can import th
 ![TypeScript](https://img.shields.io/badge/TypeScript-v7-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=1F2328)
 ![Vite](https://img.shields.io/badge/Vite-v8-646CFF?style=for-the-badge&logo=vite&logoColor=white&labelColor=1F2328)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white&labelColor=1F2328)
-![Pi](https://img.shields.io/badge/Pi-v1.1-1E293B?style=for-the-badge&logoColor=white&labelColor=1F2328)
+![Pi](https://img.shields.io/badge/Pi-v1.10-1E293B?style=for-the-badge&logoColor=white&labelColor=1F2328)
 ![Go](https://img.shields.io/badge/Go-v1.22-00ADD8?style=for-the-badge&logo=go&logoColor=white&labelColor=1F2328)
 
-## Download and install
+## Getting started
 
-Download the Windows installer from [tiagent.net](https://tiagent.net). TI Agent supports in-app updates. The installer is currently unsigned, so Windows SmartScreen may warn you; choose "More info → Run anyway" and make sure you downloaded it from the official website.
+### Download and install
 
-## Development
+Download the Windows installer from [tiagent.net](https://tiagent.net); in-app updates are supported. The installer is currently unsigned, so Windows SmartScreen may warn you. Choose "More info → Run anyway" and make sure the file comes from the official website.
 
-Use the Node.js version in [`.node-version`](.node-version) and the pnpm version declared in [`package.json`](package.json) `packageManager` (see `engines` for the supported range; on Windows you can run `. ./scripts/use-local-tools.ps1` to use the pinned versions vendored in the repository):
+### Run from source
+
+Requires Windows 10/11 x64, Git Bash, Node.js from [`.node-version`](.node-version), and pnpm from [`package.json`](package.json) `packageManager`. On Windows, run `. ./scripts/use-local-tools.ps1` to use the versions vendored in the repository:
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-| Command             | Purpose                                                                |
-| ------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`          | Start the dev server and window, watching main/preload changes         |
-| `pnpm build`        | Typecheck and build main/preload/worker/renderer for production        |
-| `pnpm test`         | Vitest unit tests                                                      |
-| `pnpm check`        | Format, lint, i18n, build, and test checks                             |
-| `pnpm smoke`        | Electron smoke test for SQLite, React rendering, and preload isolation |
-| `pnpm package:dist` | Build the Windows installer                                            |
+| Command             | Purpose                                                          |
+| ------------------- | ---------------------------------------------------------------- |
+| `pnpm dev`          | Start the dev server and window, watching main/preload changes   |
+| `pnpm build`        | Typecheck and build main/preload/worker/renderer entries         |
+| `pnpm test`         | Vitest unit tests                                                |
+| `pnpm check`        | Format, lint, i18n, build, and tests                             |
+| `pnpm smoke`        | Electron smoke test for SQLite, rendering, and preload isolation |
+| `pnpm package:dist` | Build the Windows installer                                      |
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for environment setup, smoke tests, code conventions, and release procedures. Most project documentation is written in Chinese.
+See [Development](docs/DEVELOPMENT.md) for environment setup, conventions, and release procedures (Chinese).
 
 ## Project structure
 
@@ -118,44 +119,44 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for environment setup, smoke test
 | `src/renderer/`              | React 19 renderer UI                                                                       |
 | `src/shared/`                | Shared types, utilities, and localization strings                                          |
 | `helper/`                    | Remote project helper runtime (Go)                                                         |
-| `vendor/`                    | Bundled third-party components and their license texts                                     |
+| `vendor/`                    | Bundled third-party components and license texts                                           |
 | `scripts/`                   | Development, build, packaging, and release scripts                                         |
-| `assets/`, `build/`, `docs/` | Icons/fonts, installer resources, documentation and introduction images                    |
+| `assets/`, `build/`, `docs/` | Icons and fonts, installer resources, documentation and images                             |
 | `sandbox-launcher/`, `eval/` | Sandbox launcher and evaluation code                                                       |
-
-## Contributing
-
-Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before contributing. For security issues, do not open a public issue — use [GitHub Security Advisories](https://github.com/tourisain/TI-Agent/security/advisories/new) or email `tourisain@163.com`.
 
 ## Documentation
 
-| Document                                    | Contents                                            | Audience            |
-| ------------------------------------------- | --------------------------------------------------- | ------------------- |
-| [PRODUCT.md](docs/PRODUCT.md)               | Positioning, feature map, permission model, roadmap | Users, contributors |
-| [DEVELOPMENT.md](docs/DEVELOPMENT.md)       | Architecture, subsystem conventions, build/release  | Contributors        |
-| [terms.md](docs/terms.md)                   | Terms of use                                        | Users               |
-| [privacy.md](docs/privacy.md)               | Where data lives and what leaves the device         | Users               |
-| [CHANGELOG.md](CHANGELOG.md)                | Release notes by version                            | Developers          |
-| [what-we-not-do.md](docs/what-we-not-do.md) | Explicit non-goals                                  | Developers          |
-| [update-publish.md](docs/update-publish.md) | Update artifacts and publishing steps               | Developers          |
-| [SECURITY.md](SECURITY.md)                  | Vulnerability reporting and security boundaries     | Users, contributors |
-| [CONTRIBUTING.md](CONTRIBUTING.md)          | How to contribute                                   | Contributors        |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)    | Community guidelines                                | Everyone            |
+Full documentation index: [docs/README.md](docs/README.md) (primarily in Chinese).
 
-## Author
+| Document                                                                      | Contents                                            |
+| ----------------------------------------------------------------------------- | --------------------------------------------------- |
+| [PRODUCT.md](docs/PRODUCT.md)                                                 | Positioning, feature map, permission model, roadmap |
+| [FEATURES.md](docs/FEATURES.md)                                               | Complete feature list and settings paths            |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md)                                       | Layers, agent runtime, and data boundaries          |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md)                                         | Development conventions, build and release          |
+| [terms.md](docs/terms.md) · [privacy.md](docs/privacy.md)                     | Terms of use and privacy policy                     |
+| [CHANGELOG.md](CHANGELOG.md)                                                  | Release notes by version                            |
+| [update-publish.md](docs/update-publish.md)                                   | Update artifacts and publishing steps               |
+| [what-we-not-do.md](docs/what-we-not-do.md)                                   | Explicit non-goals                                  |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Contributing and community guidelines               |
+| [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md)                         | Vulnerability reporting and support                 |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)                              | Upstream projects, bundled components, and licenses |
 
-| Role       | Contact           |
-| ---------- | ----------------- |
-| Maintainer | tourisain@163.com |
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) first, and search existing issues before opening a new one. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## Security
+
+Please do not disclose security vulnerabilities in public issues, discussions, or pull requests. Report them privately through [GitHub Security Advisories](https://github.com/tourisain/TI-Agent/security/advisories/new) or email `tourisain@163.com`. See [SECURITY.md](SECURITY.md) for details.
 
 ## License
 
-This project is licensed under [GPL-3.0-or-later](LICENSE), Copyright (C) 2026 tourisain. You may use, study, modify, and distribute this software under that license; distributions of the software or derivative works must retain copyright and license notices, provide corresponding source code, and use the same license. See [LICENSE](LICENSE) for the full text.
+Licensed under [GPL-3.0-or-later](LICENSE), Copyright (C) 2026 tourisain. You may use, study, modify, and distribute this software under that license; distributions must retain copyright and license notices, provide corresponding source code, and use the same license.
 
-Third-party components bundled with the app (OpenSSH, ripgrep, fd, KaTeX, Apache ECharts, Monaco Editor, PDF.js, etc.) remain under their own licenses, whose texts are included with distribution.
+Third-party components and early upstream attribution are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 
-- [Pi Coding Agent](https://github.com/badlogic/pi-mono) (`@earendil-works/pi-*`): the agent core
-- [Dela](https://github.com/Chang-Yo/Dela) (ChangYo, GPL-3.0): the early open-source foundation of TI Agent
-- All bundled open-source components and their authors, and community contributors
+- [Pi Coding Agent](https://github.com/badlogic/pi-mono) (`@earendil-works/pi-*`, MIT): the agent runtime core.
+- All bundled open-source components, dependencies, their authors, and community contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full attribution and licenses.

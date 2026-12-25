@@ -3,7 +3,7 @@
   "productName": "TI Agent",
   "version": "2.78.13",
   "private": true,
-  "description": "TI Agent — a local-first desktop agent workspace",
+  "description": "TI Agent — a local-first desktop AI agent and workspace",
   "author": "tourisain <tourisain@163.com>",
   "license": "GPL-3.0-or-later",
   "homepage": "https://tiagent.net",

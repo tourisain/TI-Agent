@@ -1,84 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
   <title id="title">TI Agent 架构与数据边界</title>
-  <desc id="desc">本地优先的桌面架构：界面层、preload 隔离桥、主进程与本地数据均在本机；第三方模型服务、校园服务、远程主机与更新服务仅在用户触发时访问。</desc>
+  <desc id="desc">TI Agent 本地优先桌面架构：React 渲染层、preload 隔离桥、Electron 主进程中的 Pi Agent 运行时、系统钥匙串与本地数据均在本机；云端或本机模型、网络能力、SSH 远程主机与更新通知服务仅在用户使用对应功能时访问。</desc>
   <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b12"/>
+      <stop offset="0.55" stop-color="#0a101c"/>
+      <stop offset="1" stop-color="#070b12"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.15" cy="0.05" r="0.6">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.95" cy="0.05" r="0.55">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#94a3b8" stroke-opacity="0.05"/>
+    </pattern>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#9aa0ab"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
     </marker>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
-      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#000000" flood-opacity="0.35"/>
     </filter>
   </defs>
-  <rect width="1280" height="720" fill="#f6f7f9"/>
-  <rect width="1280" height="6" fill="#0285ff"/>
-  <text x="64" y="54" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#0070dd">TI AGENT · ARCHITECTURE</text>
-  <text x="64" y="96" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="34" font-weight="700" fill="#14161a">本地优先的架构与数据边界</text>
-  <text x="64" y="130" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="17" fill="#666b76">数据、凭据与会话默认留在你的设备上；只有你主动使用对应能力时，请求才会发往目标服务。</text>
+
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+  <rect width="1280" height="720" fill="url(#glowA)"/>
+  <rect width="1280" height="720" fill="url(#glowB)"/>
+
+  <text x="56" y="50" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="700" letter-spacing="2.6" fill="#38bdf8">TI AGENT · ARCHITECTURE</text>
+  <text x="56" y="94" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="34" font-weight="800" fill="#f8fafc">本地优先的桌面架构</text>
+  <text x="56" y="128" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" fill="#94a3b8">会话、文件、凭据与索引默认留在设备上；只有你主动使用对应能力时，请求才会离开本机。</text>
+
+  <rect x="1016" y="44" width="208" height="32" rx="16" fill="#0f172a" fill-opacity="0.7" stroke="#1e293b"/>
+  <text x="1120" y="65" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#cbd5e1">Electron · React · Pi Runtime</text>
 
   <!-- Device -->
-  <rect x="60" y="168" width="520" height="456" rx="22" fill="#ffffff" stroke="#dfe2e8" stroke-width="1.5" filter="url(#shadow)"/>
-  <text x="86" y="207" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="700" fill="#14161a">你的设备（Windows 10/11）</text>
-  <text x="86" y="230" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" fill="#7b808b">本机运行 · 无远程数据库 · 无使用统计</text>
+  <rect x="56" y="152" width="556" height="500" rx="20" fill="#0b1220" fill-opacity="0.86" stroke="#1e293b" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="80" y="188" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#f1f5f9">你的设备 · Windows 10/11</text>
+  <text x="80" y="210" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#64748b">本机运行 · 无远程数据库 · 无使用统计与崩溃上报</text>
 
-  <rect x="86" y="248" width="468" height="62" rx="12" fill="#f7f8fa" stroke="#e5e7ec"/>
-  <text x="104" y="273" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="600" fill="#1f2124">界面层 · React 19 + Vite + Tailwind CSS</text>
-  <text x="104" y="294" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#666b76">不接触数据库与凭据，仅通过 preload 暴露的有限 API 调用主进程</text>
+  <rect x="80" y="228" width="508" height="64" rx="12" fill="#0f1b2e" stroke="#1e3a5f"/>
+  <text x="98" y="255" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" fill="#e2e8f0">界面层 · React 19 + Vite + Tailwind CSS</text>
+  <text x="98" y="276" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">只通过 preload 暴露的白名单 API 调用主进程，不直接接触数据库与凭据</text>
 
-  <rect x="86" y="322" width="468" height="62" rx="12" fill="#f7f8fa" stroke="#e5e7ec"/>
-  <text x="104" y="347" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="600" fill="#1f2124">preload 隔离桥</text>
-  <text x="104" y="368" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#666b76">contextIsolation + sandbox，只暴露白名单 IPC 通道并校验来源</text>
+  <rect x="80" y="300" width="508" height="56" rx="12" fill="#0f1b2e" stroke="#1e3a5f"/>
+  <text x="98" y="325" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="700" fill="#e2e8f0">preload 隔离桥</text>
+  <text x="98" y="344" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">contextIsolation + sandbox · 有限 IPC 通道与来源校验</text>
 
-  <rect x="86" y="396" width="468" height="126" rx="14" fill="#eef5ff" stroke="#cfe2fb"/>
-  <text x="104" y="424" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#0b5cad">主进程 · Pi Agent 内核</text>
-  <text x="104" y="450" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#35506f">会话与工具编排 · SQLite 本地索引 · 文件 / 终端 / 远程项目</text>
-  <text x="104" y="472" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#35506f">Skills 与 MCP 扩展 · 联网搜索与网页读取 · 更新检查</text>
-  <text x="104" y="496" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12.5" fill="#5b7896">模型 API Key 只在主进程内使用，不进入界面与消息正文</text>
+  <rect x="80" y="364" width="508" height="136" rx="14" fill="#0c2037" stroke="#1d4ed8" stroke-opacity="0.55"/>
+  <text x="98" y="393" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700" fill="#7dd3fc">主进程 · Pi Agent Runtime</text>
+  <text x="98" y="418" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">会话与工具编排 · 模型供应商与路由 · Skills / MCP / Pi Packages</text>
+  <text x="98" y="440" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">SQLite 本地索引 · 工作区 / 编辑器 / 终端 / 远程项目 · 更新与通知</text>
+  <text x="98" y="462" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#cbd5e1">权限档位 · 执行审计 · 安全扫描 · 上下文与提示词缓存</text>
+  <text x="98" y="483" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#93c5fd">API Key 只在主进程内解密使用，不进入界面与消息正文</text>
 
-  <rect x="86" y="536" width="226" height="64" rx="12" fill="#f7f8fa" stroke="#e5e7ec"/>
-  <text x="102" y="562" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="600" fill="#1f2124">系统钥匙串加密凭据</text>
-  <text x="102" y="582" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#7b808b">Electron safeStorage 加密保存</text>
+  <rect x="80" y="516" width="246" height="112" rx="12" fill="#0f1b2e" stroke="#1e3a5f"/>
+  <text x="98" y="546" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="700" fill="#e2e8f0">系统钥匙串</text>
+  <text x="98" y="569" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">API Key 与服务凭据</text>
+  <text x="98" y="590" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">safeStorage 加密保存</text>
+  <text x="98" y="611" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#64748b">密文不进入界面</text>
 
-  <rect x="328" y="536" width="226" height="64" rx="12" fill="#f7f8fa" stroke="#e5e7ec"/>
-  <text x="344" y="562" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="600" fill="#1f2124">工作目录与本地数据</text>
-  <text x="344" y="582" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#7b808b">笔记、课件、会话记录、本地索引</text>
+  <rect x="342" y="516" width="246" height="112" rx="12" fill="#0f1b2e" stroke="#1e3a5f"/>
+  <text x="360" y="546" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="700" fill="#e2e8f0">本地数据</text>
+  <text x="360" y="569" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">SQLite · 会话 JSONL 索引</text>
+  <text x="360" y="590" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">工作区文件 · 笔记 · 缓存</text>
+  <text x="360" y="611" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#64748b">无云端同步</text>
 
   <!-- Boundary -->
-  <line x1="620" y1="168" x2="620" y2="624" stroke="#b9bec8" stroke-width="1.5" stroke-dasharray="5 6"/>
-  <text x="634" y="188" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#8b909b">离开设备的请求</text>
+  <line x1="640" y1="152" x2="640" y2="652" stroke="#334155" stroke-width="1.4" stroke-dasharray="5 7"/>
+  <text x="670" y="166" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#64748b">外部边界 · 仅在你使用对应能力时访问</text>
 
   <!-- Connections -->
-  <line x1="580" y1="215" x2="662" y2="215" stroke="#9aa0ab" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="580" y1="330" x2="662" y2="330" stroke="#9aa0ab" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="580" y1="445" x2="662" y2="445" stroke="#9aa0ab" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="580" y1="557" x2="662" y2="557" stroke="#9aa0ab" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="614" y1="234" x2="664" y2="234" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="614" y1="354" x2="664" y2="354" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="614" y1="474" x2="664" y2="474" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="614" y1="594" x2="664" y2="594" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
 
-  <!-- External services -->
-  <rect x="664" y="166" width="552" height="98" rx="16" fill="#ffffff" stroke="#dfe2e8" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="664" y="166" width="6" height="98" rx="3" fill="#0285ff"/>
-  <text x="688" y="197" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#14161a">第三方模型服务（你自行配置）</text>
-  <text x="688" y="222" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">发送内容：当前会话与摘要、系统提示、已启用技能说明、引用资料与附件正文、工具结果。</text>
-  <text x="688" y="244" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">模型推理由该服务完成；数据保存在本机不等于在本机推理。</text>
+  <!-- External cards -->
+  <rect x="670" y="180" width="554" height="108" rx="14" fill="#0b1220" fill-opacity="0.86" stroke="#1e293b" filter="url(#shadow)"/>
+  <rect x="670" y="180" width="4" height="108" rx="2" fill="#38bdf8"/>
+  <text x="696" y="210" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#f1f5f9">模型服务 · 云端 API 或本机推理</text>
+  <text x="696" y="235" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">OpenAI 兼容端点，或 127.0.0.1 上的 Ollama、llama.cpp、vLLM、LM Studio。</text>
+  <text x="696" y="258" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">发送：当前会话与摘要、已启用技能说明、引用资料与附件正文、工具结果。</text>
 
-  <rect x="664" y="280" width="552" height="98" rx="16" fill="#ffffff" stroke="#dfe2e8" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="664" y="280" width="6" height="98" rx="3" fill="#ef720d"/>
-  <text x="688" y="311" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#14161a">校园服务（你的账号与学校官方接口）</text>
-  <text x="688" y="336" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">Canvas · 校园邮箱（IMAP/SMTP）· 课表 · 课堂视频 · 校园社区 · 统一身份认证。</text>
-  <text x="688" y="358" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">使用你本人的凭据与官方登录窗口，不绕过登录、不破解、不伪造身份。</text>
+  <rect x="670" y="300" width="554" height="108" rx="14" fill="#0b1220" fill-opacity="0.86" stroke="#1e293b" filter="url(#shadow)"/>
+  <rect x="670" y="300" width="4" height="108" rx="2" fill="#2dd4bf"/>
+  <text x="696" y="330" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#f1f5f9">网络能力 · 搜索、网页读取与内置浏览器</text>
+  <text x="696" y="355" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">web_search 默认关闭，需自备 API Key；web_fetch 与内置浏览器仅在 Agent 调用时访问。</text>
+  <text x="696" y="378" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">web_fetch 只允许公网 80/443，内网、环回与云元数据地址会被拒绝。</text>
 
-  <rect x="664" y="394" width="552" height="98" rx="16" fill="#ffffff" stroke="#dfe2e8" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="664" y="394" width="6" height="98" rx="3" fill="#199a4d"/>
-  <text x="688" y="425" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#14161a">远程主机（SSH）</text>
-  <text x="688" y="450" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">通过 SSH 连接远端目录，helper runtime 维持本机与服务器之间的稳定通道。</text>
-  <text x="688" y="472" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">Agent 的读写与命令直接在远端执行，权限等同于你在该主机上的权限。</text>
+  <rect x="670" y="420" width="554" height="108" rx="14" fill="#0b1220" fill-opacity="0.86" stroke="#1e293b" filter="url(#shadow)"/>
+  <rect x="670" y="420" width="4" height="108" rx="2" fill="#f59e0b"/>
+  <text x="696" y="450" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#f1f5f9">远程主机（SSH）</text>
+  <text x="696" y="475" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">你自行添加的 SSH 主机；helper runtime 维持本机与服务器之间的稳定通道。</text>
+  <text x="696" y="498" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">Agent 的读写与命令在远端执行，权限等同于你在该主机上的账户权限。</text>
 
-  <rect x="664" y="508" width="552" height="98" rx="16" fill="#ffffff" stroke="#dfe2e8" stroke-width="1.5" filter="url(#shadow)"/>
-  <rect x="664" y="508" width="6" height="98" rx="3" fill="#64748b"/>
-  <text x="688" y="539" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#14161a">更新服务 · tiagent.net</text>
-  <text x="688" y="564" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">安装版定期检查更新并按需下载安装包与差分信息。</text>
-  <text x="688" y="586" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13" fill="#666b76">请求不包含你的邮件、课程、聊天内容或模型密钥；可在设置中关闭。</text>
+  <rect x="670" y="540" width="554" height="108" rx="14" fill="#0b1220" fill-opacity="0.86" stroke="#1e293b" filter="url(#shadow)"/>
+  <rect x="670" y="540" width="4" height="108" rx="2" fill="#a78bfa"/>
+  <text x="696" y="570" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#f1f5f9">更新与通知服务 · tiagent.net</text>
+  <text x="696" y="595" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">安装版定期检查更新，并按需拉取站内通知；可在设置中关闭。</text>
+  <text x="696" y="618" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="11.5" fill="#94a3b8">请求不包含会话、资料、笔记或模型密钥。</text>
 
   <!-- Footer -->
-  <line x1="64" y1="662" x2="1216" y2="662" stroke="#e1e4e9" stroke-width="1.2"/>
-  <text x="64" y="691" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" fill="#7b808b">本地优先 · 无远程数据库 · 无崩溃上报 · GPL-3.0-or-later 开源 · github.com/tourisain/TI-Agent</text>
-  <text x="1216" y="691" text-anchor="end" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="13.5" fill="#0070dd">tiagent.net</text>
+  <line x1="56" y1="680" x2="1224" y2="680" stroke="#1e293b" stroke-width="1"/>
+  <text x="56" y="704" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#64748b">本地优先 · 无远程数据库 · 无使用统计与崩溃上报 · GPL-3.0-or-later · github.com/tourisain/TI-Agent</text>
+  <text x="1224" y="704" text-anchor="end" font-family="'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="12" fill="#38bdf8">tiagent.net</text>
 </svg>
