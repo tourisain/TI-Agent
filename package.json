@@ -5,7 +5,7 @@
   "private": true,
   "description": "TI Agent — a local-first desktop AI agent and workspace",
   "author": "tourisain <tourisain@163.com>",
-  "license": "GPL-3.0-or-later",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "homepage": "https://tiagent.net",
   "repository": {
     "type": "git",

@@ -22,4 +22,4 @@
 - [ ] 界面改动附上截图或录屏（如适用）
 - [ ] 文档已同步更新（如适用）
 - [ ] 未提交 `.env`、token、个人数据或真实凭据
-- [ ] 提交内容可依 GPL-3.0-or-later 分发，第三方归属已在 `THIRD_PARTY_NOTICES.md` 中保留或补充（如适用）
+- [ ] 提交内容可依 PolyForm Noncommercial 1.0.0 分发，第三方归属已在 `THIRD_PARTY_NOTICES.md` 中保留或补充（如适用）

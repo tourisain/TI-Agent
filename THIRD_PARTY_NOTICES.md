@@ -1,10 +1,10 @@
 # 第三方声明
 
-TI Agent 以 [GNU General Public License v3.0 or later](LICENSE)（GPL-3.0-or-later）开源，Copyright (C) 2026 tourisain。
+TI Agent 以 [PolyForm Noncommercial License 1.0.0](LICENSE) 发布，Copyright (C) 2026 tourisain。
 
 ## 上游项目
 
-- **Dela** — <https://github.com/Chang-Yo/Dela>，GPL-3.0-or-later。TI Agent 早期版本基于该项目的代码，版权归其原作者所有。
+- **Dela** — <https://github.com/Chang-Yo/Dela>，GPL-3.0-or-later。TI Agent 早期版本曾基于该项目的代码，版权归其原作者所有。
 - **Pi Coding Agent** — `@earendil-works/pi-agent-core`、`pi-ai`、`pi-coding-agent`、`pi-mcp`，MIT License。作为 Agent 运行时依赖使用。
 
 ## 随包分发的第三方组件
