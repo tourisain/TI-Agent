@@ -11,7 +11,7 @@
 
 [![CI](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/tourisain/TI-Agent?style=flat-square)](https://github.com/tourisain/TI-Agent/releases)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-3b82f6?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3b82f6?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](#下载安装)
 [![Website](https://img.shields.io/badge/website-tiagent.net-38bdf8?style=flat-square)](https://tiagent.net)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=flat-square)](CONTRIBUTING.md)
@@ -27,7 +27,7 @@ TI Agent 是一款本地优先的桌面 AI Agent 与工作台，面向学习、�
 - **本地优先**：SQLite、会话记录、工作区文件与加密凭据都在本机；无账号系统、无远程数据库、无使用统计。
 - **模型自由**：接入任意 OpenAI 兼容服务，或直连 Ollama、llama.cpp、vLLM、LM Studio 等本机推理服务。
 - **编程与扩展**：基于 Pi Agent 运行时，内置规划、子代理、检查点、代码检索、Skills、MCP 与 Pi Packages 支持。
-- **源码可用**：以 PolyForm Noncommercial 1.0.0 许可证发布，允许非商业用途；商业用途需另行取得授权。
+- **开源**：以 GPL-3.0-or-later 许可证开源，欢迎参与贡献。
 
 > [!NOTE]
 > 下载、安装或使用 TI Agent，即表示你已阅读并同意[使用条款](docs/terms.md)与[隐私条款](docs/privacy.md)。官方下载与更新见 [tiagent.net](https://tiagent.net)。
@@ -144,11 +144,7 @@ pnpm dev
 
 ## 许可证
 
-本软件以 [PolyForm Noncommercial License 1.0.0](LICENSE) 发布，Copyright (C) 2026 tourisain。
-
-- 个人学习、研究、实验以及教育机构、非营利组织等非商业用途，可在许可证范围内使用、修改与分发本软件。
-- 分发本软件或修改版本时，须随附许可证条款及 Required Notice 声明。
-- 任何商业用途均不在许可范围内，需另行取得开发者的书面授权（联系 `tourisain@163.com`）。
+本软件以 [GPL-3.0-or-later](LICENSE) 许可证开源，Copyright (C) 2026 tourisain。你可以依该许可证使用、研究、修改与分发本软件；分发本软件或其衍生作品时，须遵守该许可证关于保留版权与许可声明、提供对应源码及相同许可的要求。
 
 随包分发的第三方组件与早期上游归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

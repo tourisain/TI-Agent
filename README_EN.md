@@ -11,7 +11,7 @@
 
 [![CI](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tourisain/TI-Agent/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/tourisain/TI-Agent?style=flat-square)](https://github.com/tourisain/TI-Agent/releases)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-3b82f6?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-3b82f6?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](#download-and-install)
 [![Website](https://img.shields.io/badge/website-tiagent.net-38bdf8?style=flat-square)](https://tiagent.net)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=flat-square)](CONTRIBUTING.md)
@@ -27,7 +27,7 @@ TI Agent is a local-first desktop AI agent and workspace for study, coding, and 
 - **Local-first**: SQLite, session logs, workspace files, and encrypted credentials stay on your device; no account system, remote database, or usage analytics.
 - **Model freedom**: connect any OpenAI-compatible service, or local inference servers such as Ollama, llama.cpp, vLLM, and LM Studio.
 - **Coding and extensibility**: built on the Pi Agent runtime with planning, subagents, checkpoints, code search, Skills, MCP, and Pi Packages.
-- **Source-available**: licensed under PolyForm Noncommercial 1.0.0 for noncommercial use; commercial use requires a separate license.
+- **Open source**: licensed under GPL-3.0-or-later; contributions are welcome.
 
 > [!NOTE]
 > By downloading, installing, or using TI Agent, you acknowledge that you have read and agree to the [Terms of Use](docs/terms.md) and [Privacy Policy](docs/privacy.md). Official downloads and updates are available at [tiagent.net](https://tiagent.net).
@@ -144,11 +144,7 @@ Please do not disclose security vulnerabilities in public issues, discussions, o
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), Copyright (C) 2026 tourisain.
-
-- Personal study, research, experimentation, and use by educational institutions, nonprofit organizations, and similar noncommercial entities are permitted under the license.
-- Distributions of the software or modified versions must include the license terms and the Required Notice.
-- Commercial use is not permitted under this license and requires a separate written license from the maintainer (contact `tourisain@163.com`).
+Licensed under [GPL-3.0-or-later](LICENSE), Copyright (C) 2026 tourisain. You may use, study, modify, and distribute this software under that license; distributions must retain copyright and license notices, provide corresponding source code, and use the same license.
 
 Third-party components and early upstream attribution are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
