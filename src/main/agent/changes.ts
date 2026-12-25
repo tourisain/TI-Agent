@@ -621,6 +621,8 @@ export async function freezeTurnChanges(
   before: DirectorySnapshot | null,
   unavailableReason?: string,
 ): Promise<string[]> {
+  // 轮前快照里的仓库根是 realpath 过的：这里也规范化 cwd，路径前缀才对得上。
+  if (before) cwd = await realpath(cwd);
   let files: SavedChange[] = [],
     warnings = before?.warnings ?? [],
     state: TurnChanges['state'] = 'unavailable';
