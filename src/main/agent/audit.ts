@@ -217,6 +217,8 @@ export function auditList(limit = 100): AuditEvent[] {
   } catch {
     return events;
   }
+  // 同一毫秒写入的多条事件时间相同：按文件内顺序倒过来，保证最新的在前。
+  events.reverse();
   return events.sort((a, b) => b.time.localeCompare(a.time)).slice(0, limit);
 }
 

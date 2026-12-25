@@ -1,6 +1,7 @@
 // 截屏：授权闸门、GDI+ 脚本参数、失败重试。
 // 画面会随请求发给模型服务商，屏幕上的密钥与私密文档都跟着走 —— 闸门必须真的拦得住。
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -28,8 +29,11 @@ vi.mock('node:child_process', () => ({
     const script = args[args.length - 1] ?? '';
     // 脚本里的路径是 JSON.stringify 过的：抠出来还原，写到同一个位置。
     const match = script.match(/Save\("((?:[^"\\]|\\.)*)"/);
-    if (match && !state.skipWrite)
-      writeFileSync(JSON.parse('"' + match[1] + '"'), Buffer.from('png'));
+    if (match && !state.skipWrite) {
+      const target = JSON.parse('"' + match[1] + '"') as string;
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, Buffer.from('png'));
+    }
     callback(null);
   },
 }));

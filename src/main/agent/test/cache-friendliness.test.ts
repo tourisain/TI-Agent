@@ -8,7 +8,7 @@
 //   1. 动态内容（项目上下文、用户指令）排在所有内置节之后
 //   2. 静态前缀（tools+rules+docs+skills）超过 1024 token 门槛
 //   3. Skill 描述按「转义后长度」截断
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -30,6 +30,13 @@ let server: MockOpenAiServer;
 let session: AgentSession;
 
 beforeAll(async () => {
+  // 自己放一个描述超长的技能：不依赖本机家目录里的技能，任何环境都能验证截断。
+  const skills = join(root, 'skills');
+  mkdirSync(join(skills, 'long-description'), { recursive: true });
+  writeFileSync(
+    join(skills, 'long-description', 'SKILL.md'),
+    `---\nname: long-description\ndescription: ${'x'.repeat(500)}\n---\n\nbody\n`,
+  );
   server = await MockOpenAiServer.start();
   session = await openPiSession({
     cwd: mkdtempSync(join(root, 'cwd-')),
@@ -51,8 +58,8 @@ beforeAll(async () => {
     dynamicSections: { session_context: '当前项目：课题A\n项目目录：/tmp/x' },
     customTools: [],
     shellPath: process.env.SHELL ?? 'bash',
-    skillPaths: [],
-    globalSkillDirs: [],
+    skillPaths: [skills],
+    globalSkillDirs: [skills],
     disabledSkills: new Set(),
     disabledTools: [],
   });

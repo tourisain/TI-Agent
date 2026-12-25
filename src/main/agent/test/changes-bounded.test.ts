@@ -1,7 +1,7 @@
 // 变更快照的边界：git 命令最多等 3 秒，超时按「没有变更」处理；
 // git 仓库只按需记有改动的文件，不再每轮全量扫工作树。
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as fsPromises from 'node:fs/promises';
@@ -71,7 +71,7 @@ beforeEach(() => {
   mkdirSync(cwd);
   profile.path = join(root, 'profile');
   sessionId = randomUUID();
-  git.root = cwd;
+  git.root = realpathSync(cwd);
   git.head = 'HEADSHA';
   git.status = '';
   git.blobs = {};
