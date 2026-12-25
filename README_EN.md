@@ -2,7 +2,10 @@
 
 <div align="center">
 
-![TI Agent banner](docs/images/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/TI_Agent_white_bg.png">
+  <img src="assets/TI_Agent_black_bg.png" alt="TI Agent" width="112">
+</picture>
 
 **A local-first desktop AI agent and workspace**
 
@@ -33,7 +36,6 @@ TI Agent is a local-first desktop AI agent and workspace for study, coding, and 
 
 - [Overview](#overview)
 - [Features](#features)
-- [Preview](#preview)
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
@@ -44,8 +46,6 @@ TI Agent is a local-first desktop AI agent and workspace for study, coding, and 
 - [License](#license)
 
 ## Features
-
-![Feature overview](docs/images/features.png)
 
 - **Agent core**: Pi Coding Agent runtime with planning, subagents, checkpoints, project memory, code search, and semantic recall; 256K / 512K context budgets.
 - **Model access**: multiple providers, manual / local-first / cloud-first routing with automatic fallback, offline mode, thinking levels, and prompt caching.
@@ -58,15 +58,7 @@ TI Agent is a local-first desktop AI agent and workspace for study, coding, and 
 
 See [Features](docs/FEATURES.md) for the full feature list and settings paths (documentation is primarily in Chinese).
 
-## Preview
-
-![Workbench preview](docs/images/workbench.png)
-
-> UI illustration; the actual interface may differ in the latest release.
-
 ## Architecture
-
-![Architecture](docs/images/architecture.svg)
 
 - **Local layers**: the React renderer only talks to the main process through the limited API exposed by preload; the main process owns the agent runtime, tool execution, database, workspace, and remote projects.
 - **Data stays local**: SQLite, session JSONL, workspace files, and credentials encrypted with the OS keychain stay on the user's device.

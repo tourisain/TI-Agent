@@ -1,7 +1,5 @@
 # 架构
 
-![TI Agent 架构图](images/architecture.svg)
-
 TI Agent 是一款本地优先的桌面应用：界面、Agent 运行时、工具执行与数据存储都在用户设备上；外部网络请求只在用户使用对应能力时发生。
 
 ## 进程与分层

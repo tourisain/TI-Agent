@@ -2,7 +2,10 @@
 
 <div align="center">
 
-![TI Agent banner](docs/images/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/TI_Agent_white_bg.png">
+  <img src="assets/TI_Agent_black_bg.png" alt="TI Agent" width="112">
+</picture>
 
 **本地优先的桌面 AI Agent 与工作台**
 
@@ -33,7 +36,6 @@ TI Agent 是一款本地优先的桌面 AI Agent 与工作台，面向学习、�
 
 - [简介](#简介)
 - [功能特性](#功能特性)
-- [界面预览](#界面预览)
 - [架构](#架构)
 - [技术栈](#技术栈)
 - [快速开始](#快速开始)
@@ -44,8 +46,6 @@ TI Agent 是一款本地优先的桌面 AI Agent 与工作台，面向学习、�
 - [许可证](#许可证)
 
 ## 功能特性
-
-![功能概览](docs/images/features.png)
 
 - **Agent 核心**：Pi Coding Agent 运行时，支持规划、子代理、检查点、项目记忆、代码检索与语义召回；上下文预算 256K / 512K。
 - **模型接入**：多提供商配置、手动 / 本地优先 / 云端优先路由、端点故障自动切换、离线模式、思考档位与提示词缓存。
@@ -58,15 +58,7 @@ TI Agent 是一款本地优先的桌面 AI Agent 与工作台，面向学习、�
 
 完整能力与设置入口见 [功能说明](docs/FEATURES.md)。
 
-## 界面预览
-
-![工作台界面示意](docs/images/workbench.png)
-
-> 界面示意图，实际界面以最新版本为准。
-
 ## 架构
-
-![架构图](docs/images/architecture.svg)
 
 - **本机分层**：React 渲染层只通过 preload 暴露的受限 API 与主进程通信；主进程负责 Agent 运行时、工具执行、数据库、工作区与远程项目。
 - **数据留在本机**：SQLite、会话 JSONL、工作区文件与经系统钥匙串加密的凭据保存在用户设备上。
