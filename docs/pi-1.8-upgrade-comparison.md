@@ -95,11 +95,11 @@
 ```powershell
 # 旧内核：先按旧 lockfile 装一份依赖树
 node .build\ab-extract-old.cjs
-pnpm --dir "D:\新建文件夹 (15)\.ab\pi11" install --frozen-lockfile --ignore-scripts
+pnpm --dir "$env:TEMP\ti-agent-pi11" install --frozen-lockfile --ignore-scripts
 
 # 两版各跑一轮
-node .build\ab-kernel.cjs "1.1.0" "D:\新建文件夹 (15)\.ab\pi11"
-node .build\ab-kernel.cjs "1.8.0" "D:\新建文件夹 (15)\TIAgent"
+node .build\ab-kernel.cjs "1.1.0" "$env:TEMP\ti-agent-pi11"
+node .build\ab-kernel.cjs "1.8.0" (Get-Location).Path
 
 # MCP 那两条说法
 node .build\verify-mcp-claims.cjs

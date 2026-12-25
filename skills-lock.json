@@ -6,7 +6,7 @@
       "source": "tourisain/TI Agent",
       "sourceType": "github",
       "skillPath": ".claude/skills/frontend-design/SKILL.md",
-      "license": "专有（随 TI Agent 一同发布）",
+      "license": "GPL-3.0-or-later（随 TI Agent 一同发布）",
       "computedHash": "9f51b5cd240057f7087b84d7ed362bb2687a4fc946a25ed9aa2fa20101a233af",
       "note": "本仓库自带的前端设计规范，不再从外部仓库拉取。"
     },

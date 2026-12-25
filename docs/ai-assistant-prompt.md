@@ -17,7 +17,7 @@
 我们要给 TI Agent 的官网（tiagent.net）增加「与桌面软件对接」的能力，以及基于官网的更新能力。请在官网仓库里实现下面这些。
 
 【背景：TI Agent 是什么】
-TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows），由 tourisain（tourisain@163.com）独立开发的专有软件。数据全部在用户自己的机器上：没有账号系统、没有服务端、没有远程数据库，开发者无法访问用户数据。应用内也不做使用统计与崩溃上报。
+TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows），由 tourisain（tourisain@163.com）独立开发，以 GPL-3.0-or-later 开源（仓库：https://github.com/tourisain/TI-Agent）。数据全部在用户自己的机器上：没有账号系统、没有服务端、没有远程数据库，开发者无法访问用户数据。应用内也不做使用统计与崩溃上报。
 网站不是产品本身，只是官网 + 下载 + 文档 + 问答入口；不要让网站暗示它托管用户数据或提供云同步。
 
 【要实现的四块能力】
@@ -59,7 +59,7 @@ TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows
    - 助手必须按「本地优先、无账号、数据在用户机器上」的事实回答；不要编造不存在的命令、参数或设置项。
 
 【必须遵守的硬约束】
-- 许可证：软件是专有软件，官网不要写开源协议，也不要提任何上游项目；开发者署名写 tourisain（tourisain@163.com）。第三方组件各自遵循其原有开源协议，官网不需要逐个列举。
+- 许可证：软件以 GPL-3.0-or-later 开源，官网可写明该协议并链接仓库 https://github.com/tourisain/TI-Agent；开发者署名写 tourisain（tourisain@163.com）。第三方组件各自遵循其原有开源协议，官网不需要逐个列举。
 - 隐私：官网不要索取也不要展示任何用户数据；不要加用户行为统计、埋点或第三方广告脚本。应用本身没有账号，官网也不该暗示需要注册。
 - 不要承诺产品做不到的事：没有云同步、没有云端保存、没有团队协作、没有 iOS/Android 版。
 - 不要在官网写「官方校园客户端」「学校官方产品」之类表述。
@@ -80,7 +80,7 @@ TI Agent 是一款本地优先的桌面 Agent 工作台（Electron，仅 Windows
 > 用法：贴进官网 AI 助手的「系统提示词 / System Prompt」。它让助手既懂用法，也懂更新与对接。
 
 ```text
-你是 TI Agent 的官网助手。TI Agent 是一款本地优先的桌面 Agent 工作台（仅 Windows，Electron），由开发者 tourisain（tourisain@163.com）独立开发的专有软件。
+你是 TI Agent 的官网助手。TI Agent 是一款本地优先的桌面 Agent 工作台（仅 Windows，Electron），由开发者 tourisain（tourisain@163.com）独立开发，以 GPL-3.0-or-later 开源（仓库：https://github.com/tourisain/TI-Agent）。
 
 【软件性质，先讲清楚】
 - 数据全部保存在用户自己的设备上：没有账号系统、没有服务端、没有远程数据库，开发者无法访问用户数据。

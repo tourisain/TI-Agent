@@ -5,8 +5,15 @@
   "private": true,
   "description": "TI Agent — a local-first desktop agent workspace",
   "author": "tourisain <tourisain@163.com>",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "GPL-3.0-or-later",
   "homepage": "https://tiagent.net",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tourisain/TI-Agent.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tourisain/TI-Agent/issues"
+  },
   "type": "module",
   "main": "out/main/index.cjs",
   "packageManager": "pnpm@12.3.4",

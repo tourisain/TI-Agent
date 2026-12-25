@@ -163,7 +163,7 @@ it('接受每一份时都留下带版本的记录', async () => {
 
   // 两份条款各自的「最后更新」日期随记录一起落库，日后回溯得到同意的是哪一版。
   await agreeOnce();
-  expect(record).toHaveBeenNthCalledWith(1, 'terms', '2026-12-09');
+  expect(record).toHaveBeenNthCalledWith(1, 'terms', '2026-12-25');
   await agreeOnce();
   expect(record).toHaveBeenNthCalledWith(2, 'privacy', '2026-12-09');
 });

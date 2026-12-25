@@ -14,11 +14,12 @@ TI Agent 是本地优先应用，用户数据、模型密钥与校园凭据都�
 
 ## 报告漏洞
 
-**请勿通过任何公开渠道报告安全漏洞。**（本项目不开源，也没有公开的 issue 区与讨论区。）
+**请勿通过公开 Issue、讨论区或 Pull Request 报告安全漏洞。** 请优先使用 GitHub 的私密漏洞报告：
 
-请优先通过邮件私下联系作者：
-
+- GitHub Security Advisories：<https://github.com/tourisain/TI-Agent/security/advisories/new>
 - 邮箱：<tourisain@163.com>
+
+如果无法使用 GitHub，也可以通过邮件私下联系作者。
 
 邮件标题建议以 `[TI Agent Security]` 开头。报告中请尽量包含：
 

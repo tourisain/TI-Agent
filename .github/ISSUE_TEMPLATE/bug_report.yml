@@ -1,0 +1,54 @@
+name: Bug 报告
+description: 报告可复现的问题或异常行为
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索已有 Issue。**安全漏洞请勿在此提交**，请按 [SECURITY.md](https://github.com/tourisain/TI-Agent/blob/main/SECURITY.md) 私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: TI Agent 版本
+      placeholder: '例如 2.78.13'
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: '例如 Windows 11 23H2 x64'
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？你期望的行为是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 看到……
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志、截图或补充信息
+      description: 请先移除 token、密码、邮箱正文、他人个人数据等敏感信息。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索现有 Issue，未找到重复问题
+          required: true
+        - label: 我已移除日志与截图中的凭据和个人数据
+          required: true

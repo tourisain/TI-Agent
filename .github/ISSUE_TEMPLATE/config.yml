@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞报告
+    url: https://github.com/tourisain/TI-Agent/security/advisories/new
+    about: 请勿在公开 Issue 中披露安全漏洞细节。
+  - name: 使用文档
+    url: https://github.com/tourisain/TI-Agent#文档
+    about: 先查看 README 与 docs/ 中的文档。
+  - name: TI Agent 官网
+    url: https://tiagent.net
+    about: 下载安装包与查看最新版本。

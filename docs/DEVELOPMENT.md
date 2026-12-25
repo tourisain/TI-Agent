@@ -137,7 +137,7 @@ Pi 社区的 package（扩展、skills、提示模板、主题）原样交给 Pi
 两条判断记住：
 
 - **第三方 Pi 生态项目优先「借鉴契约与做法，不整包装」**：整包会把它的假设（终端 Pi、自己的设置目录、自己的权限模型）一起带进来，而 Pi package 又是整包启停，没法只挑几个扩展。
-- **来源与许可要逐个查**：这两个项目分别是 MIT，但同类的 `context-mode` 是 Elastic License 2.0（source-available，非开源许可）—— 与本仓库的专有许可不兼容，只能让用户自己装、我们只提供接入方式（见 §2.3.1 与「设置 › MCP Server」的预置）。
+- **来源与许可要逐个查**：这两个项目分别是 MIT，但同类的 `context-mode` 是 Elastic License 2.0（source-available，非开源许可）—— 与本项目的 GPL-3.0-or-later 开源许可不兼容，只能让用户自己装、我们只提供接入方式（见 §2.3.1 与「设置 › MCP Server」的预置）。
 
 ### 2.3.3 dsh-superagent（deepseek-ai）：架构评估
 
@@ -426,7 +426,7 @@ dsh 还提醒了一条 TI Agent 已经踩过的坑，值得抄进规则：**一�
 - **转写服务地址可配**（2.57.0，设置 › 通用 › 语音输入）：留空＝用当前模型服务转写；填了就只用它 —— 本机地址就是用自己的显卡跑转写，音频不出本机。**填了独立地址就不带鉴权头**：那是用户自己的 ASR，把聊天服务商的密钥发过去等于泄露。填了地址也不必先配一个聊天服务商，转写与聊天各走各的。
   - **whisper.cpp 的 `/inference` 一并接了**：它不是 OpenAI 兼容接口（只有 `/inference`），但收同样的 multipart `file` 字段、也回 `{text}` —— 同一段代码收两种服务。地址候选按顺序试：`{base}/v1/audio/transcriptions` → `{base}/audio/transcriptions` → `{base}/inference`（base 带 `/vN` 时只试第一个）。候选返回 200 但没有 `text` 字段时**继续试下一个**，别在这里就判死。
 - **转写之后可以润色**（2.52.0）：转写出来的口语交给模型整理一遍，四档 —— 关闭 / 轻度（去口头语、补标点）/ 提示词（整理成一段能直接贴给模型的提示词）/ 正式（邮件报告口吻），外加一段自定义风格提示词。润色只做清理，不替用户作答；**润色失败就用原文并说明原因**，用户说过的字一个都不丢。
-  - **思路借鉴 OpenLess**（[github.com/Open-Less/openless](https://github.com/Open-Less/openless)，AGPL-3.0）：它的招牌能力就是「转写 → AI 润色 → 落在光标处」，还带词典热词与可切换的风格包。**只借设计思路，没有复制它的代码** —— AGPL-3.0 与本项目的专有分发不兼容，仓库规则也要求来源与许可不兼容的代码不得进仓库。
+  - **思路借鉴 OpenLess**（[github.com/Open-Less/openless](https://github.com/Open-Less/openless)，AGPL-3.0）：它的招牌能力就是「转写 → AI 润色 → 落在光标处」，还带词典热词与可切换的风格包。**只借设计思路，没有复制它的代码** —— AGPL-3.0 与本项目的 GPL-3.0-or-later 分发不兼容（GPLv3 与 AGPLv3 是不同许可），仓库规则也要求来源与许可不兼容的代码不得进仓库。
   - **词典热词**（一行一个专有名词）：转写请求带 `prompt` 字段（Whisper 兼容的那套），润色提示里也列一遍；服务商不认这个字段时会自动退回不带热词再问一次。
   - **没做的**：系统级全局热键与「插入到任意应用的光标处」（OpenLess 的 Tauri 宿主 + 系统级注入）、流式逐字插入、风格包市场（要自建后端）、本地 ASR 模型管理。输入框就在本应用里，全局注入那一套要另一套权限与注入实现，收益不抵复杂度。
 
@@ -547,7 +547,7 @@ preamble → tools → rules → docs → addendum → project_context → skill
 - **不做代码签名（2.30.0 决定）**：没有受信任的 CA 证书时，自签证书比不签更糟 —— 自动更新的验签要求签名状态是 Valid（证书链被系统信任），自签链永远过不了，所有更新会被一律拒收。所以 electron-builder 侧显式 `win.signExecutable: false`，直接跳过签名步骤（顺带少打约 100 行「signing with signtool.exe」的误导日志）。代价是明确的：安装包未签名，SmartScreen 会拦一下，用户看到「未知发布者」。
 - **electron-updater 的校验口径**（`windowsExecutableCodeSignatureVerifier.js`）：跑 `Get-AuthenticodeSignature`，状态必须是 **Valid**，再比对 `publisherName` 与签名者的 Subject（填完整 DN 就逐项比，只填 CN 会退化到只比 CN）。**`publisherName` 没配时它整个跳过验签**（`NsisUpdater.js` 里直接 `return null`），更新包只靠 CDN 上那份 sha512 兜底 —— 谁控制 CDN 谁就能换掉更新包。等有了真证书再填这个字段，填错会让所有更新被拒。
 - **如果以后要签**：免费的路子都用不了 —— SignPath Foundation 的开源免费计划要求 OSI 认可的开源许可 + 公开仓库，Sigstore 也面向开源项目；本项目已闭源，只能走付费 CA（**Microsoft Trusted Signing** ≈ $9.99/月最便宜，新签限美加、需 3 年以上经营史；国内 **Certum 云签名** ≈ ¥1200/年，免 UKey；**SSL.com eSigner** 有 30 天免费试用，带时间戳的签名在证书到期后依然有效）。2026 起 CA/B 的 CSC-13 要求私钥待在 FIPS 140-2 L2 硬件里（不再有可下载的 pfx），证书最长有效期压到 460 天。
-- **许可现状**：本软件按专有软件分发（`LICENSE`、`package.json` 的 `license`、README、`docs/terms.md` 第 12 节、官网助手文案均已改成专有口径）。随包分发的第三方组件（OpenSSH / ripgrep / fd / KaTeX / ECharts / Monaco / PDF.js 等）仍各自遵循其原有开源协议，许可文本随分发保留。**注意**：软件最早的代码来自 GPL-3.0-or-later 的开源项目，对外闭源分发需事先取得原作者的书面授权或版权转让 —— 代码里的元数据改不掉这层法律关系。 引入第三方代码必须保留其许可证与来源并注明所做修改；来源不明或许可证不兼容的代码不得进仓库。
+- **许可现状**：本软件以 GPL-3.0-or-later 开源（`LICENSE`、`package.json` 的 `license`、README、`docs/terms.md` 第 12 节均已统一）。随包分发的第三方组件（OpenSSH / ripgrep / fd / KaTeX / ECharts / Monaco / PDF.js 等）仍各自遵循其原有开源协议，许可文本随分发保留。**注意**：软件最早的代码来自 GPL-3.0-or-later 的开源项目 Dela（<https://github.com/Chang-Yo/Dela>），本项目沿同一许可开源。引入第三方代码必须保留其许可证与来源并注明所做修改；来源不明或许可证不兼容的代码不得进仓库。
 - **JS 混淆**（`scripts/obfuscate-bundle.ts`，打包后跑）：分两档 —— 主进程、预加载与 worker 用最强档（标识符改名 + 字符串表 + 字符串表轮换 + 字符串切分 + 数字表达式 + 控制流扁平化 + 死代码注入）；渲染层也混淆，但只混淆**我们自己写的 chunk**（用 vite 的 manifest 认出来，第三方库不碰：它们是公开代码，混淆没有收益，却可能弄坏某些库的运行时行为）。渲染层不开控制流扁平化：入口 2.4MB，混淆后体积会涨几倍，那一档最影响启动耗时。**刻意关掉的**：调试保护与自校验 —— 自校验与热更新互相打脸（补丁装上去就自毁），调试保护误判会把程序卡死。体积与启动耗时的实测数据见 §15。
 - **内置服务令牌**（通知服务）：拆成四段、各自异或后存在源码里（`src/main/notifications/remote.ts`），**源码里不出现完整明文**，且有单测盯着（明文一旦被写回源码就红）。它只是「不一眼看出来」，不是密钥库 —— 装在别人机器上终究能取出来；真要保密得服务端按安装发短期令牌。
 - **内核沙箱**（`src/main/agent/kernel-sandbox.ts` + `sandbox-launcher/`）：命令交给操作系统强制，不靠模式匹配。

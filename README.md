@@ -1,19 +1,18 @@
-<div align="center">
-
-<picture>
-  <img src="assets/TI_Agent_white_bg.png" alt="TI Agent" width="160">
-</picture>
-
-</div>
-
----
+# TI Agent
 
 <div align="center">
 
-**A local-first desktop agent workspace for students**
-</div>
+![TI Agent](docs/images/banner.png)
 
-<div align="center">
+**面向大学生的本地优先桌面 AI Agent 与学习工作台**
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-2F6FEB?style=flat-square)](LICENSE)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](#下载安装)
+[![Website](https://img.shields.io/badge/Website-tiagent.net-1F2328?style=flat-square&logo=googlechrome&logoColor=white)](https://tiagent.net)
+[![Issues](https://img.shields.io/github/issues/tourisain/TI-Agent?style=flat-square)](https://github.com/tourisain/TI-Agent/issues)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](CONTRIBUTING.md)
+
+**简体中文** | [English](README_EN.md)
 
 _The world keeps changing. TI Agent stays with you._
 
@@ -30,6 +29,8 @@ _The world keeps changing. TI Agent stays with you._
 TI Agent 是一款本地优先的桌面 Agent 工作台。
 
 TI Agent 的内核基于 Pi 构建，所有能力都在本机运行。凭据经系统钥匙串加密后保存在本机，其余数据保存在本地，不上传服务器。
+
+![功能概览](docs/images/features.png)
 
 ## 功能概览
 
@@ -83,6 +84,14 @@ TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：
 - **文件编辑**：任意文本文件都能打开编辑（包括 `.env`、`Makefile`、无后缀日志），按内容而不是扩展名识别；1 MB 以上只读预览
 - **内置终端**：用户可以直接在应用打开内置终端（Git Bash），如果是 remote project 则默认为 ssh，默认继承项目目录作为启动路径
 
+## 架构
+
+![架构图](docs/images/architecture.svg)
+
+- **本机分层**：渲染层（React）只通过 preload 暴露的有限 API 与主进程通信；主进程负责文件、SQLite、模型供应商、工具执行、远程项目与更新。
+- **数据留在本机**：数据库、会话 JSONL、工作区文件与经系统钥匙串加密的凭据都保存在用户设备上。
+- **显式外部边界**：模型服务、搜索服务、校园服务、SSH 主机与更新/通知服务（tiagent.net）仅在对应功能启用时访问；应用不含使用统计与崩溃上报。
+
 ## 技术栈
 
 ![Electron](https://img.shields.io/badge/Electron-v44-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=1F2328)
@@ -95,7 +104,7 @@ TI Agent 的 **remote project** 可以把远端服务器目录登记为项目：
 
 ## 下载安装
 
-从 [TI Agent 官网](https://tiagent.net) 下载对应平台的安装包。TI Agent 支持应用内更新。
+从 [TI Agent 官网](https://tiagent.net) 下载 Windows 安装包。TI Agent 支持应用内更新。当前安装包未做代码签名，Windows SmartScreen 可能提示，请选择「更多信息 → 仍要运行」并确认只从官网下载。
 
 ## 本地开发
 
@@ -111,10 +120,37 @@ pnpm dev
 | `pnpm dev`          | 启动开发服务器和窗口，监听主进程/preload 变更         |
 | `pnpm build`        | 类型检查与 main/preload/renderer 三入口生产构建       |
 | `pnpm test`         | Vitest 单元测试                                       |
+| `pnpm check`        | 格式、lint、i18n、构建与测试的完整本地检查            |
 | `pnpm smoke`        | Electron 内 SQLite、React 渲染与 preload 隔离冒烟检查 |
 | `pnpm package:dist` | 生成 Windows 安装包                                   |
 
 环境搭建细节、冒烟测试与代码组织约定见 [开发文档](docs/DEVELOPMENT.md)；版本与发布流程同样在其中。
+
+## 项目结构
+
+| 路径                         | 说明                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `src/main/`                  | Electron 主进程：Agent 内核接线、模型供应商、工具与权限、数据库、工作区、远程项目、更新与通知 |
+| `src/preload/`               | 预加载脚本：向渲染层暴露受限的 IPC API                                                        |
+| `src/renderer/`              | React 19 渲染层界面                                                                           |
+| `src/shared/`                | 主进程与渲染层共享的类型、工具与多语言文本                                                    |
+| `helper/`                    | 远程项目 helper runtime（Go）                                                                 |
+| `vendor/`                    | 随包分发的第三方组件及其许可文本                                                              |
+| `scripts/`                   | 开发、构建、打包与发布脚本                                                                    |
+| `assets/`、`build/`、`docs/` | 图标与字体、安装器资源、文档与介绍图                                                          |
+| `sandbox-launcher/`、`eval/` | 沙箱启动器与评测相关代码                                                                      |
+
+## 贡献
+
+欢迎提交 Issue 与 Pull Request。参与贡献前请阅读：
+
+- [贡献指南](CONTRIBUTING.md)：开发环境、提交规范与 PR 检查项
+- [行为准则](CODE_OF_CONDUCT.md)：社区交流的基本约定
+- [安全策略](SECURITY.md)：漏洞请走私密渠道，不要提交公开 Issue
+
+## 安全
+
+如果你发现安全问题，请勿在公开 Issue、讨论区或 Pull Request 中披露细节。请通过 [GitHub Security Advisories](https://github.com/tourisain/TI-Agent/security/advisories/new) 或邮件 `tourisain@163.com` 私下联系开发者，详见 [SECURITY.md](SECURITY.md)。
 
 ## 文档
 
@@ -129,6 +165,8 @@ pnpm dev
 | [更新发布](docs/update-publish.md)           | 更新产物、上传顺序与自测步骤       | 开发者         |
 | [AI 助手提示词](docs/ai-assistant-prompt.md) | 官网 AI 助手的系统提示词           | 开发者         |
 | [安全策略](SECURITY.md)                      | 漏洞报告渠道、支持范围与安全边界   | 使用者、贡献者 |
+| [贡献指南](CONTRIBUTING.md)                  | 参与开发与提交 PR 的方式           | 贡献者         |
+| [行为准则](CODE_OF_CONDUCT.md)               | 社区行为规范                       | 所有参与者     |
 
 ## 开发者
 
@@ -138,6 +176,12 @@ pnpm dev
 
 ## 许可
 
-本软件为专有软件，版权归 tourisain（tourisain@163.com）所有，未经书面许可不得复制、修改或分发。完整条款见 [LICENSE](LICENSE)。
+本软件以 [GPL-3.0-or-later](LICENSE) 许可证开源，Copyright (C) 2026 tourisain。你可以依该许可证使用、研究、修改与分发本软件；分发本软件或其衍生作品时，须遵守该许可证关于保留版权与许可声明、提供对应源码及相同许可的要求。完整条款见 [LICENSE](LICENSE)。
 
 随包分发的第三方组件（OpenSSH、ripgrep、fd、KaTeX、Apache ECharts、Monaco Editor、PDF.js 等）各自遵循其原有开源协议，许可文本随分发一并提供。
+
+## 致谢
+
+- [Pi Coding Agent](https://github.com/badlogic/pi-mono)（`@earendil-works/pi-*`）：TI Agent 的 Agent 内核
+- [Dela](https://github.com/Chang-Yo/Dela)（ChangYo，GPL-3.0）：TI Agent 的早期开源基础
+- 所有随包分发的开源组件及其作者、以及参与贡献的社区成员

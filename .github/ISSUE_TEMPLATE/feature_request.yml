@@ -1,0 +1,33 @@
+name: 功能请求
+description: 建议新的功能或改进
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢建议！请先阅读 [功能边界](https://github.com/tourisain/TI-Agent/blob/main/docs/what-we-not-do.md)，并搜索已有 Issue。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 描述你遇到的使用场景或不便之处，而不是直接给出实现方案。
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的解决方案
+      description: 你希望 TI Agent 如何表现或提供什么能力？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+      description: 目前你是如何绕过这个问题的？是否有其他可选方案？
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 截图、参考项目或相关文档链接。

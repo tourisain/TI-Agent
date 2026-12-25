@@ -119,7 +119,7 @@ blockmap SHA256: D6F0DD6BE9E895A5839DFF1F540AF79D843C40EEFF970BB2F762EC6B1ED509E
 ## 重新出包
 
 ```powershell
-$root = 'D:\新建文件夹 (15)\TIAgent'
+$root = (Get-Location).Path  # 在仓库根目录执行
 $pnpmExe = "$root\.tools\package-manager\node_modules\@pnpm\exe.win32-x64\pnpm.exe"
 $env:PATH = "$root\.tools\node-v24.22.1-win-x64;$root\.tools\package-manager\node_modules\@pnpm\exe.win32-x64;$env:PATH"
 & $pnpmExe --dir $root package:dist
